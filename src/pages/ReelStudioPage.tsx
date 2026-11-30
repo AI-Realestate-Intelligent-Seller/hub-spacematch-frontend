@@ -9,7 +9,7 @@ import { Link, useOutletContext, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import {
   CLIP_ROLES, DEFAULT_OPTIONS, EXTRA_REVISION_PRICE, FORMATS, LENGTHS, PACES, PALETTES,
-  CAPTION_SPOTS, spotOf, styleOf, PURPOSES, REEL_STAGES, REEL_TIERS, SAMPLE_MATCH, SAMPLE_MAX_MB, STYLES, ctasFor, formatOf, optionRows, tierOf, type Palette, type ReelOptions, type ReelStyle,
+  CAPTION_SPOTS, VOICES, spotOf, styleOf, PURPOSES, REEL_STAGES, REEL_TIERS, SAMPLE_MATCH, SAMPLE_MAX_MB, STYLES, ctasFor, formatOf, optionRows, tierOf, type Palette, type ReelOptions, type ReelStyle,
 } from "@/lib/reelStudioDefinitions";
 import { placeReel, reelAction, uploadReelClip, useReelAssets, type ReelConfigResult, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
 import { LoadError } from "@/components/hub/FormState";
@@ -685,6 +685,11 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
           </div>
           <div>
             <Chips label="Sound" options={[{ key: "none", label: "Original audio" }, { key: "none_trending", label: "Add music later in the posting app" }]} value={o.music} onChange={k => set("music", k)} />
+          </div>
+          <div data-testid="voice-pick">
+            <div className="mb-1.5 text-sm font-semibold text-stone-700">Voice</div>
+            <Chips label="Voice" options={VOICES} value={o.voice ?? "original"} onChange={k => set("voice", k === "original" ? undefined : k)} />
+            <p className="mt-1.5 text-sm text-stone-500">{o.voice ? "The speaker's words and timing stay the same, spoken in this voice. Captions still match." : "Keep the speaker's own voice, or pick an AI voice to re-voice the speech."}</p>
           </div>
         </div>
       </Section>

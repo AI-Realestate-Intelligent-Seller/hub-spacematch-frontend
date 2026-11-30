@@ -256,6 +256,8 @@ export type ReelOptions = {
   musicTake?: "a" | "b";
   /** music = none_trending: the trending song the agent will add in the app ("Title — Artist"). */
   trendSound?: string;
+  /** ElevenLabs library voice ID. The speech is re-voiced in this voice after the cut. Omitted = original voice. */
+  voice?: string;
   captions: boolean;
   /** Where captions sit. Never over a face (Michael 11-08). high = top of the frame, mid = center just under the chin, low = lower third. Defaults to the style's own spot. */
   captionSpot?: "low" | "mid" | "high";
@@ -278,6 +280,20 @@ export const SAMPLE_MATCH: Opt[] = [
   { key: "colors", label: "Colors" },
 ];
 export const SAMPLE_MAX_MB = 300;
+
+/** Licensed ElevenLabs library voices (checked 2026-11-30). Real people's voices are never offered. */
+export const VOICES: Opt[] = [
+  { key: "original", label: "Original voice" },
+  { key: "EXAVITQu4vr4xnSDxMaL", label: "Sarah", hint: "Female · confident, reassuring" },
+  { key: "hpp4J3VqNfWAUOO0d1Us", label: "Bella", hint: "Female · bright, warm" },
+  { key: "XrExE9yKIg1WjnnlVkGX", label: "Matilda", hint: "Female · professional, upbeat" },
+  { key: "Xb7hH8MSUJpSbSDYk0k2", label: "Alice", hint: "Female · British, clear" },
+  { key: "nPczCjzI2devNBz1zQrb", label: "Brian", hint: "Male · deep, comforting" },
+  { key: "cjVigY5qzO86Huf0OWal", label: "Eric", hint: "Male · smooth, trustworthy" },
+  { key: "iP95p4xoKVk53GoZ742B", label: "Chris", hint: "Male · down-to-earth" },
+  { key: "TX3LPaxmHKxFdv7VOQHJ", label: "Liam", hint: "Male · energetic creator" },
+  { key: "JBFqnCBsd6RMkjVDRZzb", label: "George", hint: "Male · British storyteller" },
+];
 
 export const DEFAULT_OPTIONS: ReelOptions = {
   purpose: "meet",
@@ -316,6 +332,7 @@ export function optionRows(o: ReelOptions): [string, string][] {
     ["Length", `Up to ${o.lengthSec} sec`],
     ["Pace", label(PACES, o.pace)],
     ["Music", o.music === "none_trending" ? `Trending sound added by the agent in the app${o.trendSound ? `: ${o.trendSound}` : ""}` : MUSIC_TAKES[o.music] ? `${label(MUSIC, o.music)} · version ${(o.musicTake ?? "a").toUpperCase()} (${MUSIC_TAKES[o.music][o.musicTake ?? "a"]})` : label(MUSIC, o.music)],
+    ["Voice", o.voice ? `${label(VOICES, o.voice)} (AI voice change)` : "Original"],
     ["Captions", o.captions === false ? "Off" : `On · ${o.captionSpot === "high" ? "top" : o.captionSpot === "mid" ? "middle" : "bottom"}`],
     ["Call to action", o.cta === "custom" ? `“${o.ctaText ?? ""}”` : label(CTAS, o.cta)],
     ["B-roll", o.broll.map(b => label(BROLL_PICKS, b)).join(", ")],
