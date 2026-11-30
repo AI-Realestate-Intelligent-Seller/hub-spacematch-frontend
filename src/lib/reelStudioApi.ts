@@ -10,7 +10,7 @@ type Order = {
   clips: { id: string; name: string; role?: string }[]; openPayment: Payment | null; payments: Payment[];
   revisions: { n: number; at: number; note: string; paid: boolean; kind?: string }[];
   freeRevisionsLeft: number; canEditCaptions: boolean; captionLines: { i: number; start: number; end: number; text: string }[]; version: number;
-  outputs: { format: string; url: string; version: number; size?: number }[]; queueAhead: number | null; sampleUrl: string | null;
+  previewUrl?: string; outputs: { format: string; url: string; version: number; size?: number }[]; queueAhead: number | null; sampleUrl: string | null;
   costUsd: number; costCredits: number; deliveryNote?: string;
 };
 type StudioConfig = { isStaff: boolean; isAdmin: boolean; canConfirm: boolean; canTestPayments: boolean; toConfirm: number; zelleTo: string; myCell: string | null; agents: { name: string; email: string }[] };
@@ -28,10 +28,19 @@ export const useReels = (as?: string) => useApiData(`reel-studio:orders:${as ?? 
   pollMs: 5000,
   pollWhen: orders => !!orders?.some(order => ["payment_sent", "queued", "editing"].includes(order.status)),
 });
-export const useReelQueue = () => useApiData("reel-studio:queue", () => get<{ orders: Order[]; isStaff: boolean; canConfirm: boolean; canTestPayments: boolean; totals: { revenue: number; owedToConfirm: number; cost: number } }>("/queue"), { pollMs: 5000 });
-export const useReelFree = (as?: string) => useApiData(`reel-studio:free:${as ?? ""}`, () => get<{ left: number; total: number }>(`/free${query(as)}`)).data;
-export const useReelAssets = (as?: string) => useApiData(`reel-studio:assets:${as ?? ""}`, () => get<ReelClip[]>(`/assets${query(as)}`)).data;
-export const useReelDrive = (as?: string) => useApiData(`reel-studio:drive:${as ?? ""}`, () => get<{ email: string; checkedAt: number; files: ReelClip[] }>(`/drive${query(as)}`));
+type LedgerRow = {
+  _id: string; agentName: string; tierName: string; createdAt: number; free: boolean;
+  testOrder: boolean; paid: number; costCredits: number; costUsd: number; revisionCount: number;
+};
+type QueueRow = LedgerRow & { version: number; title: string | null; status: string; statusLabel: string; payments: Payment[] };
+export const useReelQueue = () => useApiData("reel-studio:queue",
+  () => get<{ orders: QueueRow[]; isStaff: boolean; canConfirm: boolean; canTestPayments: boolean }>("/queue"),
+  { pollMs: 5000 });
+export const useReelLedger = () => useApiData("reel-studio:ledger",
+  () => get<{ orders: LedgerRow[]; isStaff: boolean; totals: { revenue: number; owedToConfirm: number; cost: number } }>("/ledger"));
+export const useReelFree = (as?: string, enabled = true) => useApiData(enabled ? `reel-studio:free:${as ?? ""}` : null, () => get<{ left: number; total: number }>(`/free${query(as)}`));
+export const useReelAssets = (as?: string, enabled = true) => useApiData(enabled ? `reel-studio:assets:${as ?? ""}` : null, () => get<ReelClip[]>(`/assets${query(as)}`));
+export const useReelDrive = (as?: string, enabled = true) => useApiData(enabled ? `reel-studio:drive:${as ?? ""}` : null, () => get<{ email: string; checkedAt: number; files: ReelClip[] }>(`/drive${query(as)}`));
 export const placeReel = (data: unknown) => send<string>("/orders", data);
 export const reelAction = (action: string) => ({ id, ...body }: { id: string } & Record<string, unknown>) =>
   send<{ ok: boolean; needsPayment: boolean }>(`/orders/${encodeURIComponent(id)}/actions`, { ...body, action });

@@ -1,6 +1,6 @@
 // Reel Studio (Michael 2026-10-28): agents order an edited Reel from their own clips + team B-roll.
 // Prices are fixed here (Michael: $12 Quick / $25 Signature / $4 extra revision). Paid by Zelle
-// up front; Michael confirms the money arrived, then Viktor edits. Shared by the UI and Convex.
+// up front. Staff confirms receipt before the order enters the editing queue.
 
 
 export type ReelTier = {
@@ -68,7 +68,7 @@ export const PURPOSES: Opt[] = [
   { key: "other", label: "Something else" },
 ];
 
-// What each clip is, so Viktor can put the pieces in the right order.
+// Clip roles guide the order of shots.
 export const CLIP_ROLES: Opt[] = [
   { key: "talk", label: "Me talking to camera" },
   { key: "car", label: "Driving / on the way" },
@@ -95,8 +95,6 @@ export type ReelStyle = {
 };
 
 export const STYLES: ReelStyle[] = [
-  // Michael 11-08: "always check for creativity, update to the most trending styles". Viktor applies this week's
-  // best-performing format for the Reel type (reelTrends table, refreshed weekly by the worker).
   { key: "trending", label: "Social edit", hint: "A short hook, quick cuts and prominent captions", for: ["all"], font: "sans", weight: 900, upper: false, caption: "karaoke", position: "middle", motion: "punchy" },
   { key: "clean", label: "Clean", hint: "Simple cuts, white captions, gentle zooms", for: ["all"], font: "sans", weight: 700, upper: false, caption: "line", position: "lower", motion: "calm" },
   { key: "gold_pop", label: "Gold Pop", hint: "Big word-by-word captions, key words in your accent color", for: ["all"], font: "sans", weight: 900, upper: true, caption: "pop", position: "middle", motion: "punchy" },
@@ -322,7 +320,7 @@ export function optionRows(o: ReelOptions): [string, string][] {
     ["Call to action", o.cta === "custom" ? `“${o.ctaText ?? ""}”` : label(CTAS, o.cta)],
     ["B-roll", o.broll.map(b => label(BROLL_PICKS, b)).join(", ")],
     ["Formats", o.formats.map(f => formatOf(f)?.label ?? f).join(", ")],
-    ["Clip order", o.autoOrder ? "Figure it out for me (Viktor picks what each clip is and the best order)" : ""],
+    ["Clip order", o.autoOrder ? "The editor chooses the clip order" : ""],
     ["Copy sample", o.sample ? `${o.sample.link ?? o.sample.fileName ?? "Uploaded video"} · match ${o.sample.match.map(m => label(SAMPLE_MATCH, m)).join(", ")}` : ""],
   ];
 }

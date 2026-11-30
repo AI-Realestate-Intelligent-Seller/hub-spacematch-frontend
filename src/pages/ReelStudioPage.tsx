@@ -2,7 +2,7 @@
 // pay by Zelle up front, Michael confirms, our editor prepares, agent downloads one file per app.
 import {
   AlertTriangle, Check, CheckCircle2, ChevronDown, CirclePlus, Clapperboard, ClipboardList, Copy, Download, ExternalLink, Film, Loader2, MessageSquare,
-  ArrowDown, ArrowUp, Captions, Receipt, RefreshCw, Send, Sparkles, Upload, Wallet, X, XCircle,
+  ArrowDown, ArrowUp, Captions, Play, Receipt, RefreshCw, Send, Sparkles, Upload, Wallet, X, XCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router";
@@ -11,7 +11,7 @@ import {
   CLIP_ROLES, DEFAULT_OPTIONS, EXTRA_REVISION_PRICE, FORMATS, LENGTHS, PACES, PALETTES,
   CAPTION_SPOTS, spotOf, styleOf, PURPOSES, REEL_STAGES, REEL_TIERS, SAMPLE_MATCH, SAMPLE_MAX_MB, STYLES, ctasFor, formatOf, optionRows, tierOf, type Palette, type ReelOptions, type ReelStyle,
 } from "@/lib/reelStudioDefinitions";
-import { placeReel, reelAction, uploadReelClip, useReelAssets, type ReelConfigResult, useReelDrive, useReelFree, useReelQueue, useReels } from "@/lib/reelStudioApi";
+import { placeReel, reelAction, uploadReelClip, useReelAssets, type ReelConfigResult, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
 import { LoadError } from "@/components/hub/FormState";
 import { apiErrorMessage } from "@/lib/apiData";
 import { ListingPicker, type PickedListing } from "@/components/hub/ListingPicker";
@@ -312,9 +312,16 @@ function UploadBox({ up, picked }: { up: ReturnType<typeof useClipUpload>; picke
   );
 }
 
+function TabLoading({ label }: { label: string }) {
+  return <div role="status" className="flex min-h-32 items-center justify-center gap-2 rounded-2xl bg-white text-sm font-medium text-stone-600 ring-1 ring-black/5">
+    <Loader2 className="size-5 animate-spin text-[#9C7434]" aria-hidden="true" /> Loading {label}…
+  </div>;
+}
+
 function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: boolean; onPlaced: () => void }) {
-  const { data: vids, reload: refresh, error: driveError } = useReelDrive(as);
-  const freeInfo = useReelFree(as);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const { data: vids, reload: refreshDrive, error: driveError } = useReelDrive(as, libraryOpen);
+  const { data: freeInfo, error: freeError, reload: reloadFree } = useReelFree(as, !testPayment);
   const freeLeft = freeInfo?.left ?? 0;
   const isFree = !testPayment && freeLeft > 0;
   const [tierKey, setTierKey] = useState<"quick" | "signature">("signature");
@@ -325,7 +332,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   const orderKey = useRef<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const tier = tierOf(tierKey);
-  const hubUps = useReelAssets(as);
+  const { data: hubUps, error: assetError, reload: refreshAssets } = useReelAssets(as, libraryOpen);
   const maxRef = useRef(tier.maxClips);
   maxRef.current = tier.maxClips;
   // A finished phone upload goes straight into the Reel (in the order it finished).
@@ -351,11 +358,11 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
 
   const doRefresh = () => {
     setRefreshing(true);
-    refresh().finally(() => setRefreshing(false));
+    void Promise.all([refreshDrive(), refreshAssets()]).finally(() => setRefreshing(false));
   };
   const driveFiles = (vids?.files ?? []).filter(f => /video|quicktime|mp4/i.test(f.mimeType) || /\.(mov|mp4|m4v)$/i.test(f.name));
   const files = [...(hubUps ?? []), ...driveFiles];
-  const driveMessage = driveError ? "Team Drive is unavailable. You can still upload clips directly." : null;
+  const libraryLoading = (!vids && !driveError) || (!hubUps && !assetError);
   const pick = (f: Clip) => {
     if (picked.some(p => p.id === f.id)) return setPicked(picked.filter(p => p.id !== f.id));
     if (tier.maxClips === 1) return setPicked([{ ...f, role: "talk" }]);
@@ -429,6 +436,10 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
     }
   };
 
+  if (!testPayment && !freeInfo) {
+    return freeError ? <LoadError error={freeError} onRetry={() => void reloadFree()} what="reel options" /> : <TabLoading label="reel options" />;
+  }
+
   return (
     <div className="space-y-3 pb-40 md:pb-28">
       {testPayment && (
@@ -444,7 +455,6 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
           </span>
         </div>
       )}
-      {driveMessage && <p role="status" className="text-sm text-stone-600">{driveMessage}</p>}
       <Section n={1} need="done" title="Pick a package" sub={testPayment ? "This order uses a simulated payment." : isFree ? `${freeLeft} free left. After that, pay by Zelle before editing starts.` : "Pay by Zelle before editing starts."}>
         <div className="grid gap-2 sm:grid-cols-2">
           {REEL_TIERS.map(t => (
@@ -483,7 +493,12 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
         sub={`Up to ${tier.maxClips}. Filmed in parts (in the car, arriving, the property, sitting down)? Add them all. The editor stitches them into one Reel.`}
       >
         <UploadBox up={up} picked={picked} />
-        {(vids === undefined || files.length > 0) && (
+        {!libraryOpen && (
+          <button type="button" onClick={() => setLibraryOpen(true)} className="mt-3 rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700">
+            Choose from saved clips or Team Drive
+          </button>
+        )}
+        {libraryOpen && (
           <div className="mt-3">
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-stone-700">Or pick videos you already uploaded{picked.length > 0 ? ` · ${picked.length} in your Reel` : ""}</span>
@@ -491,8 +506,10 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
                 {refreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Refresh
               </button>
             </div>
-            {vids === undefined ? (
-              <div className="h-20 animate-pulse rounded-xl bg-stone-100" />
+            {driveError && <p className="text-sm text-stone-600">Team Drive is unavailable.</p>}
+            {assetError && <p className="text-sm text-stone-600">Saved clips are unavailable.</p>}
+            {libraryLoading ? <TabLoading label="your clip library" /> : files.length === 0 ? (
+              <p className="text-sm text-stone-600">No clips available. You can upload a video above.</p>
             ) : (
               <ul className="grid max-h-80 gap-1.5 overflow-y-auto sm:grid-cols-2" data-testid="clip-list">
                 {files.map(f => {
@@ -567,7 +584,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
       </Section>
 
       <Section n={3} need="done" title="What's it for?">
-        <ListingPicker className="mb-3" label="For one of your listings?" onPick={fromListing} hint="Sets the Reel type and address, and adds the price and MLS # to your notes for the editor." />
+        <ListingPicker defer className="mb-3" label="For one of your listings?" onPick={fromListing} hint="Sets the Reel type and address, and adds the price and MLS # to your notes for the editor." />
         <Chips label="Reel type" options={PURPOSES} value={o.purpose} onChange={k => set("purpose", k)} />
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <label className="text-sm text-stone-600">Headline on screen (optional)
@@ -594,7 +611,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
             </div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6" role="group" aria-label="Style">
               {shownStyles.map(st => (
-                <button key={st.key} type="button" aria-pressed={o.style === st.key} onClick={() => setO(prev => ({ ...prev, style: st.key, captionSpot: spotOf(st) }))} title={st.hint} className={`rounded-xl p-1.5 text-left ring-2 transition ${o.style === st.key ? "bg-white ring-[#9C7434]" : "bg-[#F7F5F1] ring-transparent hover:ring-black/10"}`}>
+                <button key={st.key} type="button" aria-pressed={o.style === st.key} onClick={() => setO(prev => ({ ...prev, style: st.key }))} title={st.hint} className={`rounded-xl p-1.5 text-left ring-2 transition ${o.style === st.key ? "bg-white ring-[#9C7434]" : "bg-[#F7F5F1] ring-transparent hover:ring-black/10"}`}>
                   <StylePreview st={st} p={palNow} spot={o.style === st.key ? (o.captionSpot ?? spotOf(st)) : spotOf(st)} captions={o.captions} />
                   <div className="mt-1 truncate text-sm font-semibold">{st.label}</div>
                 </button>
@@ -888,10 +905,10 @@ function ReelProgress({ o }: { o: MyOrder }) {
 }
 
 // One file per app. A real Download button, because iPhone's video player has no Download item (Michael 11-12).
-function OutputRow({ x, agentName }: { x: { format: string; url: string | null; size?: number }; agentName: string }) {
+function OutputRow({ x, agentName }: { x: MyOrder["outputs"][number]; agentName: string }) {
   const f = formatOf(x.format);
   const label = f?.label ?? x.format;
-  const { state, pct, run } = useSaveVideo(x.url, videoFileName(agentName, "Reel", label), `${label} Reel`);
+  const { state, pct, run } = useSaveVideo(x.url, videoFileName(agentName, "Reel", label), `${label} Reel`, `${x.version}:${x.format}`, x.size);
   return (
     <div className="flex items-center gap-2 rounded-xl bg-[#F7F5F1] py-2 pl-3 pr-2 ring-1 ring-black/10" data-testid="reel-output">
       <div className="min-w-0 flex-1">
@@ -900,15 +917,25 @@ function OutputRow({ x, agentName }: { x: { format: string; url: string | null; 
       </div>
       {x.url && <a href={x.url} target="_blank" rel="noreferrer" aria-label={`Open ${label} in a new tab`} title="Open in a new tab" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-black/5 hover:text-stone-800 sm:size-11"><ExternalLink className="size-4" /></a>}
       <button type="button" disabled={!x.url || state === "loading"} data-testid="reel-download" data-state={state}
-        onClick={() => run().catch(() => toast.error("Download failed. Check your connection and try again."))}
+        onClick={() => run().catch(() => toast.error("Download paused. Tap Retry to continue."))}
         className={`inline-flex h-11 min-w-[7.25rem] shrink-0 sm:min-w-[8.25rem] items-center justify-center gap-1.5 rounded-lg px-3 text-[15px] font-semibold disabled:opacity-70 ${state === "ready" ? "animate-pulse bg-[#9C7434] text-white" : "bg-[#0A0A0A] text-white"}`}>
         {state === "loading" ? <><Loader2 className="size-4 animate-spin" /> {pct ? `${pct}%` : "Preparing"}</>
           : state === "ready" ? <><Download className="size-4" /> Tap to save</>
           : state === "saved" ? <><Check className="size-4 text-[#D9BC8C]" /> Done</>
-          : <><Download className="size-4 text-[#D9BC8C]" /> Download</>}
+          : <><Download className="size-4 text-[#D9BC8C]" /> {state === "paused" ? pct ? `Retry · ${pct}%` : "Retry" : "Download"}</>}
       </button>
     </div>
   );
+}
+
+function ReelPreview({ url }: { url: string }) {
+  const [source, setSource] = useState<string>();
+  const frame = "aspect-[9/16] w-full max-w-[220px] rounded-xl bg-black";
+  return source
+    ? <video src={source} controls autoPlay playsInline preload="none" className={frame} />
+    : <button type="button" onClick={() => setSource(url)} className={`${frame} flex items-center justify-center gap-2 text-sm font-semibold text-white`}>
+      <Play className="size-4" /> Play preview
+    </button>;
 }
 
 function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; open?: boolean }) {
@@ -921,6 +948,7 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
   const markDone = reelAction("done");
   const opts = o.options as ReelOptions;
   const vertical = o.outputs.find(x => formatOf(x.format)?.group === "vertical") ?? o.outputs[0];
+  const preview = o.previewUrl ?? vertical?.url;
   return (
     <li className="rounded-2xl bg-white p-4 ring-1 ring-black/5" data-testid="reel-order">
       <div className="flex items-start justify-between gap-2">
@@ -944,7 +972,7 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
 
       {o.outputs.length > 0 && (
         <div className="mt-3 grid gap-3 sm:grid-cols-[180px_1fr]">
-          {vertical?.url && <video src={vertical.url} controls playsInline preload="metadata" className="aspect-[9/16] w-full max-w-[220px] rounded-xl bg-black" />}
+          {preview && <ReelPreview key={o.version} url={preview} />}
           <div className="space-y-1.5">
             {o.deliveryNote && <p className="text-[15px] text-stone-700">{o.deliveryNote}</p>}
             {o.outputs.map(x => <OutputRow key={x.format} x={x} agentName={o.agentName} />)}
@@ -993,7 +1021,7 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
 function MyReels({ as, firstOpen, zelleTo }: { as?: string; firstOpen: boolean; zelleTo: string }) {
   const { data: rows, error, reload } = useReels(as);
   if (error && !rows) return <LoadError error={error} onRetry={() => void reload()} what="your reels" />;
-  if (!rows) return <div className="h-32 animate-pulse rounded-2xl bg-stone-100" />;
+  if (!rows) return <TabLoading label="your reels" />;
   if (!rows.length) return <p className="rounded-2xl bg-white p-5 text-stone-600 ring-1 ring-black/5">No Reels yet. Start one on the New Reel tab.</p>;
   return <ul className="space-y-2">{rows.map((o, i) => <OrderCard key={o._id} o={o} zelleTo={zelleTo} open={firstOpen && i === 0} />)}</ul>;
 }
@@ -1005,7 +1033,7 @@ function AdminOrders() {
   const confirm = reelAction("confirm");
   const adminCancel = reelAction("cancel");
   if (error && !q) return <LoadError error={error} onRetry={() => void reload()} what="reel orders" />;
-  if (!q) return <div className="h-32 animate-pulse rounded-2xl bg-stone-100" />;
+  if (!q) return <TabLoading label="orders" />;
   const toConfirm = q.orders.flatMap(o => o.payments.filter(p => p.status === "sent").map(p => ({ o, p })));
   const run = (p: Promise<unknown>, msg: string) => p.then(() => toast.success(msg)).catch(e => toast.error(errMsg(e)));
   return (
@@ -1045,8 +1073,8 @@ function AdminOrders() {
             {q.orders.map(o => (
               <li key={o._id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 ring-1 ring-black/5">
                 <div className="min-w-0">
-                  <div className="truncate text-[15px] font-semibold">{o.agentName} · {o.tierName}{(o.options as ReelOptions).title ? ` · ${(o.options as ReelOptions).title}` : ""}</div>
-                  <div className="text-sm text-stone-500">{day(o.createdAt)} · {o.testOrder ? "test request" : o.free ? "free Reel" : `paid ${money(o.paid)}`} · cost {money(o.costUsd)}{o.version ? ` · v${o.version}` : ""}{o.revisions.length ? ` · ${o.revisions.length} revision${o.revisions.length > 1 ? "s" : ""}` : ""}</div>
+                  <div className="truncate text-[15px] font-semibold">{o.agentName} · {o.tierName}{o.title ? ` · ${o.title}` : ""}</div>
+                  <div className="text-sm text-stone-500">{day(o.createdAt)} · {o.testOrder ? "test request" : o.free ? "free Reel" : `paid ${money(o.paid)}`} · cost {money(o.costUsd)}{o.version ? ` · v${o.version}` : ""}{o.revisionCount ? ` · ${o.revisionCount} revision${o.revisionCount > 1 ? "s" : ""}` : ""}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <ReelStatus s={o.status} label={o.statusLabel} />
@@ -1065,29 +1093,35 @@ function AdminOrders() {
 }
 
 function Ledger() {
-  const { data: q, error, reload } = useReelQueue();
-  if (error && !q) return <LoadError error={error} onRetry={() => void reload()} what="reel orders" />;
-  if (!q) return <div className="h-32 animate-pulse rounded-2xl bg-stone-100" />;
-  const t = q.totals;
-  const rows = q.orders.filter(o => o.paid > 0 || o.costCredits > 0);
+  const { data: q, error, reload } = useReelLedger();
+  if (error && !q) return <LoadError error={error} onRetry={() => void reload()} what="the reel ledger" />;
+  if (!q) return <TabLoading label="ledger" />;
+  const { revenue, cost } = q.totals;
+  const profit = revenue - cost;
+  const metrics = [
+    ["Collected", money(revenue)],
+    ["Editing cost", money(cost)],
+    ["Profit", money(profit)],
+    ["Margin", revenue ? `${Math.round(profit / revenue * 100)}%` : "—"],
+  ] as const;
+  const rows = q.orders;
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {([["Collected", money(t.revenue)], ["Historical editing cost", money(t.cost)], ["Payments to review", money(t.owedToConfirm)]] as const).map(([k, val]) => (
-          <div key={k} className="rounded-2xl bg-white p-3 ring-1 ring-black/5">
-            <div className="font-serif text-2xl font-bold">{val}</div>
-            <div className="text-sm text-stone-500">{k}</div>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Ledger summary">
+        {metrics.map(([label, value]) => (
+          <div key={label} className="flex flex-col rounded-2xl bg-white px-3 py-3 ring-1 ring-black/5">
+            <dt className="order-2 text-sm text-stone-600">{label}</dt>
+            <dd className="font-display text-2xl font-bold tabular-nums text-stone-800">{value}</dd>
           </div>
         ))}
-      </div>
-      {t.owedToConfirm > 0 && <p className="text-[15px] text-amber-800">{money(t.owedToConfirm)} sent by agents, waiting for your confirmation.</p>}
+      </dl>
       <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-black/5">
-        <table className="w-full text-[15px]">
-          <thead className="bg-stone-50 text-left text-sm text-stone-600">
+        <table className="w-full min-w-[640px] text-left text-sm text-stone-800">
+          <thead className="bg-stone-50 text-stone-700">
             <tr><th className="p-2.5">Date</th><th className="p-2.5">Agent</th><th className="p-2.5">Package</th><th className="p-2.5">Paid</th><th className="p-2.5">Credits</th><th className="p-2.5">Cost</th><th className="p-2.5">Profit</th></tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={7} className="p-4 text-stone-500">No paid orders yet.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={7} className="p-4 text-stone-500">No ledger entries yet.</td></tr>}
             {rows.map(o => {
               const profit = o.paid - o.costUsd;
               const flag = o.paid > 0 && o.costUsd > o.paid * 0.5;
@@ -1095,18 +1129,18 @@ function Ledger() {
                 <tr key={o._id} className="border-t border-stone-100">
                   <td className="p-2.5">{day(o.createdAt)}</td>
                   <td className="p-2.5 font-medium">{o.agentName}</td>
-                  <td className="p-2.5">{o.tierName}{o.free ? " (free)" : ""}{o.revisions.length ? ` + ${o.revisions.length} rev` : ""}</td>
-                  <td className="p-2.5">{money(o.paid)}</td>
+                  <td className="p-2.5">{o.tierName}{o.testOrder ? " · Test" : ""}{o.free ? " (free)" : ""}{o.revisionCount ? ` + ${o.revisionCount} rev` : ""}</td>
+                  <td className="p-2.5">{o.testOrder ? "Simulated" : money(o.paid)}</td>
                   <td className="p-2.5">{o.costCredits.toLocaleString()}</td>
                   <td className="p-2.5">{o.costCredits ? money(o.costUsd) : "—"}</td>
-                  <td className={`p-2.5 font-semibold ${flag ? "text-red-700" : "text-emerald-700"}`}>{money(profit)}{flag ? " ⚠" : ""}</td>
+                  <td className={`p-2.5 font-semibold ${flag ? "text-red-700" : "text-emerald-700"}`}>{o.costCredits ? money(profit) : "—"}{flag ? " ⚠" : ""}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      <p className="text-sm text-stone-500">Historical editing costs use the imported credit ledger. New worker costs are not included.</p>
+      {q.isStaff && <p className="text-sm text-stone-500">Historical editing cost is $0.0025 per recorded credit. Red indicates editing cost above half the amount paid.</p>}
     </div>
   );
 }
@@ -1116,7 +1150,7 @@ function Ledger() {
 export function ReelStudioPage() {
   const { data: cfg, error, reload } = useOutletContext<ReelConfigResult>();
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") ?? "new";
+  const requestedTab = params.get("tab") ?? "new";
   const testPayment = !!cfg?.canTestPayments && params.get("test") === "1";
   const [as, setAs] = useState<string | undefined>(undefined);
   const [justPlaced, setJustPlaced] = useState(false);
@@ -1127,13 +1161,14 @@ export function ReelStudioPage() {
       { k: "mine", label: "My Reels", Icon: Film },
     ];
     if (cfg?.isStaff || cfg?.canTestPayments) t.push({ k: "orders", label: "Orders", Icon: ClipboardList, n: cfg.toConfirm || undefined });
-    if (cfg?.isAdmin) t.push({ k: "ledger", label: "Ledger", Icon: Receipt });
+    if (cfg?.isAdmin || cfg?.canTestPayments) t.push({ k: "ledger", label: "Ledger", Icon: Receipt });
     return t;
   }, [cfg]);
+  const tab = tabs.some(item => item.k === requestedTab) ? requestedTab : "new";
   if (error && !cfg) return <LoadError error={error} onRetry={() => void reload()} what="Reel Studio" />;
-  if (!cfg) return <div role="status" className="h-28 animate-pulse rounded-2xl bg-stone-100" aria-label="Loading Reel Studio" />;
+  if (!cfg) return <TabLoading label="Reel Studio" />;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-[820px] space-y-4">
       <div className="flex items-start gap-3">
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#0A0A0A]"><Clapperboard className="size-6 text-[#D9BC8C]" /></span>
         <div>
@@ -1154,7 +1189,7 @@ export function ReelStudioPage() {
         {tabs.map(({ k, label, Icon, n }) => {
           const on = tab === k;
           return (
-            <button key={k} role="tab" aria-selected={on} aria-label={n ? `${label}, ${n} to confirm` : label} onClick={() => setTab(k)}
+            <button key={k} role="tab" aria-selected={on} aria-label={n ? `${label}, ${n} to confirm` : label} onClick={() => { if (!on) setTab(k); }}
               className={`relative flex min-h-12 items-center justify-center gap-1 rounded-xl px-2 py-2 text-[15px] font-semibold transition-colors sm:gap-2 sm:text-base ${tabs.length > 2 ? "max-sm:flex-col max-sm:text-sm" : ""} ${on ? "bg-[#0A0A0A] text-white shadow" : "text-stone-800 hover:bg-[#f4efe5]"}`}>
               <Icon className={`size-5 shrink-0 ${on ? "text-[#D9BC8C]" : "text-[#9C7434]"}`} aria-hidden />
               <span className="truncate">{label}</span>
@@ -1166,7 +1201,7 @@ export function ReelStudioPage() {
       {tab === "new" && <NewReel key={`${as ?? "self"}:${testPayment}`} as={testPayment ? undefined : as} testPayment={testPayment} onPlaced={() => { if (testPayment) setAs(undefined); setJustPlaced(true); setTab("mine"); window.scrollTo({ top: 0 }); }} />}
       {tab === "mine" && <MyReels as={as} firstOpen={justPlaced} zelleTo={cfg.zelleTo} />}
       {tab === "orders" && (cfg.isStaff || cfg.canTestPayments) && <AdminOrders />}
-      {tab === "ledger" && cfg?.isAdmin && <Ledger />}
+      {tab === "ledger" && <Ledger />}
     </div>
   );
 }

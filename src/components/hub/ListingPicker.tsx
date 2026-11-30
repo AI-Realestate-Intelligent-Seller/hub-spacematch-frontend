@@ -1,20 +1,24 @@
 // "Pick a listing": fills a tool's form from a Hub listing so agents never retype
 // the address (CMA, Reel Studio, Seller lists). Michael 2026-11-02 "go all".
-import { Home } from "lucide-react";
+import { Home, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { listingsApi, type PickedListing, useListingsData } from "@/lib/listingsApi";
 
 export type { PickedListing };
 
-export function ListingPicker({ onPick, label = "Use one of your listings", hint, className = "" }: {
+export function ListingPicker({ onPick, label = "Use one of your listings", hint, className = "", defer = false }: {
   onPick: (l: PickedListing) => void;
   label?: string;
   hint?: string;
   className?: string;
+  defer?: boolean;
 }) {
-  const rows = useListingsData("listings:pick", () => listingsApi.pick()).data?.items;
   const [params] = useSearchParams();
+  const [opened, setOpened] = useState(false);
+  const enabled = !defer || opened || params.has("listing");
+  const { data, error, reload } = useListingsData(enabled ? "listings:pick" : null, () => listingsApi.pick());
+  const rows = data?.items;
   const [value, setValue] = useState("");
   const fromUrl = useRef(false);
 
@@ -28,7 +32,13 @@ export function ListingPicker({ onPick, label = "Use one of your listings", hint
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows]);
 
-  if (!rows || rows.length === 0) return null;
+  if (!enabled) return <button type="button" onClick={() => setOpened(true)} className={`${className} flex items-center gap-2 rounded-xl border border-stone-200 px-3 py-2 text-sm font-semibold`}>
+    <Home className="size-4" /> {label}
+  </button>;
+  if (defer && !rows) return error
+    ? <button type="button" onClick={() => void reload()} className={`${className} text-sm underline`}>Retry loading listings</button>
+    : <div role="status" className={`${className} flex items-center gap-2 text-sm text-stone-600`}><Loader2 className="size-4 animate-spin" /> Loading listings…</div>;
+  if (!rows?.length) return defer ? <p className={`${className} text-sm text-stone-600`}>No listings available.</p> : null;
   return (
     <div className={`rounded-2xl border border-[#D9BC8C]/60 bg-[#F7F5F1] p-3 ${className}`} data-testid="listing-picker">
       <label className="flex flex-col gap-1.5 text-sm font-semibold text-stone-700 sm:flex-row sm:items-center sm:gap-3">
