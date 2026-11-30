@@ -29,7 +29,11 @@ export interface Listing {
   steps: LaunchStep[];
   links: ListingLinks;
   liveDate?: string;
-  zillowPage?: { url: string; views: number; saves: number; checkedAt: number; price?: number; homeStatus?: string };
+  /** Read off the public Zillow page. Timestamps are ISO strings. lastCheck.result "blocked" = Zillow showed a bot check. */
+  zillowPage?: {
+    url?: string; views?: number; saves?: number; checkedAt?: string; price?: number; homeStatus?: string; daysOnZillow?: number;
+    lastCheck?: { at: string; result: "ok" | "blocked" | "not_found" | "no_stats" | "error"; message: string };
+  };
   loftyLeadId?: string;
   loftyError?: string;
   loftyAt?: number;
@@ -197,6 +201,17 @@ import { hasConvexDeployment } from "@/auth/convexClient";
 /** Newly created API listings have 20-character IDs that Convex cannot use. */
 export const supportsLegacyListing = (id: string) => hasConvexDeployment && !/^[A-Za-z2-9]{20}$/.test(id);
 
+/** Zillow "Daily Listing Report" emails forwarded to the reports mailbox, summed into the weekly numbers. */
+export type ZillowReports = {
+  days: { day: string; views: number; saves: number }[];
+  lastScanAt: number | null;
+  scanOk: boolean | null;
+  /** The mailbox agents forward Zillow emails to (team@ in production). */
+  forwardTo: string | null;
+  page: { url?: string; views: number; saves: number; checkedAt?: string } | null;
+  reel: { permalink: string; views: number; matchedBy: string } | null;
+};
+
 export { apiErrorMessage, fieldErrors, fromApi, useApiData as useListingsData } from "./apiData";
 /** Tells every mounted view to reload (kept for older imports). */
 export const notifyListingsChanged = notifyDataChanged;
@@ -222,6 +237,11 @@ export const listingsApi = {
   remove: (id: string) => send<{ ok: true }>("DELETE", `/listings/${enc(id)}`),
   rotateLink: (id: string) => send<Listing>("POST", `/listings/${enc(id)}/rotate-link`),
   linkLofty: (id: string) => send<Listing>("POST", `/listings/${enc(id)}/link-lofty`),
+  zillowReports: (id: string) => get<ZillowReports>(`/listings/${enc(id)}/zillow-reports`),
+  zillowForwardingCode: (email: string) => send<{ result: { code: string; from: string; at: string } | null }>("POST", "/listings/zillow/forwarding-code", { email }),
+  zillowPaste: (id: string, body: { text: string; url?: string }) =>
+    send<{ views: number; saves: number; price?: number; daysOnZillow?: number }>("POST", `/listings/${enc(id)}/zillow-paste`, body),
+  checkZillow: (id: string) => send<{ queued: boolean; message: string }>("POST", `/listings/${enc(id)}/zillow-check`),
   toggleStep: (id: string, key: string, done: boolean, note?: string | null) =>
     send<Listing>("PATCH", `/listings/${enc(id)}/steps/${enc(key)}`, note === undefined ? { done } : { done, note }),
   saveMetrics: (id: string, weekOf: string, input: MetricsInput) => send<{ metrics: ListingMetric[] }>("PUT", `/listings/${enc(id)}/metrics/${enc(weekOf)}`, input),

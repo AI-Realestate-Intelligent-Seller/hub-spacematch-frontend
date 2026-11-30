@@ -7,6 +7,7 @@ export type ReelTier = {
   key: "quick" | "signature";
   name: string;
   price: number;
+  /** Longest reel in seconds; 0 = full length (no cap: the edit keeps everything meaningful). */
   maxSeconds: number;
   maxClips: number;
   revisions: number;
@@ -18,25 +19,25 @@ export type ReelTier = {
 export const REEL_TIERS: ReelTier[] = [
   {
     key: "quick",
-    name: "Quick Reel",
+    name: "Short Reel",
     price: 12,
-    maxSeconds: 30,
+    maxSeconds: 60,
     maxClips: 3,
     revisions: 1,
     broll: false,
-    blurb: "One talking clip (or up to 3 short ones), trimmed tight, up to 30 seconds.",
-    includes: ["Up to 3 clips, up to 30 sec", "Cut out ums and pauses", "Captions you can edit", "Your end card", "1 revision"],
+    blurb: "One talking clip (or up to 3 short ones), cut down to a tight reel of up to 60 seconds.",
+    includes: ["Up to 3 clips, up to 60 sec", "Cut out ums and pauses", "Captions you can edit", "Your end card", "1 revision"],
   },
   {
     key: "signature",
-    name: "Signature Reel",
+    name: "Full-length Edit",
     price: 25,
-    maxSeconds: 60,
+    maxSeconds: 0,
     maxClips: 10,
     revisions: 2,
     broll: true,
-    blurb: "Up to 10 clips stitched into one story (drive in, the property, sit-down), with your supporting footage, up to 60 seconds.",
-    includes: ["Up to 10 clips combined, up to 60 sec", "Choose supporting clips and title graphics", "Captions you can edit", "2 revisions"],
+    blurb: "Up to 10 clips edited at full length: we keep everything that matters and cut ums, pauses, stumbles and repeated takes. Or pick a 15–60 second cut.",
+    includes: ["Up to 10 clips, any length", "Full length or 15–60 sec", "Choose supporting clips and title graphics", "Captions you can edit", "2 revisions"],
   },
 ];
 export const CAPTION_SPOTS: Opt[] = [
@@ -329,10 +330,11 @@ export function optionRows(o: ReelOptions): [string, string][] {
     ["Style", styleOf(o.style).label],
     ["Colors", o.palette === "custom" ? `Custom ${o.customBg ?? ""} / ${o.customAccent ?? ""}` : p?.label ?? o.palette],
     ["Branding", [o.logo && "SpaceMatch logo", o.headshot && "headshot", o.nameBar && "name bar", o.endCard && "end card"].filter(Boolean).join(", ") || "None"],
-    ["Length", `Up to ${o.lengthSec} sec`],
+    ["Length", o.lengthSec > 0 ? `Up to ${o.lengthSec} sec` : "Full length"],
     ["Pace", label(PACES, o.pace)],
     ["Music", o.music === "none_trending" ? `Trending sound added by the agent in the app${o.trendSound ? `: ${o.trendSound}` : ""}` : MUSIC_TAKES[o.music] ? `${label(MUSIC, o.music)} · version ${(o.musicTake ?? "a").toUpperCase()} (${MUSIC_TAKES[o.music][o.musicTake ?? "a"]})` : label(MUSIC, o.music)],
-    ["Voice", o.voice ? `${label(VOICES, o.voice)} (AI voice change)` : "Original"],
+    // "mine" before ordering; afterwards the agent's own cloned voice is stored by its ID (not one of the library voices).
+    ["Voice", !o.voice ? "Original" : o.voice === "mine" || !VOICES.some(v => v.key === o.voice) ? "My voice (AI voice change)" : `${label(VOICES, o.voice)} (AI voice change)`],
     ["Captions", o.captions === false ? "Off" : `On · ${o.captionSpot === "high" ? "top" : o.captionSpot === "mid" ? "middle" : "bottom"}`],
     ["Call to action", o.cta === "custom" ? `“${o.ctaText ?? ""}”` : label(CTAS, o.cta)],
     ["B-roll", o.broll.map(b => label(BROLL_PICKS, b)).join(", ")],

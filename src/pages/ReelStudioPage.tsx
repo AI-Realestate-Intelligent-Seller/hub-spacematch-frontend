@@ -11,7 +11,7 @@ import {
   CLIP_ROLES, DEFAULT_OPTIONS, EXTRA_REVISION_PRICE, FORMATS, LENGTHS, PACES, PALETTES,
   CAPTION_SPOTS, VOICES, spotOf, styleOf, PURPOSES, REEL_STAGES, REEL_TIERS, SAMPLE_MATCH, SAMPLE_MAX_MB, STYLES, ctasFor, formatOf, optionRows, tierOf, type Palette, type ReelOptions, type ReelStyle,
 } from "@/lib/reelStudioDefinitions";
-import { placeReel, reelAction, uploadReelClip, useReelAssets, type ReelConfigResult, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
+import { placeReel, reelAction, uploadReelClip, useMyVoice, useReelAssets, type ReelConfigResult, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
 import { LoadError } from "@/components/hub/FormState";
 import { apiErrorMessage } from "@/lib/apiData";
 import { ListingPicker, type PickedListing } from "@/components/hub/ListingPicker";
@@ -332,6 +332,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   const orderKey = useRef<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const tier = tierOf(tierKey);
+  const { data: myVoice } = useMyVoice(as);
   const { data: hubUps, error: assetError, reload: refreshAssets } = useReelAssets(as, libraryOpen);
   const maxRef = useRef(tier.maxClips);
   maxRef.current = tier.maxClips;
@@ -351,7 +352,9 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   const toggleFormat = (key: string) => setO(p => ({ ...p, formats: p.formats.includes(key) ? p.formats.filter(format => format !== key) : [...p.formats, key] }));
 
   useEffect(() => {
-    if (o.lengthSec > tier.maxSeconds) set("lengthSec", tier.maxSeconds);
+    // Short: at most its cap (and never "full length"). Full-length package: start on full length.
+    if (tier.maxSeconds > 0 && (o.lengthSec === 0 || o.lengthSec > tier.maxSeconds)) set("lengthSec", tier.maxSeconds);
+    else if (tier.maxSeconds === 0) set("lengthSec", 0);
     if (picked.length > tier.maxClips) setPicked(picked.slice(0, tier.maxClips));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tierKey]);
@@ -677,7 +680,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
         <div className="space-y-4">
           <div>
             <div className="mb-1.5 text-sm font-semibold text-stone-700">Length</div>
-            <Chips label="Length" options={LENGTHS.filter(l => l <= tier.maxSeconds).map(l => ({ key: String(l), label: `${l} sec` }))} value={String(o.lengthSec)} onChange={k => set("lengthSec", Number(k))} />
+            <Chips label="Length" options={[...LENGTHS.filter(l => tier.maxSeconds === 0 || l <= tier.maxSeconds).map(l => ({ key: String(l), label: `${l} sec` })), ...(tier.maxSeconds === 0 ? [{ key: "0", label: "Full length", hint: "Keep it all, minus ums and pauses" }] : [])]} value={String(o.lengthSec)} onChange={k => set("lengthSec", Number(k))} />
           </div>
           <div>
             <div className="mb-1.5 text-sm font-semibold text-stone-700">Pace</div>
@@ -688,7 +691,8 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
           </div>
           <div data-testid="voice-pick">
             <div className="mb-1.5 text-sm font-semibold text-stone-700">Voice</div>
-            <Chips label="Voice" options={VOICES} value={o.voice ?? "original"} onChange={k => set("voice", k === "original" ? undefined : k)} />
+            <Chips label="Voice" options={myVoice?.voice?.ready ? [VOICES[0]!, { key: "mine", label: "My voice", hint: myVoice.voice.provider === "fish" ? `${myVoice.voice.name} · re-recorded from the words` : myVoice.voice.name }, ...VOICES.slice(1)] : VOICES} value={o.voice ?? "original"} onChange={k => set("voice", k === "original" ? undefined : k)} />
+            {!myVoice?.voice?.ready && myVoice?.available && <p className="mt-1 text-sm text-stone-500">Want reels in your own voice? Set up <b>My voice</b> in Settings.</p>}
             <p className="mt-1.5 text-sm text-stone-500">{o.voice ? "The speaker's words and timing stay the same, spoken in this voice. Captions still match." : "Keep the speaker's own voice, or pick an AI voice to re-voice the speech."}</p>
           </div>
         </div>
@@ -716,8 +720,8 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
         </div>
       </Section>
 
-      <Section n={fmtStep + 1} need={notes.trim() ? "done" : "optional"} title="Anything else you want, or want turned off?" sub="Optional. Describe the direction too: the story, the vibe, what to open with.">
-        <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={1500} rows={3} placeholder="e.g. Open on the drive up, then the front door. Make it feel like a movie trailer. Cut the part where I trip on the stairs." className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]" aria-label="Anything else" />
+      <Section n={fmtStep + 1} need={notes.trim() ? "done" : "optional"} title="Anything else you want, or want turned off?" sub="Optional. Describe the direction: the story, what to open with, and any graphics, transitions, zooms, music or sound effects you want.">
+        <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={1500} rows={3} placeholder="e.g. Open on the drive up, then the front door. Push in on the kitchen, add a lower third with my name, slide transitions between rooms, a pop when the price card appears, upbeat music. Cut the part where I trip on the stairs." className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]" aria-label="Anything else" />
       </Section>
 
       {/* Order bar. Sits above the phone tab bar (shown below md), so it never hides behind it (Michael 11-08). */}
@@ -769,6 +773,9 @@ const TONE: Record<string, string> = {
   done: "bg-stone-100 text-stone-600",
   cancelled: "bg-stone-100 text-stone-500",
 };
+/** Orders the agent (or staff) can still cancel: anything not yet delivered. */
+const CANCELLABLE = ["awaiting_payment", "payment_sent", "queued", "editing", "needs_info", "failed", "revision_payment"];
+
 export function ReelStatus({ s, label }: { s: string; label: string }) {
   return <span className={`shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold ${TONE[s] ?? "bg-stone-100"}`}>{label}</span>;
 }
@@ -870,6 +877,8 @@ function useNow(ms = 1000) {
 function ReelProgress({ o }: { o: MyOrder }) {
   const now = useNow();
   const editing = o.status === "editing";
+  // Queued again after a failed attempt: say so, with the reason (the worker writes "Attempt n of 3 didn't finish…").
+  const retrying = !editing && !!o.statusNote?.startsWith("Attempt ");
   const cur = editing ? Math.max(0, REEL_STAGES.findIndex(st => st.key === (o.stage ?? "clips"))) : -1;
   const waitingSince = o.queuedAt ?? o.createdAt;
   const ahead = o.queueAhead ?? 0;
@@ -878,7 +887,7 @@ function ReelProgress({ o }: { o: MyOrder }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-[15px] font-semibold text-[#0A0A0A]">
           {editing ? <Loader2 className="size-4 animate-spin text-[#9C7434]" /> : <Clapperboard className="size-4 text-[#9C7434]" />}
-          {editing ? "Editing your Reel" : ahead ? `In line · ${ahead} ahead of you` : "Waiting for an editor"}
+          {editing ? "Editing your Reel" : retrying ? "Retrying soon" : ahead ? `In line · ${ahead} ahead of you` : "Waiting for an editor"}
         </span>
         <span className="rounded-full bg-white px-2.5 py-1 font-mono text-sm tabular-nums text-stone-700 ring-1 ring-black/5" data-testid="reel-timer" aria-label={editing ? "Editing time" : "Waiting time"}>
           {editing ? "Editing " : "Waiting "}{clock(now - (editing ? o.pickedUpAt ?? now : waitingSince))}
@@ -904,6 +913,7 @@ function ReelProgress({ o }: { o: MyOrder }) {
         })}
       </ol>
       {editing && o.statusNote && o.statusNote !== "Editing your Reel" && <p className="mt-2 text-sm text-stone-600">{o.statusNote}</p>}
+      {retrying && <p className="mt-2 flex gap-2 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900" data-testid="reel-retrying"><AlertTriangle className="size-4 shrink-0" /> {o.statusNote}</p>}
       <p className="mt-2 text-sm text-stone-500">You'll get an email when it's ready. You can close this page.</p>
     </div>
   );
@@ -1014,8 +1024,15 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
           {o.revisions.length > 0 && (
             <ul className="space-y-1 text-sm text-stone-600">{o.revisions.map(r => <li key={r.n} className="whitespace-pre-line">{r.kind === "captions" ? "Caption fixes" : `Revision ${r.n}`} ({day(r.at)}{r.paid ? `, ${money(EXTRA_REVISION_PRICE)}` : ", free"}): {r.note}</li>)}</ul>
           )}
-          {o.status === "awaiting_payment" && (
-            <button type="button" onClick={() => cancel({ id: o._id }).then(() => toast.success("Cancelled")).catch(e => toast.error(errMsg(e)))} className="text-sm text-stone-500 underline">Cancel this order</button>
+          {CANCELLABLE.includes(o.status) && (
+            <button
+              type="button"
+              onClick={() => window.confirm(o.status === "editing" ? "Cancel this order? Editing stops and the reel won't be delivered." : "Cancel this order?") && cancel({ id: o._id }).then(() => toast.success("Cancelled")).catch(e => toast.error(errMsg(e)))}
+              className="text-sm text-stone-500 underline"
+              data-testid="cancel-order"
+            >
+              {["queued", "editing"].includes(o.status) ? "Cancel editing" : "Cancel this order"}
+            </button>
           )}
         </div>
       )}
@@ -1084,7 +1101,7 @@ function AdminOrders() {
                 <div className="flex items-center gap-2">
                   <ReelStatus s={o.status} label={o.statusLabel} />
                   {o.status === "failed" && <button type="button" onClick={() => run(reelAction("retry")({ id: o._id }), "Queued for another attempt")} className="text-sm font-semibold underline">Retry</button>}
-                  {(q.isStaff ? !["cancelled", "done", "delivered"].includes(o.status) : o.status === "awaiting_payment") && (
+                  {CANCELLABLE.includes(o.status) && (
                     <button type="button" onClick={() => window.confirm("Cancel this order?") && run(adminCancel({ id: o._id }), "Cancelled")} className="text-sm text-stone-400 underline">Cancel</button>
                   )}
                 </div>

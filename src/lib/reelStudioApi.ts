@@ -42,6 +42,23 @@ export const useReelFree = (as?: string, enabled = true) => useApiData(enabled ?
 export const useReelAssets = (as?: string, enabled = true) => useApiData(enabled ? `reel-studio:assets:${as ?? ""}` : null, () => get<ReelClip[]>(`/assets${query(as)}`));
 export const useReelDrive = (as?: string, enabled = true) => useApiData(enabled ? `reel-studio:drive:${as ?? ""}` : null, () => get<{ email: string; checkedAt: number; files: ReelClip[] }>(`/drive${query(as)}`));
 export const placeReel = (data: unknown) => send<string>("/orders", data);
+
+/** "My voice": the agent's cloned voice for Reel Studio's voice changer. */
+export type MyVoice = {
+  available: boolean;
+  /** fish = free, the reel is dubbed from its words; elevenlabs = the original recording is re-voiced. */
+  provider: "fish" | "elevenlabs" | null;
+  voice: { status: "cloning" | "ready" | "failed"; name: string; error?: string; updatedAt: number; ready: boolean; provider: "fish" | "elevenlabs" } | null;
+};
+export const useMyVoice = (as?: string, enabled = true) => useApiData(enabled ? `reel-studio:my-voice:${as ?? ""}` : null, () => get<MyVoice>(`/my-voice${query(as)}`), {
+  pollMs: 4000, pollWhen: d => d?.voice?.status === "cloning",
+});
+export const createMyVoice = (body: { assetId: string; name: string; consent: true; as?: string }) => send<MyVoice>("/my-voice", body);
+export async function removeMyVoice(as?: string) {
+  const result = await api<{ ok: true }>(`${prefix}/my-voice${query(as)}`, { method: "DELETE" });
+  notifyDataChanged();
+  return result;
+}
 export const reelAction = (action: string) => ({ id, ...body }: { id: string } & Record<string, unknown>) =>
   send<{ ok: boolean; needsPayment: boolean }>(`/orders/${encodeURIComponent(id)}/actions`, { ...body, action });
 
@@ -61,7 +78,8 @@ function putPart(url: string, body: Blob, progress: (bytes: number) => void) {
 
 export async function uploadReelClip(file: File, as?: string, progress: (bytes: number) => void = () => {}) {
   const { id, urls, chunkSize } = await send<{ id: string; urls: string[]; chunkSize: number }>("/assets", {
-    as, name: file.name, mimeType: file.type.startsWith("video/") ? file.type : "video/mp4", size: file.size,
+    // Audio is accepted for "My voice" recordings; anything else is treated as a video clip.
+    as, name: file.name, mimeType: /^(video|audio)\//.test(file.type) ? file.type : "video/mp4", size: file.size,
   }, false);
   let index = 0;
   let failure: unknown;

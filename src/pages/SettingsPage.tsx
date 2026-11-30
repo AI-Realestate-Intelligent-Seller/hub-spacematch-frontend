@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/contexts/ThemeContext";
 import { FubConnectCard } from "@/components/hub/FubConnectCard";
 import { ProfileCard } from "@/components/settings/ProfileCard";
+import { MyVoiceCard } from "@/components/settings/MyVoiceCard";
 import { TeamManagementCard } from "@/components/settings/TeamManagementCard";
 import { StripeCard } from "@/components/hub/StripeCard";
 import { api } from "../../convex/_generated/api";
@@ -126,6 +127,8 @@ export function SettingsPage() {
       </Card>
 
       <ProfileCard />
+
+      <MyVoiceCard />
 
       {user?.role === "admin" && <TeamManagementCard />}
 

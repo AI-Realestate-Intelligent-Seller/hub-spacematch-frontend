@@ -1,5 +1,4 @@
 // Plan card and Zillow/Reel status still read the old backend (later slices of Wave 3).
-import { useAction } from "convex/react";
 import { ArrowLeft, Check, ChevronDown, ClipboardPaste, Clapperboard, Copy, ExternalLink, Eye, EyeOff, FileBarChart, Mail, MailPlus, MessageSquare, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -110,12 +109,62 @@ function Connected({ l }: { l: Listing }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-2" data-testid="zillow-sync">
           <span className="font-semibold">Zillow:</span>
-          {zp ? (
-            <span className="text-stone-600">{zp.homeStatus ? zStatus[zp.homeStatus] ?? zp.homeStatus : "Found"}{zp.price ? ` · ${formatPrice(String(zp.price))}` : ""} · checked {ago(zp.checkedAt)}. Price and Pending/Sold update here by themselves.</span>
-          ) : <span className="text-stone-500">Checked Mon + Thu once it's live. Price and Pending/Sold update here by themselves.</span>}
+          {zp?.views != null ? (
+            <span className="text-stone-600">
+              {zp.homeStatus ? zStatus[zp.homeStatus] ?? zp.homeStatus : "Found"}{zp.price ? ` · ${formatPrice(String(zp.price))}` : ""} · {zp.views.toLocaleString()} views · {(zp.saves ?? 0).toLocaleString()} saves · checked {ago(Date.parse(zp.checkedAt ?? ""))}.
+              {zp.url && <> <a href={zp.url} target="_blank" rel="noreferrer" className="font-semibold text-[#9C7434] hover:underline">Open on Zillow</a></>}
+            </span>
+          ) : <span className="text-stone-500">Views and saves come from Zillow's daily report emails, or paste them from Zillow below.</span>}
+          {zp?.lastCheck && zp.lastCheck.result !== "ok" && (
+            <span className={zp.lastCheck.result === "blocked" ? "text-amber-700" : "text-stone-500"} data-testid="zillow-last-check">
+              Last check {ago(Date.parse(zp.lastCheck.at))}: {zp.lastCheck.message}
+            </span>
+          )}
         </div>
       </div>
+      <ZillowPaste l={l} />
     </section>
+  );
+}
+
+// "Paste from Zillow": the agent copies their own Zillow listing page; we read views, saves, days and price.
+// Nothing automated touches Zillow (it blocks automated browsers).
+function ZillowPaste({ l }: { l: Listing }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [url, setUrl] = useState(l.links?.zillow ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await listingsApi.zillowPaste(l._id, { text, url: url.trim() || undefined });
+      toast.success(`Saved from Zillow: ${r.views.toLocaleString()} views · ${r.saves.toLocaleString()} saves${r.price ? ` · ${formatPrice(String(r.price))}` : ""}`);
+      setText(""); setOpen(false);
+    } catch (err) { setError(errMsg(err)); } finally { setBusy(false); }
+  };
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[#9C7434]" data-testid="zillow-paste-open">
+        <ClipboardPaste className="size-4" aria-hidden /> Paste from Zillow
+      </button>
+    );
+  }
+  return (
+    <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-black/10" data-testid="zillow-paste">
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
+        <li>Open this listing on Zillow{l.links?.zillow ? <> (<a href={l.links.zillow} target="_blank" rel="noreferrer" className="font-semibold text-[#9C7434] hover:underline">open it</a>)</> : null}.</li>
+        <li>Press <b>Ctrl+A</b> then <b>Ctrl+C</b> (on a Mac, <b>⌘A</b> then <b>⌘C</b>).</li>
+        <li>Paste below and tap <b>Save</b>. We read the views, saves, days on Zillow and price.</li>
+      </ol>
+      <textarea value={text} onChange={e => setText(e.target.value)} rows={4} maxLength={300_000} placeholder="Paste the whole Zillow page here" className={`${inputCls} mt-2 w-full font-mono text-xs`} aria-label="Zillow page text" />
+      <input value={url} onChange={e => setUrl(e.target.value)} type="url" maxLength={600} placeholder="Zillow link (optional) https://www.zillow.com/homedetails/…" className={`${inputCls} mt-2 w-full`} aria-label="Zillow link" />
+      {error && <p className="mt-2 text-sm text-red-700" role="alert">{error}</p>}
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={save} disabled={busy || text.trim().length < 20} className="rounded-xl bg-[#0A0A0A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save"}</button>
+        <button type="button" onClick={() => { setOpen(false); setError(null); }} className="rounded-xl px-4 py-2 text-sm font-semibold text-stone-600">Cancel</button>
+      </div>
+    </div>
   );
 }
 
@@ -339,22 +388,21 @@ function CopyChip({ text }: { text: string }) {
 }
 
 // One-time Gmail setup so Zillow (and ShowingTime) emails reach team@ by themselves.
-function ForwardHelp({ myEmail }: { myEmail: string }) {
-  const getCode = useAction(api.zillow.forwardingCode);
+function ForwardHelp({ myEmail, forwardTo }: { myEmail: string; forwardTo: string }) {
   const [email, setEmail] = useState(myEmail);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const lookup = async () => {
     setBusy(true); setCode(null);
     try {
-      const r = await getCode({ email });
+      const { result: r } = await listingsApi.zillowForwardingCode(email);
       if (r) setCode(r.code);
       else toast.message("No code yet. Gmail can take a minute, so try again shortly.");
     } catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
   };
   return (
     <ol className="mt-3 list-decimal space-y-3 pl-5 text-[15px] text-stone-700" data-testid="forward-help">
-      <li>Open Gmail on a computer, in the inbox that gets Zillow's emails. Go to <b>Settings → See all settings → Forwarding and POP/IMAP → Add a forwarding address</b> and enter <CopyChip text="team@spacematchinc.com" />.</li>
+      <li>Open Gmail on a computer, in the inbox that gets Zillow's emails. Go to <b>Settings → See all settings → Forwarding and POP/IMAP → Add a forwarding address</b> and enter <CopyChip text={forwardTo} />.</li>
       <li>Gmail asks for a confirmation code. Get it here:
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input className={`${inputCls} max-w-xs`} value={email} onChange={e => setEmail(e.target.value)} aria-label="Your Gmail address" placeholder="you@gmail.com" />
@@ -362,17 +410,18 @@ function ForwardHelp({ myEmail }: { myEmail: string }) {
           {code && <span className="rounded-lg bg-emerald-50 px-3 py-1.5 font-mono text-lg font-bold tracking-wider text-emerald-800" data-testid="forward-code">{code}</span>}
         </div>
       </li>
-      <li>In Gmail's search bar, open <b>Show search options</b>, put <CopyChip text="my-listing@mail.zillow.com" /> in <b>From</b>, tap <b>Create filter</b>, tick <b>Forward it to team@spacematchinc.com</b>, then <b>Create filter</b>. That's it.</li>
+      <li>In Gmail's search bar, open <b>Show search options</b>, put <CopyChip text="my-listing@mail.zillow.com" /> in <b>From</b>, tap <b>Create filter</b>, tick <b>Forward it to {forwardTo}</b>, then <b>Create filter</b>. That's it.</li>
       <li className="text-stone-500">Do it once. Every listing after that fills in by itself. A second filter for ShowingTime emails makes showings and feedback automatic too.</li>
     </ol>
   );
 }
 
 function AutoSources({ l, myEmail }: { l: Listing; myEmail: string }) {
-  const z = useLegacyQuery(api.zillow.forListing, { id: l._id as Id<"listings"> });
+  const { data: z, error: zError } = useApiData(`listing:${l._id}:zillow-reports`, () => listingsApi.zillowReports(l._id));
   const [open, setOpen] = useState(false);
-  if (z instanceof Error) return <p className="rounded-2xl bg-white p-4 text-sm text-stone-600">Automatic source details are unavailable. You can still enter the weekly numbers above.</p>;
+  if (zError && !z) return <p className="rounded-2xl bg-white p-4 text-sm text-stone-600">Automatic source details are unavailable. You can still enter the weekly numbers above.</p>;
   if (z === undefined) return <Skeleton label="Loading automatic sources" rows={1} />;
+  const forwardTo = z.forwardTo ?? "team@spacematchinc.com";
   const lastDay = z.days[0];
   const street = l.address.split(",")[0];
   return (
@@ -384,19 +433,17 @@ function AutoSources({ l, myEmail }: { l: Listing; myEmail: string }) {
           <div className="min-w-0 flex-1">
             <div className="font-medium">Zillow views and saves</div>
             {z.page ? (
-              <p className="text-[15px] text-stone-600" data-testid="zillow-page-status">On. The Zillow page shows {z.page.views.toLocaleString()} views and {z.page.saves.toLocaleString()} saves in total (checked {new Date(z.page.checkedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}). We read it every Monday and Thursday morning, so weekly numbers fill in by themselves.</p>
-            ) : (
-              <p className="text-[15px] text-stone-600" data-testid="zillow-page-status">Once the listing is <b>Active</b>, we read its public Zillow page every Monday and Thursday morning, so nothing to do. Pasting the Zillow link under Details makes it exact.</p>
-            )}
+              <p className="text-[15px] text-stone-600" data-testid="zillow-page-status">The Zillow page showed {z.page.views.toLocaleString()} views and {z.page.saves.toLocaleString()} saves in total{z.page.checkedAt ? ` (checked ${new Date(z.page.checkedAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })})` : ""}.</p>
+            ) : null}
             {lastDay ? (
               <p className="text-[15px] text-stone-600" data-testid="zillow-status">On. Latest Zillow report: {new Date(`${lastDay.day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} had {lastDay.views} views and {lastDay.saves} saves. Weekly totals update twice a day.</p>
             ) : (
-              <p className="text-[15px] text-stone-500" data-testid="zillow-status">Optional, for day-by-day numbers: if a Zillow account gets the “Daily Listing Report” email for {street}, forward it to team@.</p>
+              <p className="text-[15px] text-stone-500" data-testid="zillow-status">Optional, for day-by-day numbers: if a Zillow account gets the “Daily Listing Report” email for {street}, forward it to {forwardTo}.</p>
             )}
             <button type="button" onClick={() => setOpen(!open)} className="mt-1 inline-flex items-center gap-1 text-[15px] font-semibold text-[#7A5A25]">
               How to forward Zillow emails (optional, 2 minutes, once) <ChevronDown className={`size-4 transition ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
-            {open && <ForwardHelp myEmail={myEmail} />}
+            {open && <ForwardHelp myEmail={myEmail} forwardTo={forwardTo} />}
           </div>
         </div>
         <div className="flex gap-3">
@@ -488,7 +535,7 @@ function Numbers({ l, metrics, thisWeek, myEmail }: { l: Listing; metrics: Metri
         </div>
         <button disabled={busy} className="mt-4 w-full rounded-xl bg-[#0A0A0A] py-2.5 font-semibold text-white disabled:opacity-60 sm:w-auto sm:px-6">{busy ? "Saving…" : "Save week"}</button>
       </form>
-      {supportsLegacyListing(l._id) && <AutoSources l={l} myEmail={myEmail} />}
+      <AutoSources l={l} myEmail={myEmail} />
       {metrics.length === 0 ? (
         <EmptyState icon={<FileBarChart className="size-8" />} title="No weekly numbers yet">
           Save the first week to start tracking this listing’s performance.
