@@ -1,23 +1,21 @@
 // "Your copy" (Michael 2026-11-12): every Lob mailing also mails one card per design to the agent, billed like
-// any other card. Their mailing address is required before ordering; saved once per agent (convex/agentCopy.ts).
-import { useMutation, useQuery } from "convex/react";
+// any other card. Their mailing address is required before ordering; saved once per agent (new backend).
 import { Home, Loader2, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
+import { apiErrorMessage, useApiData } from "@/lib/apiData";
+import { sellerListsApi } from "@/lib/sellerListsApi";
 
-const errMsg = (e: unknown) => String((e as Error).message ?? e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? String((e as Error).message ?? e);
 const input = "rounded-xl border border-stone-200 bg-white px-3 py-2 text-[15px]";
 
-/** True once the agent's copy address is on file (parents use it to enable their order button). */
+/** The agent's copy address once it's on file (parents use it to enable their order button). */
 export function useCopyAddress(agentEmail?: string) {
-  const r = useQuery(api.agentCopy.get, { agentEmail });
-  return { loading: r === undefined, address: r?.address ?? null, allowed: r?.allowed ?? true };
+  const { data, error } = useApiData(`seller-lists:copy-address:${agentEmail ?? ""}`, () => sellerListsApi.copyAddress(agentEmail));
+  return { loading: data === undefined && !error, address: data?.address ?? null, allowed: !error };
 }
 
 export function AgentCopyAddress({ agentEmail, cardPrice, perDesign }: { agentEmail?: string; cardPrice: number; perDesign?: boolean }) {
   const { loading, address, allowed } = useCopyAddress(agentEmail);
-  const save = useMutation(api.agentCopy.save);
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ line1: "", line2: "", city: "", state: "IL", zip: "" });
@@ -32,10 +30,14 @@ export function AgentCopyAddress({ agentEmail, cardPrice, perDesign }: { agentEm
   async function submit() {
     setBusy(true);
     try {
-      await save({ agentEmail, address: { line1: f.line1, line2: f.line2 || undefined, city: f.city, state: f.state, zip: f.zip } });
+      await sellerListsApi.saveCopyAddress({ agentEmail, line1: f.line1, line2: f.line2 || undefined, city: f.city, state: f.state, zip: f.zip });
       setEdit(false);
       toast.success("Address saved");
-    } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (address && !edit) {

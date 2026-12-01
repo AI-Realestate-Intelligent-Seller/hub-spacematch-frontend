@@ -162,6 +162,10 @@ export function SellerPortalView({ data, token, demo, top, bottom }: { data: Por
   const m = data.metrics;
   // Each number comes from its own latest week (Zillow emails, Instagram and the agent's form fill different rows).
   const lastZ = [...m].reverse().find(x => x.zillowViews != null || x.zillowSaves != null);
+  // First Zillow check of an older listing: that week's numbers are estimated from Zillow's lifetime totals.
+  const isEst = (x?: { auto?: string[] }) => !!x?.auto?.includes("zillow-estimate");
+  const zEst = isEst(lastZ);
+  const est = (n: number | null | undefined) => (n != null && zEst ? `≈${n.toLocaleString()}` : n);
   const lastR = [...m].reverse().find(x => x.reelViews != null);
   const lastM = [...m].reverse().find(x => x.mlsSaved != null || x.mlsMaybe != null || x.mlsNotInterested != null);
   // Zillow's own page total (read twice a week) beats our weekly sum when it is higher.
@@ -218,13 +222,18 @@ export function SellerPortalView({ data, token, demo, top, bottom }: { data: Por
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat icon={CalendarCheck} label="Showings" value={data.counts.showings} sub="booked via ShowingTime" />
             <Stat icon={Users} label="Open house" value={data.counts.openHouse} sub="visitors signed in" />
-            <Stat icon={Eye} label="Zillow views" value={lastZ?.zillowViews ?? data.zillowTotals?.views ?? "–"} sub={lastZ ? `week of ${wkLabel(lastZ.weekOf)} · ${totalViews.toLocaleString()} total` : data.zillowTotals ? "total on Zillow so far" : "first numbers after launch"} />
-            <Stat icon={Heart} label="Zillow saves" value={lastZ?.zillowSaves ?? data.zillowTotals?.saves ?? "–"} sub={lastZ ? `${totalSaves.toLocaleString()} total` : data.zillowTotals ? "total on Zillow so far" : undefined} />
+            <Stat icon={Eye} label="Zillow views" value={est(lastZ?.zillowViews) ?? data.zillowTotals?.views ?? "–"} sub={lastZ ? `${zEst ? "estimated · " : ""}week of ${wkLabel(lastZ.weekOf)} · ${totalViews.toLocaleString()} total` : data.zillowTotals ? "total on Zillow so far" : "first numbers after launch"} />
+            <Stat icon={Heart} label="Zillow saves" value={est(lastZ?.zillowSaves) ?? data.zillowTotals?.saves ?? "–"} sub={lastZ ? `${zEst ? "estimated · " : ""}${totalSaves.toLocaleString()} total` : data.zillowTotals ? "total on Zillow so far" : undefined} />
             <Stat icon={ThumbsUp} label="Buyer feedback" value={data.counts.feedback} sub="from showing agents" />
             {lastR && lastR.reelViews != null ? (
               <Stat icon={Megaphone} label="Reel views" value={lastR.reelViews.toLocaleString()} sub={lastR.auto?.includes("reel") ? "total so far on Instagram" : `week of ${wkLabel(lastR.weekOf)}`} />
             ) : null}
           </div>
+          {zEst && (
+            <p className="mt-2 px-1 text-xs text-stone-500" data-testid="zillow-estimate-note">
+              ≈ This week's Zillow views and saves are estimated from the listing's total so far. Exact weekly numbers start next week.
+            </p>
+          )}
 
           {lastM && (
             <div className="mt-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
@@ -243,7 +252,7 @@ export function SellerPortalView({ data, token, demo, top, bottom }: { data: Por
               <div className="mt-4 flex h-28 items-end gap-2">
                 {m.filter(x => x.zillowViews != null).slice(-8).map(x => (
                   <div key={x.weekOf} className="flex flex-1 flex-col items-center gap-1">
-                    <span className="text-[11px] font-semibold">{x.zillowViews ?? 0}</span>
+                    <span className="text-[11px] font-semibold" title={isEst(x) ? "Estimated" : undefined}>{isEst(x) ? "≈" : ""}{x.zillowViews ?? 0}</span>
                     <div className="w-full rounded-t-md bg-[#D9BC8C]" style={{ height: `${Math.max(4, ((x.zillowViews ?? 0) / maxViews) * 80)}px` }} />
                     <span className="text-[10px] text-stone-500">{wkLabel(x.weekOf)}</span>
                   </div>

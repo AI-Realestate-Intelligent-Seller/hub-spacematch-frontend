@@ -1,12 +1,13 @@
 // Public page behind every mailer QR code: /v/:code. Logs the scan (once per browser session),
-// shows the agent + property, and turns a reply into a Hub lead + Lofty Seller lead.
-import { useMutation } from "convex/react";
+// shows the agent + property, and turns a reply into a lead in the agent's Hub inbox (new backend:
+// /public/mailers/:code; Lofty stays read-only, so no Lofty lead).
 import { CheckCircle2, Loader2, Phone, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { AGENTS, agentBySlug, agentSlug } from "@/lib/agents";
 import { MAIL_OFFICE, MAIL_PHONE, mailBrokerage } from "@/lib/mailerBuilder";
-import { api } from "../../convex/_generated/api";
+import { apiErrorMessage } from "@/lib/apiData";
+import { mailerPublicApi } from "@/lib/sellerListsApi";
 
 type Landing = {
   code: string; propAddr: string; propShort: string; replied: boolean; design: string; askAddress?: boolean;
@@ -92,8 +93,6 @@ const sms = (p: string) => `sms:${p.replace(/[^\d+]/g, "")}`;
 export function MailerLandingPage() {
   const { code = "" } = useParams();
   const [params] = useSearchParams();
-  const scan = useMutation(api.mailers.scan);
-  const reply = useMutation(api.mailers.reply);
   const [data, setData] = useState<Landing | null | undefined>(undefined);
   const [f, setF] = useState({ fullName: "", email: "", phone: "", timeline: "", want: WANTS[0], notes: "", propAddr: "" });
   const [hp, setHp] = useState("");
@@ -113,7 +112,8 @@ export function MailerLandingPage() {
     }
     const key = `mailer-scan-${code.toUpperCase()}`;
     const repeat = sessionStorage.getItem(key) === "1";
-    scan({ code, repeat })
+    mailerPublicApi
+      .scan(code, repeat)
       .then(r => {
         const l = r as Landing | null;
         setData(l);
@@ -121,7 +121,7 @@ export function MailerLandingPage() {
         sessionStorage.setItem(key, "1");
       })
       .catch(() => setData(null));
-  }, [code, isSample, params, scan]);
+  }, [code, isSample, params]);
   useEffect(() => {
     const ask = askFor(data?.design ?? "value");
     document.title = ask.title;
@@ -138,13 +138,12 @@ export function MailerLandingPage() {
     if (isSample) { setDone(true); return; }
     setBusy(true);
     try {
-      const { propAddr, ...rest } = f;
-      await reply({ code, ...rest, propAddr: data?.askAddress ? propAddr : undefined, website: hp || undefined });
+      const { propAddr: _propAddr, ...rest } = f;
+      await mailerPublicApi.reply(code, { ...rest, website: hp || undefined });
       setDone(true);
       window.scrollTo({ top: 0 });
     } catch (x) {
-      const m = String((x as Error).message ?? x);
-      setErr(m.match(/Uncaught Error: ([^\n]+)/)?.[1] ?? "Something went wrong. Please try again or call us.");
+      setErr(apiErrorMessage(x) || "Something went wrong. Please try again or call us.");
     } finally {
       setBusy(false);
     }

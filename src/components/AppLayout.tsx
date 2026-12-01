@@ -25,6 +25,7 @@ import { api } from "../../convex/_generated/api";
 import { type ReelConfigResult, useReelConfig } from "@/lib/reelStudioApi";
 import { useApiData } from "@/lib/apiData";
 import { adOrdersApi } from "@/lib/listingsApi";
+import { sellerListsApi } from "@/lib/sellerListsApi";
 import { areaOf } from "../lib/adoptionAreas";
 import { AREAS, areaFor } from "../lib/areas";
 import { recordToolUse } from "../lib/catalog";
@@ -70,7 +71,7 @@ function UserMenu({ reelConfig }: { reelConfig: ReelConfigResult["data"] }) {
   const me = useQuery(api.hubMe.me);
   const adPending = useApiData("ad-orders:config", () => adOrdersApi.config(), { pollMs: 120_000 }).data?.pending ?? 0; // new backend
   const reelConfirm = reelConfig?.toConfirm ?? 0;
-  const listConfirm = useQuery(api.sellerLists.config, {})?.toConfirm ?? 0;
+  const listConfirm = useApiData("seller-lists:config:", () => sellerListsApi.config(), { pollMs: 120_000 }).data?.toConfirm ?? 0; // new backend
   const { signOut } = useSession(); // new backend: clears the session cookie
   const [large, setLarge] = useState(() => document.documentElement.classList.contains("text-large"));
   const toggleLarge = () => {
