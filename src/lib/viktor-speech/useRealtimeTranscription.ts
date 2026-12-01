@@ -1,6 +1,5 @@
-import { useAction } from "convex/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api } from "../../../convex/_generated/api";
+import { voiceFillApi } from "@/lib/voiceFillApi";
 import {
   createTranscriptionController,
   INITIAL_TRANSCRIPTION_VIEW,
@@ -30,22 +29,21 @@ export type UseRealtimeTranscriptionOptions = {
  * <p>{transcript}</p>
  * ```
  *
- * When Viktor cannot be reached, `state` is `retrying` (with `error` saying
+ * When transcription cannot be reached, `state` is `retrying` (with `error` saying
  * so) while the request is retried, then `unreachable`; show a "Try again"
- * button that calls `retry` in both. `unavailable` means this Viktor
- * deployment has live transcription turned off.
+ * button that calls `retry` in both. `unavailable` means the backend has no
+ * ElevenLabs key set (voice fill is hidden).
  *
  * `transcript` is every final utterance plus the partial still being spoken;
  * `finals` and `partial` are there to render them differently. Only signed-in
- * viewers can start a session (`viktorSpeech.startTranscription` is an
- * authenticated action); usage is billed to the workspace as credits.
+ * agents can start a session (POST /api/v1/voice-fill/session); usage is billed
+ * to the ElevenLabs account per minute of audio.
  */
 export function useRealtimeTranscription(
   options: UseRealtimeTranscriptionOptions = {},
 ) {
-  const startTranscription = useAction(api.viktorSpeech.startTranscription);
-  const latest = useRef({ options, startTranscription });
-  latest.current = { options, startTranscription };
+  const latest = useRef({ options });
+  latest.current = { options };
   const [view, setView] = useState(INITIAL_TRANSCRIPTION_VIEW);
   const [controller] = useState(() =>
     createTranscriptionController(() => {
@@ -53,7 +51,7 @@ export function useRealtimeTranscription(
         latest.current.options;
       return {
         getSession: () =>
-          latest.current.startTranscription({
+          voiceFillApi.session({
             languageCode,
             keyterms,
             vadSilenceSeconds,

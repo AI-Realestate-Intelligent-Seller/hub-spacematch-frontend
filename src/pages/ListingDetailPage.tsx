@@ -6,7 +6,7 @@ import { LAUNCH_STEPS, LISTING_STATUSES } from "../../convex/launchSteps";
 import { parseShowingTime } from "../../convex/showingtimeParse";
 import { FieldError, StatusChip, ago, errMsg, fieldCls, inputCls } from "./ListingsPage";
 import { centsToPrice, check, detailsSchema, digitsOnly, eventSchema, orNull, priceToCents, rules, suggestionSchema, typeName, typePhone, typePrice } from "@/lib/listingForms";
-import { fieldErrors, type Listing, type ListingEvent, type ListingMetric, listingsApi, type SocialPlatform, type SocialStat, socialApi, useListingsData } from "@/lib/listingsApi";
+import { fieldErrors, type Listing, type ListingEvent, type ListingMetric, listingsApi, type SocialPlatform, type SocialStat, socialApi, useListingsData, type ZillowFacts } from "@/lib/listingsApi";
 import { formatFreeAddress, formatPrice } from "../../convex/address";
 import { AgentAdCampaigns } from "../components/hub/AdCampaigns";
 import { ListingAdOrder } from "../components/hub/AdOrder";
@@ -69,13 +69,13 @@ function SellerLink({ l }: { l: Listing }) {
   );
 }
 
+const zStatus: Record<string, string> = { FOR_SALE: "For sale", PENDING: "Pending", SOLD: "Sold", RECENTLY_SOLD: "Sold", COMING_SOON: "Coming soon", OFF_MARKET: "Off market" };
+
 // One listing = one record: jump into other tools with this listing filled in,
 // and see what's synced (Lofty contact, Zillow price/status).
 function Connected({ l }: { l: Listing }) {
   const linkLofty = ({ id }: { id: string }) => listingsApi.linkLofty(id);
   const hasContact = !!(l.sellerEmail || l.sellerPhone);
-  const zp = l.zillowPage;
-  const zStatus: Record<string, string> = { FOR_SALE: "For sale", PENDING: "Pending", SOLD: "Sold", RECENTLY_SOLD: "Sold", COMING_SOON: "Coming soon", OFF_MARKET: "Off market" };
   const go = (to: string, icon: React.ReactNode, label: string) => (
     <Link to={`${to}?listing=${l._id}`} className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-2.5 text-sm font-semibold ring-1 ring-black/10 hover:ring-[#9C7434]">{icon}{label}</Link>
   );
@@ -106,29 +106,19 @@ function Connected({ l }: { l: Listing }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-2" data-testid="zillow-sync">
           <span className="font-semibold">Zillow:</span>
-          {zp?.views != null ? (
-            <span className="text-stone-600">
-              {zp.homeStatus ? zStatus[zp.homeStatus] ?? zp.homeStatus : "Found"}{zp.price ? ` · ${formatPrice(String(zp.price))}` : ""} · {zp.views.toLocaleString()} views · {(zp.saves ?? 0).toLocaleString()} saves · checked {ago(Date.parse(zp.checkedAt ?? ""))}.
-              {zp.url && <> <a href={zp.url} target="_blank" rel="noreferrer" className="font-semibold text-[#9C7434] hover:underline">Open on Zillow</a></>}
-            </span>
-          ) : <span className="text-stone-500">Views and saves come from Zillow's daily report emails, or paste them from Zillow below.</span>}
-          {zp?.lastCheck && zp.lastCheck.result !== "ok" && (
-            <span className={zp.lastCheck.result === "blocked" ? "text-amber-700" : "text-stone-500"} data-testid="zillow-last-check">
-              Last check {ago(Date.parse(zp.lastCheck.at))}: {zp.lastCheck.message}
-            </span>
-          )}
+          {/* Zillow's numbers are in the Weekly numbers tab ("From Zillow"). */}
+          <ZillowConnect l={l} />
         </div>
       </div>
-      <ZillowConnect l={l} />
-      <ZillowPaste l={l} />
+      {/* "Paste from Zillow" is hidden for now (Connect to Zillow replaces it). To bring it back: <ZillowPaste l={l} /> */}
     </section>
   );
 }
 
 const ZILLOW_CONNECTING = ["queued", "running"];
 
-// "Connect to Zillow": the browser worker opens this listing's Zillow page through a proxy with a disguised
-// browser, retrying with a new connection if Zillow shows a bot check. The page polls while it runs.
+// "Connect to Zillow": the worker fetches this listing's Zillow page through Firecrawl (or, without a Firecrawl
+// key, a proxy with a disguised browser), retrying if Zillow shows a bot check. The page polls while it runs.
 function ZillowConnect({ l }: { l: Listing }) {
   const [busy, setBusy] = useState(false);
   const c = l.zillowPage?.connect;
@@ -147,22 +137,26 @@ function ZillowConnect({ l }: { l: Listing }) {
   };
   const tone = !c ? "" : c.state === "ok" ? "text-emerald-700" : running ? "text-stone-600" : c.state === "blocked" || c.state === "error" ? "text-amber-700" : "text-stone-500";
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="zillow-connect">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="zillow-connect">
       <button type="button" onClick={() => void start()} disabled={busy || running} className="inline-flex items-center gap-1.5 font-semibold text-[#9C7434] disabled:opacity-60" data-testid="zillow-connect-start">
         {busy || running ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <PlugZap className="size-4" aria-hidden />}
-        {running ? "Connecting to Zillow…" : c ? "Connect to Zillow again" : "Connect to Zillow"}
+        {running ? "Connecting to Zillow…" : c ? "Connect to Zillow" : "Connect to Zillow"}
       </button>
       {c && (
         <span className={tone} data-testid="zillow-connect-status" aria-live="polite">
-          {c.message}{!running && ` · ${ago(Date.parse(c.at))}`}
+          {/* The numbers themselves are in the Weekly numbers tab ("From Zillow"). */}
+          {c.state === "ok" ? <><Check className="mr-0.5 inline size-3.5" aria-hidden />Connected</> : <>{c.message}{!running && ` · ${ago(Date.parse(c.at))}`}</>}
         </span>
       )}
     </div>
   );
 }
 
+const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
+
 // "Paste from Zillow": the agent copies their own Zillow listing page; we read views, saves, days and price.
-// Nothing automated touches Zillow (it blocks automated browsers).
+// Nothing automated touches Zillow (it blocks automated browsers). Hidden for now; see Connected above.
+// biome-ignore lint/correctness/noUnusedVariables: kept to bring "Paste from Zillow" back later
 function ZillowPaste({ l }: { l: Listing }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -209,13 +203,14 @@ function PlanCard({ listingId }: { listingId: string }) {
   if (d === undefined && error) return <p className="rounded-2xl bg-white p-4 text-sm text-stone-600">The marketing plan is unavailable for this listing.</p>;
   if (d === undefined) return <Skeleton label="Loading marketing plan" rows={1} />;
   const p = d.plan;
-  const ready = p?.status === "ready" && p.plan;
+  // A saved plan stays openable while a rebuild runs or after a rebuild fails; only a successful rebuild replaces it.
+  const ready = !!p?.plan;
   return (
     <section className="rounded-2xl bg-[#F7F5F1] p-4 ring-1 ring-[#D9BC8C]/50" data-testid="listing-plan-card">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="text-[11px] uppercase tracking-[0.25em] text-[#9C7434]">Neighborhood & marketing plan</div>
-          <p className="mt-1 text-sm text-stone-600">{ready ? (p.plan as { headline?: string }).headline : "Highlights, census data, ideal buyers, schools, objection handlers, a max-offers marketing plan and a farming plan for this listing."}</p>
+          <p className="mt-1 text-sm text-stone-600">{ready ? (p?.plan as { headline?: string }).headline :"Highlights, census data, ideal buyers, schools, objection handlers, a max-offers marketing plan and a farming plan for this listing."}</p>
         </div>
         {ready && <Link to={`/listings/${listingId}/plan`} className="shrink-0 rounded-xl bg-[#0A0A0A] px-4 py-2 text-sm font-semibold text-white" data-testid="plan-open">Open plan</Link>}
       </div>
@@ -497,12 +492,75 @@ function AutoSources({ l, myEmail }: { l: Listing; myEmail: string }) {
   );
 }
 
+// Set by the backend when a week's Zillow numbers were estimated from lifetime totals (first fetch of an older listing).
+const ZILLOW_ESTIMATE = "zillow-estimate";
+const ESTIMATE_HINT = "Estimated from Zillow's lifetime totals (first check of this listing). Exact growth from next week's check.";
+
+/** Price cuts since the latest "Listed for sale" (history is newest first): how many, and the total drop. */
+function priceCuts(history: ZillowFacts["priceHistory"], current?: number) {
+  const h = history ?? [];
+  const listedAt = h.findIndex(e => /listed for sale/i.test(e.event));
+  const since = listedAt === -1 ? h : h.slice(0, listedAt + 1);
+  let cuts = 0;
+  for (let i = 0; i < since.length - 1; i++) {
+    const a = since[i]!.price, b = since[i + 1]!.price;
+    if (/price change/i.test(since[i]!.event) && a && b && a < b) cuts++;
+  }
+  const listed = listedAt === -1 ? undefined : h[listedAt]!.price;
+  const now = current ?? h[0]?.price;
+  const last = h.find(e => /price change/i.test(e.event) && e.price);
+  return { cuts, listed, drop: listed && now && listed > now ? listed - now : 0, last };
+}
+
+// "From Zillow": the headline numbers the last Zillow read found (Connect to Zillow, the Mon/Thu check or a paste).
+function ZillowStats({ l, week }: { l: Listing; week?: Metric }) {
+  const zp = l.zillowPage;
+  if (zp?.views == null) {
+    return (
+      <section className="rounded-2xl bg-white p-4 ring-1 ring-black/5" data-testid="zillow-stats">
+        <div className="font-semibold">From Zillow</div>
+        <p className="text-[15px] text-stone-500">No Zillow numbers yet. Press <b>Connect to Zillow</b> at the top of this page to fill these in.</p>
+      </section>
+    );
+  }
+  const est = !!week?.auto?.includes(ZILLOW_ESTIMATE);
+  const weekNote = (n?: number) => (n == null ? "this week: next check" : `+${n.toLocaleString()} this week${est ? " (est.)" : ""}`);
+  const pc = priceCuts(zp.facts?.priceHistory, zp.price);
+  const box = (label: string, value: React.ReactNode, sub?: React.ReactNode, testId?: string) => (
+    <div className="rounded-xl bg-stone-50 p-3" data-testid={testId}>
+      <div className="text-xs font-medium text-stone-500">{label}</div>
+      <div className="mt-0.5 text-xl font-semibold tabular-nums">{value}</div>
+      {sub && <div className="mt-0.5 text-xs text-stone-500">{sub}</div>}
+    </div>
+  );
+  return (
+    <section className="rounded-2xl bg-white p-4 ring-1 ring-black/5" data-testid="zillow-stats">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="font-semibold">From Zillow</div>
+        <div className="text-xs text-stone-500">
+          Checked {ago(Date.parse(zp.checkedAt ?? ""))}
+          {zp.url && <> · <a href={zp.url} target="_blank" rel="noreferrer" className="font-semibold text-[#9C7434] hover:underline">Open on Zillow</a></>}
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {box("Views (total)", zp.views.toLocaleString(), weekNote(week?.zillowViews ?? undefined), "zillow-stat-views")}
+        {box("Saves (total)", (zp.saves ?? 0).toLocaleString(), weekNote(week?.zillowSaves ?? undefined), "zillow-stat-saves")}
+        {box("Days on Zillow", zp.daysOnZillow ?? "–", undefined, "zillow-stat-days")}
+        {box("List price", zp.price ? usd(zp.price) : "–", pc.last ? `last change ${pc.last.date}` : undefined, "zillow-stat-price")}
+        {box("Status", zp.homeStatus ? zStatus[zp.homeStatus] ?? zp.homeStatus : "–", undefined, "zillow-stat-status")}
+        {box("Price cuts", zp.facts?.priceHistory ? pc.cuts : "–", pc.drop && pc.listed ? `−${usd(pc.drop)} from ${usd(pc.listed)}` : undefined, "zillow-stat-cuts")}
+      </div>
+    </section>
+  );
+}
+
 function Numbers({ l, metrics, thisWeek, myEmail }: { l: Listing; metrics: Metric[]; thisWeek: string; myEmail: string }) {
   const [wk, setWk] = useState(thisWeek);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const cur = metrics.find(m => m.weekOf === wk);
   const isAuto = (k: string) => !!cur?.auto?.includes(autoKind(k));
+  const isEstimate = (k: string) => k.startsWith("zillow") && !!cur?.auto?.includes(ZILLOW_ESTIMATE);
   const [vals, setVals] = useState<Record<string, string>>({});
   useEffect(() => {
     setVals(Object.fromEntries([...FIELDS, ...SOCIAL].map(([k]) => [k, cur?.[k] != null ? String(cur[k]) : ""])));
@@ -540,6 +598,7 @@ function Numbers({ l, metrics, thisWeek, myEmail }: { l: Listing; metrics: Metri
   };
   return (
     <div className="space-y-4">
+      <ZillowStats l={l} week={metrics.find(m => m.weekOf === thisWeek)} />
       <SocialStats l={l} />
       <form onSubmit={submit} noValidate className="rounded-2xl bg-white p-4 ring-1 ring-black/5">
         <div className="flex items-center justify-between">
@@ -550,8 +609,8 @@ function Numbers({ l, metrics, thisWeek, myEmail }: { l: Listing; metrics: Metri
         <p className="mt-3 text-[15px] text-stone-600">Type the connectMLS numbers (favorite / maybe / not interested). Video views fill in from <b>Fetch views</b> above. About 30 seconds.</p>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {FIELDS.map(([k, label]) => (
-            <label key={k} className="block text-xs font-medium text-stone-600">{label}{isAuto(k) && <span className="ml-1 font-semibold text-emerald-700">· auto</span>}
-              <input className={fieldCls(errors[k], isAuto(k) ? "bg-stone-50 text-stone-500" : "")} inputMode="numeric" maxLength={8} readOnly={isAuto(k)} title={isAuto(k) ? "Filled in automatically" : undefined} value={vals[k] ?? ""} onChange={e => setVal(k, digitsOnly(e.target.value, 8))} aria-invalid={!!errors[k]} />
+            <label key={k} className="block text-xs font-medium text-stone-600">{label}{isEstimate(k) ? <span className="ml-1 font-semibold text-amber-700" title={ESTIMATE_HINT}>· est.</span> : isAuto(k) && <span className="ml-1 font-semibold text-emerald-700">· auto</span>}
+              <input className={fieldCls(errors[k], isAuto(k) ? "bg-stone-50 text-stone-500" : "")} inputMode="numeric" maxLength={8} readOnly={isAuto(k)} title={isEstimate(k) ? ESTIMATE_HINT : isAuto(k) ? "Filled in automatically" : undefined} value={vals[k] ?? ""} onChange={e => setVal(k, digitsOnly(e.target.value, 8))} aria-invalid={!!errors[k]} />
               <FieldError msg={errors[k]} />
             </label>
           ))}

@@ -12,7 +12,6 @@ import { MarketTab } from "@/components/cma/builder/MarketTab";
 import { OverviewTab } from "@/components/cma/builder/OverviewTab";
 import { ReportTab, useReportDraft } from "@/components/cma/builder/ReportTab";
 import { AgentPropertyResearch } from "@/components/cma/PropertyResearch";
-import { RequestCmaDialog } from "@/components/cma/RequestCmaDialog";
 import { btnGhost, btnPrimary, ProgressStepper, StatusPill } from "@/components/cma/shared";
 import { LoadError } from "@/components/hub/FormState";
 import { Skeleton as Placeholder } from "@/components/ui/skeleton";
@@ -145,7 +144,6 @@ export function CmaBuilderPage() {
   const { id = "" } = useParams();
   const [poll, setPoll] = useState(30_000);
   const { data, error, notFound, reload } = useApiData(`cma:builder:${id}`, () => cmaBuilderApi.current(id), { pollMs: poll });
-  const [requestOpen, setRequestOpen] = useState(false);
   const [revisedId, setRevisedId] = useState<string>();
   const active = !!data && ACTIVE.includes(data.status);
   useEffect(() => {
@@ -178,9 +176,8 @@ export function CmaBuilderPage() {
           <FileBarChart className="mx-auto size-10 text-[#9C7434]" />
           <h1 className="mt-2 font-display text-2xl">No CMA for this listing yet</h1>
           <p className="mx-auto mt-1 max-w-md text-[15px] text-stone-600">Request one to collect comparable sales, review the value and publish a market analysis to your seller's page.</p>
-          <button type="button" className={`${btnPrimary} mt-4`} onClick={() => setRequestOpen(true)}>Request CMA</button>
+          <Link to={`/new?listing=${encodeURIComponent(id)}`} className={`${btnPrimary} mt-4`}>Request CMA</Link>
         </div>
-        <RequestCmaDialog listingId={id} open={requestOpen} onOpenChange={setRequestOpen} onRequested={() => { setRequestOpen(false); void reload(); }} />
       </div>
     );
   }

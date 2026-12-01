@@ -1,13 +1,12 @@
 // "Talk it in" (Michael 2026-11-22, all agents): one tap, say the property, the form fills itself.
-// Live transcript = Viktor speech (useRealtimeTranscription); parsing = voiceFill.parseCmaDictation.
+// Live transcript = ElevenLabs via useRealtimeTranscription; parsing = POST /api/v1/voice-fill/parse (Gemini).
 // Hands-free finish: say "that's it" / "done", or pause ~6 s. The agent reviews and submits as usual.
-import { useAction } from "convex/react";
 import { Loader2, Mic, Square, Undo2, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AGENTS } from "@/lib/agents";
 import { useRealtimeTranscription } from "@/lib/viktor-speech/useRealtimeTranscription";
-import { api } from "../../../convex/_generated/api";
+import { voiceFillApi } from "@/lib/voiceFillApi";
 
 export type VoiceResult = Record<string, unknown>;
 
@@ -36,7 +35,7 @@ export function VoiceFill({
   onFill,
   onUndo,
 }: {
-  /** "sale" = /new (parseCmaDictation); "lease" = /lease (parseLeaseDictation). */
+  /** "sale" = /new (CMA request); "lease" = /lease (lease CMA). */
   mode?: "sale" | "lease";
   kind: "residential" | "commercial";
   /** sale: propertyTypes/conditions/basements/purposes/upgradeItems; lease: the form's choice lists by field. */
@@ -45,8 +44,6 @@ export function VoiceFill({
   onFill: (r: VoiceResult) => string[];
   onUndo: () => void;
 }) {
-  const parseSale = useAction(api.voiceFill.parseCmaDictation);
-  const parseLease = useAction(api.voiceFill.parseLeaseDictation);
   const [phase, setPhase] = useState<"idle" | "talking" | "reading" | "done">("idle");
   const [filled, setFilled] = useState<string[]>([]);
   const [heard, setHeard] = useState("");
@@ -95,18 +92,8 @@ export function VoiceFill({
     setHeard(text);
     const today = new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
     const iso = new Date().toLocaleDateString("en-CA");
-    const args = { transcript: text, kind, today: `${today} (${iso})` };
-    const o = options;
-    (mode === "lease"
-      ? parseLease({ ...args, enums: o })
-      : parseSale({
-          ...args,
-          propertyTypes: o.propertyTypes ?? [],
-          conditions: o.conditions ?? [],
-          basements: o.basements ?? [],
-          purposes: o.purposes ?? [],
-          upgradeItems: o.upgradeItems ?? [],
-        }))
+    voiceFillApi
+      .parse({ mode, kind, transcript: text, today: `${today} (${iso})`, options })
       .then(r => {
         const labels = onFill(r);
         setFilled(labels);
@@ -115,7 +102,7 @@ export function VoiceFill({
       })
       .catch(e => {
         setPhase("idle");
-        setErr(e?.data?.message ?? (typeof e?.data === "string" ? e.data : null) ?? "Couldn't read that. Try again.");
+        setErr(e instanceof Error && e.message ? e.message : "Couldn't read that. Try again.");
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, t.isActive]);

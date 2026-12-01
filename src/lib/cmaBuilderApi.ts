@@ -2,15 +2,15 @@
 // Responses keep the API's own shape (id, ISO dates): no Convex-style conversion here.
 import { api } from "./api";
 import { notifyDataChanged } from "./apiData";
+export { CONDITIONS, type PropertyType } from "./cmaBuilderConstants";
+import type { PropertyType } from "./cmaBuilderConstants";
 
 export type ReportStatus = "queued" | "collecting" | "normalizing" | "analyzing" | "ready_for_review" | "draft" | "published" | "superseded" | "failed" | "cancelled";
 export type ListingCmaStatus = "not_requested" | "queued" | "collecting" | "normalizing" | "analyzing" | "ready_for_review" | "draft" | "published" | "refreshing" | "failed" | "cancelled";
-export type PropertyType = "single_family" | "townhome" | "condo" | "multi_2_4" | "land" | "other";
 export type CompStatus = "sold" | "pending" | "active" | "off_market";
 export type AdjustmentCategory = "size" | "bedrooms" | "bathrooms" | "condition" | "renovation" | "garage" | "lot" | "location" | "features" | "other";
 
 export const PROPERTY_TYPES: [PropertyType, string][] = [["single_family", "Single-family"], ["townhome", "Townhome"], ["condo", "Condo"], ["multi_2_4", "2–4 unit"], ["land", "Land"], ["other", "Other"]];
-export const CONDITIONS = ["Needs work", "Original / dated", "Average / well maintained", "Partially updated", "Fully renovated"] as const;
 export const ADJUSTMENT_CATEGORIES: [AdjustmentCategory, string][] = [["size", "Size"], ["bedrooms", "Bedrooms"], ["bathrooms", "Bathrooms"], ["condition", "Condition"], ["renovation", "Renovations"], ["garage", "Garage"], ["lot", "Lot size"], ["location", "Location"], ["features", "Features"], ["other", "Other"]];
 export const COMP_STATUS_LABEL: Record<CompStatus, string> = { sold: "Sold", pending: "Pending", active: "Active", off_market: "Off market" };
 export const typeLabel = (t?: string | null) => PROPERTY_TYPES.find(([k]) => k === t)?.[1] ?? "–";

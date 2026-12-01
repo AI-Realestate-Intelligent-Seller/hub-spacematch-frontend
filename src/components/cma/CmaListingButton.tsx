@@ -1,5 +1,5 @@
-// The listing page's CMA button. Its label and action follow the CMA's status: request → progress →
-// builder → published. Polls quickly while collection runs, slowly otherwise.
+// The listing page's CMA button. Its label and action follow the CMA's status: request (the full
+// "Request a CMA" form, /new?listing=) → progress → builder → published. Polls quickly while collection runs, slowly otherwise.
 import { ArrowRight, FileBarChart, Loader2, RotateCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -66,7 +66,7 @@ export function CmaListingButton({ listingId, className = "" }: { listingId: str
   }, [active, data]);
 
   const onClick = () => {
-    if (!status || status === "not_requested" || status === "cancelled") setRequestOpen(true);
+    if (!status || status === "not_requested" || status === "cancelled") navigate(`/new?listing=${encodeURIComponent(listingId)}`);
     else if (active || status === "failed") setProgressOpen(true);
     else navigate(`/listings/${listingId}/cma`);
   };
@@ -85,6 +85,7 @@ export function CmaListingButton({ listingId, className = "" }: { listingId: str
         {label}
         {status === "published" && data?.published?.estimatedValue ? <span className="font-normal text-stone-500">· {money(data.published.estimatedValue)}</span> : null}
       </button>
+      {/* Only for "Use another source" after a failed collection: the form picks the default source. */}
       <RequestCmaDialog
         listingId={listingId}
         open={requestOpen}

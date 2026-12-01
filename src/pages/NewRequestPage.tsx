@@ -1,15 +1,13 @@
 import { SCHOOL_OPTIONS, SCHOOLS_HINT } from "@/lib/cmaSchools";
 import { useApiData } from "@/lib/apiData";
-import { CMA_TYPING, MAX_UPLOAD_MB, cmaApi, cmaErrorMessage, cmaFieldProblems } from "@/lib/cmaApi";
 import {
-  Building2,
-  CheckCircle2,
-  FileUp,
-  Home,
-  Loader2,
-  Paperclip,
-  X,
-} from "lucide-react";
+  CMA_TYPING,
+  MAX_UPLOAD_MB,
+  cmaApi,
+  cmaErrorMessage,
+  cmaFieldProblems,
+} from "@/lib/cmaApi";
+import { Building2, FileUp, Home, Loader2, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -39,8 +37,13 @@ import {
   investorDefaults,
 } from "@/components/hub/InvestorCmaSection";
 import { AGENTS } from "@/lib/agents";
-import { ListingPicker, type PickedListing } from "@/components/hub/ListingPicker";
+import {
+  ListingPicker,
+  type PickedListing,
+} from "@/components/hub/ListingPicker";
 import { VoiceFill, type VoiceResult } from "@/components/hub/VoiceFill";
+import { cmaBuilderApi } from "@/lib/cmaBuilderApi";
+import { buildCmaRequest } from "@/lib/cmaFromRequest";
 
 const UPGRADE_ITEMS = [
   "Kitchen remodel",
@@ -285,13 +288,19 @@ const VOICE_LABELS: Partial<Record<keyof FormState, string>> = {
   neededBy: "Needed by",
   compNotes: "Comp notes",
 };
-const VOICE_APPEND: (keyof FormState)[] = ["otherUpgrades", "knownIssues", "compNotes"];
+const VOICE_APPEND: (keyof FormState)[] = [
+  "otherUpgrades",
+  "knownIssues",
+  "compNotes",
+];
 
 export function NewRequestPage() {
   const { id: editParam } = useParams();
   const editId = editParam;
   const navigate = useNavigate();
-  const existingRes = useApiData(editId ? `cma:${editId}` : null, () => cmaApi.get(editId!));
+  const existingRes = useApiData(editId ? `cma:${editId}` : null, () =>
+    cmaApi.get(editId!),
+  );
   // undefined = loading, null = not found
   const existing = existingRes.notFound ? null : existingRes.data;
   const me = useApiData("cma:me", () => cmaApi.me()).data;
@@ -305,7 +314,12 @@ export function NewRequestPage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [upgrades, setUpgrades] = useState<Record<string, UpgradeState>>({});
   const [submitting, setSubmitting] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
+  // The listing this CMA is for (picked above, or ?listing= from the listing page). New requests need one.
+  const [listing, setListing] = useState<{
+    id: string;
+    address: string;
+    mlsNumber: string;
+  } | null>(null);
   const [investorOn, setInvestorOn] = useState(false);
   const [investor, setInvestor] = useState<InvestorState>({});
 
@@ -376,10 +390,19 @@ export function NewRequestPage() {
 
   // "Use one of your listings" → address, seller and price filled in.
   const fromListing = (l: PickedListing) => {
-    const agent = AGENTS.find(x => x.email.toLowerCase() === l.agentEmail.toLowerCase());
+    setListing({ id: l._id, address: l.address, mlsNumber: l.mlsNumber });
+    const agent = AGENTS.find(
+      x => x.email.toLowerCase() === l.agentEmail.toLowerCase(),
+    );
     setForm(f => ({
       ...f,
-      ...(agent ? { agentName: agent.name, agentEmail: agent.email, agentPhone: agent.phone } : {}),
+      ...(agent
+        ? {
+            agentName: agent.name,
+            agentEmail: agent.email,
+            agentPhone: agent.phone,
+          }
+        : {}),
       clientName: l.sellerName || f.clientName,
       clientEmail: l.sellerEmail || f.clientEmail,
       clientPhone: l.sellerPhone || f.clientPhone,
@@ -389,10 +412,15 @@ export function NewRequestPage() {
       state: l.state || f.state,
       zip: l.zip || f.zip,
       sellerPriceExpectation: l.price || f.sellerPriceExpectation,
-      compNotes: l.mlsNumber && !f.compNotes.includes(l.mlsNumber) ? `${f.compNotes ? `${f.compNotes}\n` : ""}Subject MLS #${l.mlsNumber}` : f.compNotes,
+      compNotes:
+        l.mlsNumber && !f.compNotes.includes(l.mlsNumber)
+          ? `${f.compNotes ? `${f.compNotes}\n` : ""}Subject MLS #${l.mlsNumber}`
+          : f.compNotes,
     }));
     const missing = [!l.city && "city", !l.zip && "ZIP"].filter(Boolean);
-    toast.success(`Filled in from ${l.address}${missing.length ? `. Add the ${missing.join(" and ")}.` : ""}`);
+    toast.success(
+      `Filled in from ${l.address}${missing.length ? `. Add the ${missing.join(" and ")}.` : ""}`,
+    );
   };
 
   // "Talk it in": merge what the agent said; only allowed values for dropdowns, notes appended.
@@ -441,7 +469,9 @@ export function NewRequestPage() {
       labels.push("Notes");
     }
     setForm(next);
-    const ups = Array.isArray(r.upgrades) ? (r.upgrades as Record<string, unknown>[]) : [];
+    const ups = Array.isArray(r.upgrades)
+      ? (r.upgrades as Record<string, unknown>[])
+      : [];
     const goodUps = ups.filter(u => UPGRADE_ITEMS.includes(s(u.item)));
     if (goodUps.length) {
       setUpgrades(cur => {
@@ -459,11 +489,20 @@ export function NewRequestPage() {
       });
       labels.push(`${goodUps.length} upgrade${goodUps.length > 1 ? "s" : ""}`);
     }
-    if (kind === "commercial" && r.commercial && typeof r.commercial === "object") {
+    if (
+      kind === "commercial" &&
+      r.commercial &&
+      typeof r.commercial === "object"
+    ) {
       const c = r.commercial as Record<string, unknown>;
-      const got = (Object.keys(emptyCommercial) as (keyof CommercialState)[]).filter(k => s(c[k]));
+      const got = (
+        Object.keys(emptyCommercial) as (keyof CommercialState)[]
+      ).filter(k => s(c[k]));
       if (got.length) {
-        setCom(cur => ({ ...cur, ...Object.fromEntries(got.map(k => [k, s(c[k])])) }));
+        setCom(cur => ({
+          ...cur,
+          ...Object.fromEntries(got.map(k => [k, s(c[k])])),
+        }));
         labels.push(`${got.length} building fact${got.length > 1 ? "s" : ""}`);
       }
     }
@@ -565,6 +604,8 @@ export function NewRequestPage() {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const missing: string[] = [];
+    if (!editId && !listing)
+      missing.push("a listing (pick one under Client & property)");
     if (!form.agentName) missing.push("agent");
     if (!form.clientName.trim()) missing.push("client name");
     if (!form.street.trim()) missing.push("street address");
@@ -573,12 +614,15 @@ export function NewRequestPage() {
     if (!form.condition) missing.push("overall condition");
     if (
       kind === "commercial" &&
-      !files.length &&
-      !kept.length &&
       !com.buildingSf.trim() &&
-      !com.units.trim()
+      !com.units.trim() &&
+      (editId ? !files.length && !kept.length : true)
     ) {
-      missing.push("building size or units (or upload the OM)");
+      missing.push(
+        editId
+          ? "building size or units (or upload the OM)"
+          : "building size or units",
+      );
     }
     if (missing.length) {
       toast.error(`Please fill in: ${missing.join(", ")}`);
@@ -595,7 +639,7 @@ export function NewRequestPage() {
         Object.entries(form).map(([k, v]) => [k, v.trim()]),
       ) as FormState;
       const opt = (v: string) => (v ? v : undefined);
-      const attachments = await uploadAll();
+      const attachments = editId ? await uploadAll() : [];
       const commercial =
         kind === "commercial"
           ? (Object.fromEntries(
@@ -661,18 +705,50 @@ export function NewRequestPage() {
         }
         toast.success(
           res.status === "submitted"
-            ? "Saved. Viktor will use the updated details."
+            ? "Saved. The updated details will be used."
             : res.status === "building"
-              ? "Saved. Viktor will add these changes as soon as the current build finishes."
-              : "Saved. Viktor is rebuilding the CMA with your changes.",
+              ? "Saved. These changes are added as soon as the current build finishes."
+              : "Saved. The CMA is being rebuilt with your changes.",
         );
         navigate("/requests");
         return;
       }
-      const created = await cmaApi.submit(payload);
-      setDone(created._id);
-      if (created.status === "approval") toast.info(created.statusNote ?? "Over the monthly limit: sent to an admin for approval.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      // New request → the CMA Builder on the picked listing: the worker collects comps, then the report opens.
+      if (!listing) return;
+      const { subject, instructions } = buildCmaRequest({
+        kind,
+        form: clean,
+        commercial: commercial as Record<string, string> | undefined,
+        upgrades: payload.upgrades,
+        mlsNumber: listing.mlsNumber,
+        investorNote: payload.investor
+          ? Object.entries(payload.investor)
+              .map(([k, v]) => `${k}: ${v}`)
+              .join("; ")
+          : null,
+      });
+      const defaults = await cmaBuilderApi.defaults(listing.id);
+      const provider =
+        defaults.providers.find(
+          p => p.id === defaults.params.provider && p.available,
+        ) ?? defaults.providers.find(p => p.available);
+      if (!provider) {
+        toast.error(
+          "No comps source is available right now. Ask an admin to turn one on in the CMA Builder.",
+        );
+        return;
+      }
+      await cmaBuilderApi.request(listing.id, {
+        ...defaults.params,
+        provider: provider.id,
+        propertyTypes: [subject.propertyType],
+        instructions,
+        subject,
+      });
+      toast.success(
+        `CMA started for ${listing.address}. Collecting comps now.`,
+      );
+      navigate(`/listings/${listing.id}/cma`);
     } catch (err) {
       toast.error(cmaErrorMessage(err));
     } finally {
@@ -680,68 +756,6 @@ export function NewRequestPage() {
       setUploadMsg("");
     }
   };
-
-  if (done) {
-    return (
-      <div className="max-w-2xl mx-auto py-10">
-        <Card>
-          <CardContent className="py-10 text-center space-y-4">
-            <CheckCircle2 className="size-12 mx-auto text-primary" />
-            <h1 className="text-2xl font-bold">
-              {kind === "commercial"
-                ? "Commercial CMA request received"
-                : "CMA request received"}
-            </h1>
-            {kind === "commercial" ? (
-              <p className="text-muted-foreground">
-                Viktor will read your documents, pull commercial sale comps for{" "}
-                <strong className="text-foreground">{form.street}</strong> and
-                build a broker opinion of value (income + sales approach) with a
-                comps workbook. Commercial CMAs take longer than residential
-                ones, usually a few hours. The PDF shows up under My requests.
-              </p>
-            ) : (
-              <p className="text-muted-foreground">
-                Viktor will pull the MLS comps for{" "}
-                <strong className="text-foreground">{form.street}</strong> and
-                build the CMA on {form.agentName}'s Cloud CMA packet
-                {investorOn
-                  ? ", with the as-is value, after-repair value and rent for each unit you asked for"
-                  : ""}
-                . Requests
-                are picked up every 15 minutes (7am–9pm); a typical CMA is ready
-                within the hour. The PDF shows up under My requests.
-              </p>
-            )}
-            <div className="flex gap-3 justify-center pt-2">
-              <Button asChild>
-                <Link to="/requests">View my requests</Link>
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setForm({
-                    ...emptyForm,
-                    agentName: form.agentName,
-                    agentEmail: form.agentEmail,
-                    agentPhone: form.agentPhone,
-                  });
-                  setUpgrades({});
-                  setCom(emptyCommercial);
-                  setInvestorOn(false);
-                  setInvestor({});
-                  setFiles([]);
-                  setDone(null);
-                }}
-              >
-                New request
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   if (editId && existing === undefined) {
     return (
@@ -779,14 +793,18 @@ export function NewRequestPage() {
             data-testid="edit-banner"
           >
             Fix or add anything you missed, then save. If the CMA is already
-            built, Viktor rebuilds it with the new details. You'll see the
-            status change under My requests.
+            built, it is rebuilt with the new details. You'll see the status
+            change under My requests.
           </p>
         )}
         <p className="text-muted-foreground">
-          {kind === "commercial"
-            ? "Give us the building and upload whatever you have: the offering memorandum, rent roll, T-12, leases, CoStar or Crexi comp exports. Viktor reads them, pulls commercial sale comps and active listings from MRED and Crexi, and builds a branded broker opinion of value with an income approach and a sales comparison."
-            : "Give us the address and what's changed in the home. Viktor pulls the comps from MRED, adjusts for the upgrades, and builds a branded CMA on your Cloud CMA packet (your welcome letter, bio and contact card)."}{" "}
+          {editId
+            ? kind === "commercial"
+              ? "Update the building details and documents."
+              : "Update the address and what's changed in the home."
+            : kind === "commercial"
+              ? "Pick the listing, then give us the building: size, units, income and anything that matters for value. The CMA Builder collects comparable sales in the background and opens the report when they're in."
+              : "Pick the listing, then tell us what's changed in the home. The CMA Builder collects comparable sales in the background, adjusts for the upgrades, and opens the report for you to review and publish."}{" "}
           Only <strong>*</strong> fields are required.
         </p>
       </div>
@@ -1360,122 +1378,134 @@ export function NewRequestPage() {
         </>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>5 · Documents & data</CardTitle>
-          <CardDescription>
-            {kind === "commercial"
-              ? "Upload the offering memorandum and anything else you have: rent roll, T-12 / operating statement, leases, tax bills, appraisal, CoStar or Crexi comp exports, photos. PDF, Excel, Word, images."
-              : "Optional: prior appraisal, inspection report, survey, floor plan, photos, or comps you want considered."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            className="hidden"
-            data-testid="file-input"
-            accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.txt,.jpg,.jpeg,.png,.heic,.zip"
-            onChange={e => addFiles(e.target.files)}
-          />
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
-            onDragOver={e => e.preventDefault()}
-            onDrop={e => {
-              e.preventDefault();
-              addFiles(e.dataTransfer.files);
-            }}
-            className="w-full rounded-xl border-2 border-dashed border-border bg-white hover:border-primary/50 py-8 flex flex-col items-center gap-2 text-sm text-muted-foreground"
-          >
-            <FileUp className="size-6 text-primary" />
-            <span>
-              <strong className="text-foreground">Choose files</strong> or drag
-              them here
-            </span>
-            <span className="text-xs">
-              Up to 25 files, {MAX_FILE_MB} MB each
-            </span>
-          </button>
-          {kept.length > 0 && (
-            <ul
-              className="divide-y rounded-lg border bg-white"
-              data-testid="kept-list"
-            >
-              {kept.map(a => (
-                <li
-                  key={a.storageId}
-                  className="flex items-center gap-3 px-3 py-2 text-sm"
+      {(editId || kind === "commercial") && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {editId ? "5 · Documents & data" : "5 · Other data"}
+            </CardTitle>
+            <CardDescription>
+              {!editId
+                ? "Comp IDs or links to consider. The CMA Builder can't read uploaded documents yet, so put key numbers (NOI, rents, taxes) in the fields above."
+                : kind === "commercial"
+                  ? "Upload the offering memorandum and anything else you have: rent roll, T-12 / operating statement, leases, tax bills, appraisal, CoStar or Crexi comp exports, photos. PDF, Excel, Word, images."
+                  : "Optional: prior appraisal, inspection report, survey, floor plan, photos, or comps you want considered."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {editId && (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  data-testid="file-input"
+                  accept=".pdf,.xlsx,.xls,.csv,.doc,.docx,.txt,.jpg,.jpeg,.png,.heic,.zip"
+                  onChange={e => addFiles(e.target.files)}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={e => {
+                    e.preventDefault();
+                    addFiles(e.dataTransfer.files);
+                  }}
+                  className="w-full rounded-xl border-2 border-dashed border-border bg-white hover:border-primary/50 py-8 flex flex-col items-center gap-2 text-sm text-muted-foreground"
                 >
-                  <Paperclip className="size-4 text-muted-foreground shrink-0" />
-                  <span className="flex-1 truncate">{a.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {fmtSize(a.size)} · already uploaded
+                  <FileUp className="size-6 text-primary" />
+                  <span>
+                    <strong className="text-foreground">Choose files</strong> or
+                    drag them here
                   </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${a.name}`}
-                    onClick={() =>
-                      setKept(cur =>
-                        cur.filter(c => c.storageId !== a.storageId),
-                      )
-                    }
-                    className="text-muted-foreground hover:text-destructive"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {files.length > 0 && (
-            <ul
-              className="divide-y rounded-lg border bg-white"
-              data-testid="file-list"
-            >
-              {files.map((f, i) => (
-                <li
-                  key={`${f.name}-${f.size}`}
-                  className="flex items-center gap-3 px-3 py-2 text-sm"
-                >
-                  <Paperclip className="size-4 text-muted-foreground shrink-0" />
-                  <span className="flex-1 truncate">{f.name}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {fmtSize(f.size)}
+                  <span className="text-xs">
+                    Up to 25 files, {MAX_FILE_MB} MB each
                   </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${f.name}`}
-                    onClick={() =>
-                      setFiles(cur => cur.filter((_, j) => j !== i))
-                    }
-                    className="text-muted-foreground hover:text-destructive"
+                </button>
+                {kept.length > 0 && (
+                  <ul
+                    className="divide-y rounded-lg border bg-white"
+                    data-testid="kept-list"
                   >
-                    <X className="size-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {kind === "commercial" && (
-            <Field
-              label="Other data sources"
-              hint="e.g. CoStar comp IDs, links to the listing or OM (MRED and Crexi comps are pulled automatically)"
-            >
-              <Input
-                value={com.dataSources}
-                onChange={setComInput("dataSources")}
-                className="bg-white"
-              />
-            </Field>
-          )}
-        </CardContent>
-      </Card>
+                    {kept.map(a => (
+                      <li
+                        key={a.storageId}
+                        className="flex items-center gap-3 px-3 py-2 text-sm"
+                      >
+                        <Paperclip className="size-4 text-muted-foreground shrink-0" />
+                        <span className="flex-1 truncate">{a.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {fmtSize(a.size)} · already uploaded
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${a.name}`}
+                          onClick={() =>
+                            setKept(cur =>
+                              cur.filter(c => c.storageId !== a.storageId),
+                            )
+                          }
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {files.length > 0 && (
+                  <ul
+                    className="divide-y rounded-lg border bg-white"
+                    data-testid="file-list"
+                  >
+                    {files.map((f, i) => (
+                      <li
+                        key={`${f.name}-${f.size}`}
+                        className="flex items-center gap-3 px-3 py-2 text-sm"
+                      >
+                        <Paperclip className="size-4 text-muted-foreground shrink-0" />
+                        <span className="flex-1 truncate">{f.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {fmtSize(f.size)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${f.name}`}
+                          onClick={() =>
+                            setFiles(cur => cur.filter((_, j) => j !== i))
+                          }
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+            {kind === "commercial" && (
+              <Field
+                label="Other data sources"
+                hint="e.g. CoStar comp IDs, links to the listing or OM"
+              >
+                <Input
+                  value={com.dataSources}
+                  onChange={setComInput("dataSources")}
+                  className="bg-white"
+                />
+              </Field>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle>6 · Pricing & delivery</CardTitle>
+          <CardTitle>
+            {editId || kind === "commercial" ? "6" : "5"} · Pricing & delivery
+          </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <Field
@@ -1541,10 +1571,7 @@ export function NewRequestPage() {
               className="bg-white"
             />
           </Field>
-          <Field
-            label="Anything else Viktor should know"
-            className="sm:col-span-2"
-          >
+          <Field label="Additional information" className="sm:col-span-2">
             <Textarea
               value={form.notes}
               onChange={setInput("notes")}
@@ -1562,11 +1589,7 @@ export function NewRequestPage() {
           data-testid="submit-cma"
         >
           {submitting && <Loader2 className="size-4 animate-spin" />}
-          {editId
-            ? "Save changes"
-            : kind === "commercial"
-              ? "Submit commercial CMA request"
-              : "Submit CMA request"}
+          {editId ? "Save changes" : "Start CMA"}
         </Button>
       </div>
       {uploadMsg && (

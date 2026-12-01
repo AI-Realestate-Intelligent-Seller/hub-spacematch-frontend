@@ -1,12 +1,13 @@
 /**
- * Realtime speech-to-text from the microphone, on Viktor's speech service.
+ * Realtime speech-to-text from the microphone, on ElevenLabs' live transcription (Scribe realtime).
+ * (Was Viktor's speech service; the capture, retry and state logic are unchanged.)
  *
  * Framework-agnostic: React apps use `useRealtimeTranscription`; anything
- * else calls `startRealtimeTranscription` with a `getSession` that runs the
- * `viktorSpeech.startTranscription` Convex action. The browser streams 16 kHz
- * mono PCM16 to Viktor over one WebSocket and gets partial transcripts while
- * the person speaks and a final one per utterance. No vendor key is involved
- * on the client: the session URL carries a single-use ticket.
+ * else calls `startRealtimeTranscription` with a `getSession` that calls
+ * POST /api/v1/voice-fill/session. The browser streams 16 kHz mono PCM16 to
+ * ElevenLabs over one WebSocket (base64 JSON chunks) and gets partial transcripts
+ * while the person speaks and a committed one per utterance (after a pause).
+ * No vendor key is involved on the client: the session URL carries a single-use token.
  */
 
 import {
@@ -211,12 +212,36 @@ class Pcm16Downsampler extends AudioWorkletProcessor {
 registerProcessor("${WORKLET_NAME}", Pcm16Downsampler);
 `;
 
-type ServerMessage =
-  | { type: "ready"; session_id: string; max_session_seconds: number }
-  | { type: "partial"; text: string }
-  | { type: "final"; text: string }
-  | { type: "error"; code: string; message: string }
-  | { type: "ended"; reason: string; audio_seconds: number };
+/** ElevenLabs realtime messages we use (others, e.g. timestamps, are ignored). */
+// session_started { session_id } · partial_transcript { text } · committed_transcript { text } · <error type> { error }
+type ServerMessage = { message_type: string; text?: string; error?: string; session_id?: string };
+
+/** Every error message type ElevenLabs documents; each one ends the session. */
+const ERROR_TYPES = new Set([
+  "error", "auth_error", "quota_exceeded", "commit_throttled", "unaccepted_terms", "rate_limited",
+  "queue_overflow", "resource_exhausted", "session_time_limit_exceeded", "input_error",
+  "invalid_request", "chunk_size_exceeded", "insufficient_audio_activity", "transcriber_error",
+]);
+const ERROR_TEXT: Record<string, string> = {
+  quota_exceeded: "Transcription is out of credit. Ask an admin to check the ElevenLabs plan.",
+  rate_limited: "Transcription is busy. Try again in a minute.",
+  resource_exhausted: "Transcription is busy. Try again in a minute.",
+  session_time_limit_exceeded: "That ran past the 10-minute limit. What you said so far is kept.",
+  insufficient_audio_activity: "I didn't hear anything. Check the microphone and try again.",
+};
+
+const toBase64 = (buffer: ArrayBuffer) => {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+/** One audio chunk as ElevenLabs expects it; `commit` ends the current utterance now. */
+const audioChunk = (frame: ArrayBuffer, commit = false) =>
+  JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: toBase64(frame), commit, sample_rate: TARGET_SAMPLE_RATE });
+/** 100 ms of silence, sent when committing or stopping so the last words are flushed. */
+const silence = () => new Int16Array(FRAME_SAMPLES_100MS).buffer;
+const SILENCE_FRAMES_ON_STOP = 12; // 1.2 s: long enough for the pause detector to end the utterance
 
 export function isRealtimeTranscriptionSupported(): boolean {
   return (
@@ -245,6 +270,10 @@ export async function startRealtimeTranscription(
   let worklet: AudioWorkletNode | null = null;
   let ready = false;
   let ended = false;
+  /** Words heard since the last committed transcript (stop waits for them only then). */
+  let pendingSpeech = false;
+  let tokenRefused = false;
+  let lastCommitted = () => {};
   let resolveClosed: () => void = () => {};
   const closed = new Promise<void>(resolve => {
     resolveClosed = resolve;
@@ -294,7 +323,7 @@ export async function startRealtimeTranscription(
 
   const sendFrame = (frame: ArrayBuffer) => {
     if (ready && socket?.readyState === WebSocket.OPEN) {
-      socket.send(frame);
+      socket.send(audioChunk(frame));
     } else if (queued.length < MAX_FRAMES_QUEUED_BEFORE_READY) {
       queued.push(frame);
     }
@@ -381,8 +410,10 @@ export async function startRealtimeTranscription(
           resolve();
         }
       };
-      socket.onclose = event => {
+      socket.onclose = closeEvent => {
         clearTimeout(notReady);
+        const event = { code: tokenRefused ? TICKET_REJECTED_CLOSE_CODE : closeEvent.code };
+        tokenRefused = false;
         if (ended || isOver(state) || state === "stopping") {
           finish("ended");
           resolve();
@@ -448,32 +479,38 @@ export async function startRealtimeTranscription(
 
   const onMessage = (event: MessageEvent) => {
     if (typeof event.data !== "string") return;
-    const message = JSON.parse(event.data) as ServerMessage;
-    switch (message.type) {
-      case "ready":
-        ready = true;
-        for (const frame of queued.splice(0)) socket?.send(frame);
-        if (state === "connecting") setState("listening");
-        break;
-      case "partial":
-        options.onPartial?.(message.text);
-        break;
-      case "final":
-        options.onFinal?.(message.text);
-        break;
-      case "error":
-        options.onError?.(message.message, message.code);
-        ended = true;
-        finish("error");
+    let message: ServerMessage;
+    try {
+      message = JSON.parse(event.data) as ServerMessage;
+    } catch {
+      return;
+    }
+    const kind = message.message_type;
+    if (kind === "session_started") {
+      ready = true;
+      for (const frame of queued.splice(0)) socket?.send(audioChunk(frame));
+      if (state === "connecting") setState("listening");
+    } else if (kind === "partial_transcript") {
+      const text = (message.text ?? "").trim();
+      pendingSpeech = text.length > 0;
+      options.onPartial?.(text);
+    } else if (kind === "committed_transcript") {
+      const text = (message.text ?? "").trim();
+      pendingSpeech = false;
+      if (text) options.onFinal?.(text);
+      options.onPartial?.("");
+      if (state === "stopping") lastCommitted();
+    } else if (ERROR_TYPES.has(kind)) {
+      if (!ready && kind === "auth_error") {
+        // The single-use token was refused (expired or already used): mint a new one once.
+        tokenRefused = true;
         socket?.close();
-        break;
-      case "ended":
-        ended = true;
-        options.onEnd?.({
-          reason: message.reason,
-          audioSeconds: message.audio_seconds,
-        });
-        break;
+        return;
+      }
+      options.onError?.(ERROR_TEXT[kind] ?? message.error ?? "Transcription stopped.", kind);
+      ended = true;
+      finish(kind === "session_time_limit_exceeded" ? "ended" : "error");
+      socket?.close();
     }
   };
 
@@ -581,9 +618,9 @@ export async function startRealtimeTranscription(
     throw error;
   }
 
-  const send = (payload: { type: "commit" | "stop" }) => {
-    if (socket?.readyState === WebSocket.OPEN)
-      socket.send(JSON.stringify(payload));
+  /** Ends the current utterance now (its committed transcript follows). */
+  const commit = () => {
+    if (ready && socket?.readyState === WebSocket.OPEN) socket.send(audioChunk(silence(), true));
   };
 
   const abort = () => {
@@ -602,11 +639,18 @@ export async function startRealtimeTranscription(
     }
     setState("stopping");
     releaseAudio();
-    send({ type: "stop" });
-    const timeout = new Promise<void>(resolve =>
-      setTimeout(resolve, STOP_TIMEOUT_MS),
-    );
-    await Promise.race([closed, timeout]);
+    // ElevenLabs has no "stop" message: flush the last words with a short silence and a commit,
+    // wait for their committed transcript (only if something is still pending), then close.
+    if (pendingSpeech) {
+      const committed = new Promise<void>(resolve => {
+        lastCommitted = resolve;
+      });
+      for (let i = 0; i < SILENCE_FRAMES_ON_STOP; i++) socket.send(audioChunk(silence(), i === SILENCE_FRAMES_ON_STOP - 1));
+      const timeout = new Promise<void>(resolve =>
+        setTimeout(resolve, STOP_TIMEOUT_MS),
+      );
+      await Promise.race([committed, closed, timeout]);
+    }
     if (socket && socket.readyState <= WebSocket.OPEN) socket.close();
     finish("ended");
   };
@@ -614,7 +658,7 @@ export async function startRealtimeTranscription(
   onHidden = () => void stop();
   onLeave = abort;
 
-  return { commit: () => send({ type: "commit" }), stop, abort };
+  return { commit, stop, abort };
 }
 
 export type TranscriptionView = {

@@ -33,8 +33,10 @@ export interface Listing {
   zillowPage?: {
     url?: string; views?: number; saves?: number; checkedAt?: string; price?: number; homeStatus?: string; daysOnZillow?: number;
     lastCheck?: { at: string; result: "ok" | "blocked" | "not_found" | "no_stats" | "error"; message: string };
-    /** "Connect to Zillow" progress (worker: proxy + disguised browser + retries). */
+    /** "Connect to Zillow" progress (worker: Firecrawl, or proxy + disguised browser + retries). */
     connect?: { at: string; state: "queued" | "running" | "ok" | "blocked" | "not_found" | "no_stats" | "error"; message: string; attempt?: number; attempts?: number };
+    /** Property details from the last Firecrawl read (Zillow's numbers, for reference only). */
+    facts?: ZillowFacts;
   };
   loftyLeadId?: string;
   loftyError?: string;
@@ -86,6 +88,13 @@ export const METRIC_KEYS = [
   "adViews", "adClicks", "reelViews", "tiktokViews", "fbViews", "youtubeViews",
 ] as const;
 export type MetricKey = (typeof METRIC_KEYS)[number];
+
+export type ZillowFacts = {
+  beds?: number; baths?: number; sqft?: number; yearBuilt?: number; homeType?: string;
+  hoaMonthly?: number; pricePerSqft?: number; annualTax?: number; taxAssessed?: number; mlsNumber?: string;
+  zestimate?: number; rentZestimate?: number;
+  priceHistory?: { date: string; event: string; price?: number }[];
+};
 
 export type ListingMetric = { _id: string; listingId: string; weekOf: string; auto?: string[]; enteredByEmail: string; updatedAt: number } & Partial<Record<MetricKey, number>>;
 

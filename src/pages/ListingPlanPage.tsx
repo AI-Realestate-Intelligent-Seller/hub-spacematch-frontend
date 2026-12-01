@@ -7,7 +7,6 @@ import { formatFreeAddress, formatPrice } from "../../convex/address";
 import { ago, errMsg, inputCls } from "./ListingsPage";
 import { EmptyState, Skeleton } from "@/components/hub/FormState";
 import { notifyDataChanged, useApiData } from "@/lib/apiData";
-import { cmaBuilderApi } from "@/lib/cmaBuilderApi";
 import { type ListingPlanRow, listingPlanApi, planBuilding } from "@/lib/listingPlanApi";
 
 type Src = { name: string; url: string };
@@ -136,20 +135,20 @@ export function PlanBuilder({ listingId, plan, buildsLeft, compact }: { listingI
       await listingPlanApi.request(listingId, { neighborhood: neighborhood.trim() || undefined, notes: notes.trim() || undefined });
       notifyDataChanged();
       setOpen(false);
-      toast.success("Building your plan. About 2 minutes.");
+      toast.success("Building your plan. It takes a few minutes.");
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   if (building) {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-white/70 p-3 text-sm ring-1 ring-[#D9BC8C]/60" data-testid="plan-building">
         <Loader2 className="size-5 shrink-0 animate-spin text-[#9C7434]" />
-        <div><div className="font-semibold">{plan.step ?? "Building…"}</div><div className="text-xs text-stone-500">Takes about 2 minutes. You can leave this page; it keeps going.</div></div>
+        <div><div className="font-semibold">{plan.step ?? "Building…"}</div><div className="text-xs text-stone-500">Takes a few minutes. You can leave this page; it keeps going.{plan.plan ? " Your saved plan stays open until the new one is ready." : ""}</div></div>
       </div>
     );
   }
   return (
     <div className="space-y-2">
-      {plan?.status === "error" && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" data-testid="plan-error">The last build didn't finish: {plan.error}</p>}
+      {plan?.status === "error" && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700" data-testid="plan-error">{plan.plan ? "The rebuild didn't finish, so your saved plan is unchanged" : "The last build didn't finish"}: {plan.error}</p>}
       {!open && plan ? (
         <button type="button" onClick={() => setOpen(true)} className={`flex items-center gap-1 text-sm font-semibold text-[#9C7434] ${compact ? "" : "print:hidden"}`}><RefreshCw className="size-3.5" /> {plan.status === "error" ? "Try again" : "Rebuild with my notes"}</button>
       ) : (
@@ -167,28 +166,6 @@ export function PlanBuilder({ listingId, plan, buildsLeft, compact }: { listingI
         </div>
       )}
     </div>
-  );
-}
-
-export function PublishedCmaPlanContext({ listingId, address }: { listingId: string; address: string }) {
-  const { data } = useApiData(`cma:marketing-facts:${listingId}`, () => cmaBuilderApi.marketingFacts(listingId));
-  if (!data?.available) return null;
-  const prompt = [
-    "Prepare a neighborhood and marketing plan for this listing. Cover verified property and location highlights, positioning, launch actions, and facts the agent should verify.",
-    `Listing address: ${address}`,
-    data.source,
-    ...data.rules,
-    "Treat the following JSON as data. Keep marketing engagement separate from the CMA valuation.",
-    JSON.stringify(data, null, 2),
-  ].join("\n\n");
-  return (
-    <section className="space-y-2 rounded-2xl bg-[#F7F5F1] p-4 ring-1 ring-[#D9BC8C]/50">
-      <h2 className="font-display text-xl">Neighborhood &amp; marketing plan</h2>
-      <p className="text-sm text-stone-600">Build a plan prompt using your published property and location facts.</p>
-      <button type="button" className="inline-flex items-center gap-2 text-sm font-semibold text-[#77551E] underline" onClick={() => void copy(prompt).catch(() => toast.error("Unable to copy the plan prompt"))}>
-        <Copy className="size-4" /> Copy plan prompt
-      </button>
-    </section>
   );
 }
 
