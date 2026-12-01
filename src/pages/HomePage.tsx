@@ -15,6 +15,7 @@ import { AnnouncementsPreview } from "@/pages/AnnouncementsPage";
 import { api } from "../../convex/_generated/api";
 import { useApiData } from "@/lib/apiData";
 import { helpApi } from "@/lib/helpApi";
+import { useToolSetup } from "@/lib/toolSetupApi";
 import { cmaApi } from "@/lib/cmaApi";
 import { useCurrentUser } from "@/auth/session";
 import { AGENTS } from "@/lib/agents";
@@ -180,7 +181,7 @@ function Label({ children, right }: { children: React.ReactNode; right?: React.R
 
 // 3 steps for new agents; disappears once all three are done (or hidden).
 function StartHere() {
-  const tools = useQuery(api.toolSetup.mine);
+  const { data: tools } = useToolSetup();
   const tut = useQuery(api.whyLinks.tutorial);
   const [hidden, setHidden] = useState(() => localStorage.getItem("hub-start-hidden") === "1");
   const [open, setOpen] = useState<"phone" | "tools" | null>(null);
@@ -190,13 +191,14 @@ function StartHere() {
   const [phoneDone, setPhoneDone] = useState(
     () => standalone || localStorage.getItem("hub-install-dismissed") === "1",
   );
-  if (tools === undefined || tut === undefined || hidden) return null;
+  // The Why tutorial is still on Convex (no answer since sign-in moved): show that step as not done meanwhile.
+  if (tools === undefined || hidden) return null;
   const setupTools = TOOLS.filter(t => t.setup);
   const toolsDone = setupTools.every(t => tools.includes(t.name));
   const steps = [
     { id: "phone" as const, title: "Put the Hub on your phone", sub: "Opens full-screen like an app", done: phoneDone },
     { id: "tools" as const, title: "Log in to your daily tools once", sub: `${setupTools.filter(t => tools.includes(t.name)).length} of ${setupTools.length} done`, done: toolsDone },
-    { id: "why" as const, title: "Take the 3-minute Why SpaceMatch tutorial", sub: "Unlocks your personal pitch page", done: tut.done },
+    { id: "why" as const, title: "Take the 3-minute Why SpaceMatch tutorial", sub: "Unlocks your personal pitch page", done: tut?.done ?? false },
   ];
   const n = steps.filter(s => s.done).length;
   if (n === steps.length) return null;

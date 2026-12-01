@@ -33,6 +33,8 @@ export interface Listing {
   zillowPage?: {
     url?: string; views?: number; saves?: number; checkedAt?: string; price?: number; homeStatus?: string; daysOnZillow?: number;
     lastCheck?: { at: string; result: "ok" | "blocked" | "not_found" | "no_stats" | "error"; message: string };
+    /** "Connect to Zillow" progress (worker: proxy + disguised browser + retries). */
+    connect?: { at: string; state: "queued" | "running" | "ok" | "blocked" | "not_found" | "no_stats" | "error"; message: string; attempt?: number; attempts?: number };
   };
   loftyLeadId?: string;
   loftyError?: string;
@@ -196,10 +198,7 @@ export type ListingPatch = Partial<{
 export type MetricsInput = Partial<Record<MetricKey, number | null>> & { tiktokLink?: string | null; facebookLink?: string | null };
 
 import { fromApi, notifyDataChanged } from "./apiData";
-import { hasConvexDeployment } from "@/auth/convexClient";
 
-/** Newly created API listings have 20-character IDs that Convex cannot use. */
-export const supportsLegacyListing = (id: string) => hasConvexDeployment && !/^[A-Za-z2-9]{20}$/.test(id);
 
 /** Zillow "Daily Listing Report" emails forwarded to the reports mailbox, summed into the weekly numbers. */
 export type ZillowReports = {
@@ -242,6 +241,7 @@ export const listingsApi = {
   zillowPaste: (id: string, body: { text: string; url?: string }) =>
     send<{ views: number; saves: number; price?: number; daysOnZillow?: number }>("POST", `/listings/${enc(id)}/zillow-paste`, body),
   checkZillow: (id: string) => send<{ queued: boolean; message: string }>("POST", `/listings/${enc(id)}/zillow-check`),
+  connectZillow: (id: string) => send<{ queued: boolean; message: string }>("POST", `/listings/${enc(id)}/zillow-connect`),
   toggleStep: (id: string, key: string, done: boolean, note?: string | null) =>
     send<Listing>("PATCH", `/listings/${enc(id)}/steps/${enc(key)}`, note === undefined ? { done } : { done, note }),
   saveMetrics: (id: string, weekOf: string, input: MetricsInput) => send<{ metrics: ListingMetric[] }>("PUT", `/listings/${enc(id)}/metrics/${enc(weekOf)}`, input),

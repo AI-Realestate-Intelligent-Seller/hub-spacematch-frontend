@@ -1,25 +1,22 @@
-// Plan card and Zillow/Reel status still read the old backend (later slices of Wave 3).
-import { ArrowLeft, Check, ChevronDown, ClipboardPaste, Clapperboard, Copy, ExternalLink, Eye, EyeOff, FileBarChart, Mail, MailPlus, MessageSquare, RefreshCw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ClipboardPaste, Clapperboard, Copy, ExternalLink, Eye, EyeOff, FileBarChart, Loader2, Mail, MailPlus, MessageSquare, PlugZap, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { LAUNCH_STEPS, LISTING_STATUSES } from "../../convex/launchSteps";
 import { parseShowingTime } from "../../convex/showingtimeParse";
-import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
 import { FieldError, StatusChip, ago, errMsg, fieldCls, inputCls } from "./ListingsPage";
 import { centsToPrice, check, detailsSchema, digitsOnly, eventSchema, orNull, priceToCents, rules, suggestionSchema, typeName, typePhone, typePrice } from "@/lib/listingForms";
-import { fieldErrors, type Listing, type ListingEvent, type ListingMetric, listingsApi, type SocialPlatform, type SocialStat, socialApi, supportsLegacyListing, useListingsData } from "@/lib/listingsApi";
+import { fieldErrors, type Listing, type ListingEvent, type ListingMetric, listingsApi, type SocialPlatform, type SocialStat, socialApi, useListingsData } from "@/lib/listingsApi";
 import { formatFreeAddress, formatPrice } from "../../convex/address";
 import { AgentAdCampaigns } from "../components/hub/AdCampaigns";
 import { ListingAdOrder } from "../components/hub/AdOrder";
-import { PlanBuilder, PublishedCmaPlanContext } from "./ListingPlanPage";
+import { PlanBuilder } from "./ListingPlanPage";
+import { listingPlanApi, planBuilding } from "@/lib/listingPlanApi";
 import { CmaListingButton } from "@/components/cma/CmaListingButton";
 import { EmptyState, LoadError, Skeleton } from "@/components/hub/FormState";
 import { Skeleton as Placeholder } from "@/components/ui/skeleton";
 import { api as backendApi } from "@/lib/api";
 import { notifyDataChanged, useApiData } from "@/lib/apiData";
-import { useLegacyQuery } from "@/auth/convexClient";
 
 type Tab = "steps" | "numbers" | "next" | "ads" | "activity" | "details";
 const TABS: [Tab, string][] = [["steps", "Launch steps"], ["numbers", "Weekly numbers"], ["next", "Next steps"], ["ads", "Ads & web"], ["activity", "Activity"], ["details", "Details"]];
@@ -122,8 +119,45 @@ function Connected({ l }: { l: Listing }) {
           )}
         </div>
       </div>
+      <ZillowConnect l={l} />
       <ZillowPaste l={l} />
     </section>
+  );
+}
+
+const ZILLOW_CONNECTING = ["queued", "running"];
+
+// "Connect to Zillow": the browser worker opens this listing's Zillow page through a proxy with a disguised
+// browser, retrying with a new connection if Zillow shows a bot check. The page polls while it runs.
+function ZillowConnect({ l }: { l: Listing }) {
+  const [busy, setBusy] = useState(false);
+  const c = l.zillowPage?.connect;
+  const running = !!c && ZILLOW_CONNECTING.includes(c.state);
+  const start = async () => {
+    setBusy(true);
+    try {
+      const r = await listingsApi.connectZillow(l._id);
+      (r.queued ? toast.success : toast.info)(r.message);
+      notifyDataChanged();
+    } catch (err) {
+      toast.error(errMsg(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const tone = !c ? "" : c.state === "ok" ? "text-emerald-700" : running ? "text-stone-600" : c.state === "blocked" || c.state === "error" ? "text-amber-700" : "text-stone-500";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="zillow-connect">
+      <button type="button" onClick={() => void start()} disabled={busy || running} className="inline-flex items-center gap-1.5 font-semibold text-[#9C7434] disabled:opacity-60" data-testid="zillow-connect-start">
+        {busy || running ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <PlugZap className="size-4" aria-hidden />}
+        {running ? "Connecting to Zillow…" : c ? "Connect to Zillow again" : "Connect to Zillow"}
+      </button>
+      {c && (
+        <span className={tone} data-testid="zillow-connect-status" aria-live="polite">
+          {c.message}{!running && ` · ${ago(Date.parse(c.at))}`}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -169,9 +203,10 @@ function ZillowPaste({ l }: { l: Listing }) {
 }
 
 // Neighborhood & marketing plan (Michael 2026-11-08): builds by itself for new listings.
-function PlanCard({ listingId }: { listingId: Id<"listings"> }) {
-  const d = useLegacyQuery(api.listingPlans.forListing, { listingId });
-  if (d instanceof Error) return <p className="rounded-2xl bg-white p-4 text-sm text-stone-600">The marketing plan is unavailable for this listing.</p>;
+function PlanCard({ listingId }: { listingId: string }) {
+  // Refresh every 4 s while the plan builds, so the step line moves.
+  const { data: d, error } = useApiData(`listing-plan:${listingId}`, () => listingPlanApi.get(listingId), { pollMs: 4_000, pollWhen: x => planBuilding(x?.plan) });
+  if (d === undefined && error) return <p className="rounded-2xl bg-white p-4 text-sm text-stone-600">The marketing plan is unavailable for this listing.</p>;
   if (d === undefined) return <Skeleton label="Loading marketing plan" rows={1} />;
   const p = d.plan;
   const ready = p?.status === "ready" && p.plan;
@@ -867,7 +902,11 @@ function Details({ l }: { l: Listing }) {
 
 export function ListingDetailPage() {
   const { id } = useParams();
-  const { data, error, notFound, reload } = useListingsData(id ? `listings:get:${id}` : null, () => listingsApi.get(id!), { pollMs: 30_000 });
+  // Refresh every 4 s while "Connect to Zillow" runs (to show each attempt), otherwise every 30 s.
+  const [connecting, setConnecting] = useState(false);
+  const { data, error, notFound, reload } = useListingsData(id ? `listings:get:${id}` : null, () => listingsApi.get(id!), { pollMs: connecting ? 4_000 : 30_000 });
+  const connectState = data?.listing.zillowPage?.connect?.state;
+  useEffect(() => setConnecting(!!connectState && ZILLOW_CONNECTING.includes(connectState)), [connectState]);
   const [tab, setTab] = useState<Tab>("steps");
   // The status picked while it saves (so the dropdown doesn't jump back for a few seconds).
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
@@ -895,7 +934,6 @@ export function ListingDetailPage() {
   );
   const { listing: l, events, metrics, openHouse, thisWeek } = data;
   const pending = events.filter(e => e.status === "pending").length;
-  const legacyTools = supportsLegacyListing(l._id);
   return (
     <div className="space-y-4">
       <Link to="/listings" className="inline-flex items-center gap-1 text-sm text-stone-500"><ArrowLeft className="size-4" /> Listings</Link>
@@ -927,7 +965,7 @@ export function ListingDetailPage() {
       </div>
       <SellerLink l={l} />
       <Connected l={l} />
-      {legacyTools ? <PlanCard listingId={l._id as Id<"listings">} /> : <PublishedCmaPlanContext listingId={l._id} address={l.address} />}
+      <PlanCard listingId={l._id} />
       <div className="flex gap-1 overflow-x-auto rounded-full bg-stone-100 p-1 text-sm [scrollbar-width:none]">
         {TABS.map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{k === "activity" && pending ? `${label} (${pending})` : label}</button>

@@ -1,18 +1,14 @@
 // Neighborhood & marketing plan for one listing (Michael 2026-11-08).
-import { useMutation } from "convex/react";
 import { ArrowLeft, Check, Copy, ExternalLink, Loader2, Printer, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
-import type { Doc, Id } from "../../convex/_generated/dataModel";
 import { formatFreeAddress, formatPrice } from "../../convex/address";
 import { ago, errMsg, inputCls } from "./ListingsPage";
 import { EmptyState, Skeleton } from "@/components/hub/FormState";
-import { useApiData } from "@/lib/apiData";
+import { notifyDataChanged, useApiData } from "@/lib/apiData";
 import { cmaBuilderApi } from "@/lib/cmaBuilderApi";
-import { supportsLegacyListing } from "@/lib/listingsApi";
-import { useLegacyQuery } from "@/auth/convexClient";
+import { type ListingPlanRow, listingPlanApi, planBuilding } from "@/lib/listingPlanApi";
 
 type Src = { name: string; url: string };
 export type Plan = {
@@ -128,17 +124,17 @@ const NAV: [string, string][] = [
   ["cons", "Objections"], ["marketing", "Marketing plan"], ["content", "Content"], ["farming", "Farming"], ["verify", "Verify"],
 ];
 
-export function PlanBuilder({ listingId, plan, buildsLeft, compact }: { listingId: Id<"listings">; plan: Doc<"listingPlans"> | null; buildsLeft: number | null; compact?: boolean }) {
-  const request = useMutation(api.listingPlans.request);
+export function PlanBuilder({ listingId, plan, buildsLeft, compact }: { listingId: string; plan: ListingPlanRow | null; buildsLeft: number | null; compact?: boolean }) {
   const [open, setOpen] = useState(!plan);
   const [neighborhood, setNeighborhood] = useState(plan?.neighborhood ?? "");
   const [notes, setNotes] = useState(plan?.notes ?? "");
   const [busy, setBusy] = useState(false);
-  const building = plan && (plan.status === "queued" || plan.status === "building") && Date.now() - plan.updatedAt < 15 * 60 * 1000;
+  const building = plan && planBuilding(plan);
   const go = async () => {
     setBusy(true);
     try {
-      await request({ listingId, neighborhood: neighborhood || undefined, notes: notes || undefined });
+      await listingPlanApi.request(listingId, { neighborhood: neighborhood.trim() || undefined, notes: notes.trim() || undefined });
+      notifyDataChanged();
       setOpen(false);
       toast.success("Building your plan. About 2 minutes.");
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
@@ -159,10 +155,10 @@ export function PlanBuilder({ listingId, plan, buildsLeft, compact }: { listingI
       ) : (
         <div className="space-y-2 print:hidden">
           <label className="block text-sm font-medium">Neighborhood <span className="font-normal text-stone-500">(optional, we detect it)</span>
-            <input className={inputCls} value={neighborhood} onChange={e => setNeighborhood(e.target.value)} placeholder="e.g. Logan Square, west of the 606" />
+            <input className={inputCls} maxLength={120} value={neighborhood} onChange={e => setNeighborhood(e.target.value)} placeholder="e.g. Logan Square, west of the 606" />
           </label>
           <label className="block text-sm font-medium">What makes this home special? <span className="font-normal text-stone-500">(optional, makes the plan sharper)</span>
-            <textarea className={`${inputCls} min-h-[80px]`} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Beds/baths, garage, yard, rehab year, seller's timeline, price you're going in at…" />
+            <textarea className={`${inputCls} min-h-[80px]`} maxLength={1500} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Beds/baths, garage, yard, rehab year, seller's timeline, price you're going in at…" />
           </label>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" disabled={busy} onClick={go} className="flex items-center gap-1.5 rounded-xl bg-[#0A0A0A] px-5 py-2.5 font-semibold text-white disabled:opacity-60" data-testid="plan-build"><Sparkles className="size-4 text-[#D9BC8C]" /> {plan ? "Rebuild plan" : "Build my plan"}</button>
@@ -198,10 +194,10 @@ export function PublishedCmaPlanContext({ listingId, address }: { listingId: str
 
 export function ListingPlanPage() {
   const { id } = useParams();
-  const available = !!id && supportsLegacyListing(id);
-  const data = useLegacyQuery(api.listingPlans.forListing, available ? { listingId: id as Id<"listings"> } : "skip");
+  // Refresh every 4 s while the plan builds (to show each step); otherwise on focus and after changes.
+  const { data, error } = useApiData(id ? `listing-plan:${id}` : null, () => listingPlanApi.get(id!), { pollMs: 4_000, pollWhen: d => planBuilding(d?.plan) });
   const [checked, setChecked] = useState<Record<number, boolean>>({});
-  if (!available || data instanceof Error) return (
+  if (!id || (data === undefined && error)) return (
     <EmptyState icon={<Sparkles className="size-8" />} title="Marketing plan unavailable"
       action={<Link to={id ? `/listings/${id}` : "/listings"} className="font-semibold text-[#7a5a26] underline">Back to {id ? "listing" : "listings"}</Link>} />
   );
