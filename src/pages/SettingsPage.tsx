@@ -25,6 +25,7 @@ import { MyVoiceCard } from "@/components/settings/MyVoiceCard";
 import { TeamManagementCard } from "@/components/settings/TeamManagementCard";
 import { StripeCard } from "@/components/hub/StripeCard";
 import { api } from "../../convex/_generated/api";
+import { DriveOwnerCard } from "@/components/hub/DriveCards";
 
 export function SettingsPage() {
   const user = useCurrentUser(); // new backend session
@@ -131,6 +132,7 @@ export function SettingsPage() {
       <MyVoiceCard />
 
       {user?.role === "admin" && <TeamManagementCard />}
+      {user?.role === "admin" && <DriveOwnerCard />}
 
       <StripeCard />
 

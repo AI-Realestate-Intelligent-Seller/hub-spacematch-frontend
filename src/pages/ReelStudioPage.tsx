@@ -498,7 +498,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
         <UploadBox up={up} picked={picked} />
         {!libraryOpen && (
           <button type="button" onClick={() => setLibraryOpen(true)} className="mt-3 rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700">
-            Choose from saved clips or Team Drive
+            Choose from saved clips or your Drive folder
           </button>
         )}
         {libraryOpen && (
@@ -509,7 +509,8 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
                 {refreshing ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Refresh
               </button>
             </div>
-            {driveError && <p className="text-sm text-stone-600">Team Drive is unavailable.</p>}
+            {driveError && <p className="text-sm text-stone-600">Your Drive folder is unavailable right now.</p>}
+            <p className="mb-1.5 text-xs text-stone-500">Clips in your SpaceMatch Drive folder show here. <Link to="/my-videos" className="font-semibold text-[#9C7434] underline">Upload more clips</Link></p>
             {assetError && <p className="text-sm text-stone-600">Saved clips are unavailable.</p>}
             {libraryLoading ? <TabLoading label="your clip library" /> : files.length === 0 ? (
               <p className="text-sm text-stone-600">No clips available. You can upload a video above.</p>

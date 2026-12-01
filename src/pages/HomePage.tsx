@@ -9,6 +9,7 @@ import { GetHelpDialog } from "@/components/hub/GetHelpDialog";
 import { GlobalSearch } from "@/components/hub/GlobalSearch";
 import { InstallCard } from "@/components/hub/InstallCard";
 import { ToolSetupCard } from "@/components/hub/ToolSetupCard";
+import { DriveConnectCard } from "@/components/hub/DriveCards";
 import { MOMENTS, myTools } from "@/lib/catalog";
 import { smsHref, TOOLS, telHref, toolHref } from "@/lib/hub";
 import { AnnouncementsPreview } from "@/pages/AnnouncementsPage";
@@ -648,6 +649,7 @@ export function HomePage() {
           ))}
         </div>
       </section>
+      <DriveConnectCard />
 
       {helpOpen && <GetHelpDialog onClose={() => setHelpOpen(false)} />}
     </div>
