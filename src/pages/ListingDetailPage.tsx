@@ -156,8 +156,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 // "Paste from Zillow": the agent copies their own Zillow listing page; we read views, saves, days and price.
 // Nothing automated touches Zillow (it blocks automated browsers). Hidden for now; see Connected above.
-// biome-ignore lint/correctness/noUnusedVariables: kept to bring "Paste from Zillow" back later
-function ZillowPaste({ l }: { l: Listing }) {
+export function ZillowPaste({ l }: { l: Listing }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [url, setUrl] = useState(l.links?.zillow ?? "");
