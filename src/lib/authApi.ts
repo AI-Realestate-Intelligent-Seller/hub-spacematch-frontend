@@ -81,6 +81,10 @@ const send = <T>(method: "PATCH" | "DELETE", path: string, body?: unknown) =>
 /** Profile (any signed-in user) and team management (admins) on the new backend. */
 export const usersApi = {
   updateMe: (patch: ProfilePatch) => send<HubUser>("PATCH", "/users/me", patch),
+  cmaHeadshot: () => api<{ url: string | null }>("/users/me/cma-headshot"),
+  uploadCmaHeadshot: (file: File) => api<{ url: string }>("/users/me/cma-headshot", {
+    method: "PUT", headers: { "Content-Type": file.type }, body: file,
+  }),
 
   list: (filter: { role?: Role; status?: "active" | "removed" } = {}) => {
     const q = new URLSearchParams(Object.entries(filter).filter(([, v]) => v) as [string, string][]).toString();

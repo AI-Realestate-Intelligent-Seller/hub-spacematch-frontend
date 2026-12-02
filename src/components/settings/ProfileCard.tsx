@@ -24,6 +24,16 @@ export function ProfileCard() {
   const [form, setForm] = useState<Form>(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [headshot, setHeadshot] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId || uploading) return;
+    let current = true;
+    usersApi.cmaHeadshot().then(({ url }) => { if (current) setHeadshot(url); }).catch(() => {});
+    return () => { current = false; };
+  }, [userId, uploading]);
 
   // Pick up the latest values when the session reloads (e.g. after saving).
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset only when the stored user changes
@@ -43,6 +53,36 @@ export function ProfileCard() {
         </CardTitle>
       </CardHeader>
       <CardContent>
+        <div className="mb-5 flex flex-wrap items-center gap-4 border-b pb-5">
+          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">
+            {headshot ? <img src={headshot} alt="Your CMA headshot" className="size-full object-cover" onError={() => setHeadshot(null)} /> : <UserRound className="size-8" aria-hidden />}
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="profile-cma-headshot">CMA report headshot</Label>
+            <Input id="profile-cma-headshot" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={async e => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (!file) return;
+              setPhotoError("");
+              if (file.size > 3 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                setPhotoError("Choose a JPEG, PNG or WebP up to 3 MB.");
+                return;
+              }
+              setUploading(true);
+              try {
+                const { url } = await usersApi.uploadCmaHeadshot(file);
+                setHeadshot(url);
+                toast.success("CMA headshot saved");
+              } catch (err) {
+                setPhotoError(authErrorMessage(err, "Could not upload your headshot."));
+              } finally {
+                setUploading(false);
+              }
+            }} />
+            <p className="text-xs text-muted-foreground" role="status">{uploading ? "Uploading headshot…" : "JPEG, PNG or WebP up to 3 MB. Used in your CMA reports."}</p>
+            {photoError && <p className="text-sm text-destructive" role="alert">{photoError}</p>}
+          </div>
+        </div>
         <form
           className="space-y-4"
           onSubmit={async e => {

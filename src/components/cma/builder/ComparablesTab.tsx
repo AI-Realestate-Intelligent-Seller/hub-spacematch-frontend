@@ -6,8 +6,8 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { apiErrorMessage, fieldErrors } from "@/lib/apiData";
-import { COMP_STATUS_LABEL, CONDITIONS, type Comparable, type CompStatus, cmaBuilderApi, type ImportResult, money, type NewComparable, num, PROPERTY_TYPES, type PropertyType, type Report, shortDate, typeLabel } from "@/lib/cmaBuilderApi";
+import { apiErrorMessage, fieldErrors, notifyDataChanged, useApiData } from "@/lib/apiData";
+import { COMP_STATUS_LABEL, CONDITIONS, type Comparable, type CompStatus, cmaBuilderApi, type EnrichmentProperty, type ImportResult, money, type NewComparable, num, PROPERTY_TYPES, type PropertyType, type Report, shortDate, SITE_LABEL, typeLabel } from "@/lib/cmaBuilderApi";
 import { btnGhost, btnPrimary, cardCls, inputCls, labelCls, NumberField } from "../shared";
 
 type Sort = "similarity" | "price" | "distance" | "date" | "ppsf";
@@ -38,7 +38,56 @@ function Badges({ c }: { c: Comparable }) {
       {c.source === "public-records" && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-stone-600">Public Records</span>}
       {c.manual && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-stone-600">{c.source === "csv" ? "CSV" : "Manual"}</span>}
       {c.outlier && <span className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-red-700" title="Price per sq ft is far from the other sales">Outlier</span>}
+      {c.listingDetails && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Listing verified</span>}
     </span>
+  );
+}
+
+const enrichmentStatusLabel: Record<EnrichmentProperty["status"], string> = {
+  verified: "Sale verified",
+  unreadable: "Page could not be read",
+  unverified: "The page didn’t confirm the recorded sale",
+  skipped: "Comparable or draft changed before details could be saved",
+};
+
+function EnrichmentChanges({ checks, comparables, onOpen }: { checks?: EnrichmentProperty[]; comparables: Comparable[]; onOpen: (id: string) => void }) {
+  if (!checks?.length) {
+    const saved = comparables.filter(c => c.listingDetails != null);
+    if (!saved.length) return null;
+    return (
+      <details className="rounded-xl bg-stone-50 p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">Saved verified listings ({saved.length})</summary>
+        <ul className="mt-2 space-y-1">
+          {saved.map(c => <li key={c.id}><button type="button" className="text-left underline" onClick={() => onOpen(c.id)}>{c.address}</button> · {SITE_LABEL[c.listingDetails!.site]} · {shortDate(c.listingDetails!.fetchedAt)}</li>)}
+        </ul>
+      </details>
+    );
+  }
+  const present = new Set(comparables.map(c => c.id));
+  return (
+    <details open className="rounded-xl bg-stone-50 p-3 text-sm">
+      <summary className="cursor-pointer font-semibold">Listing detail results by property</summary>
+      <ul className="mt-2 divide-y divide-stone-200">
+        {checks.map(check => {
+          const { listPrice, originalListPrice, listDate, daysOnMarket, features, remarks } = check.changes;
+          const changes = [
+            listPrice != null ? `list price at sale (${money(listPrice)})` : null,
+            originalListPrice != null ? `original list price (${money(originalListPrice)})` : null,
+            listDate ? `listing date (${shortDate(listDate)})` : null,
+            daysOnMarket != null ? `${daysOnMarket} days from listing to pending` : null,
+            features ? `${features} property ${features === 1 ? "feature" : "features"}` : null,
+            remarks ? "listing remarks" : null,
+          ].filter(Boolean);
+          return (
+            <li key={check.id} className="py-2">
+              <div className="font-medium">{present.has(check.id) ? <button type="button" className="text-left underline" onClick={() => onOpen(check.id)}>{check.address}</button> : check.address}</div>
+              <p className="text-stone-600">{enrichmentStatusLabel[check.status]}</p>
+              {check.status === "verified" && <p className="text-stone-700">{changes.length ? `Added ${changes.join(" · ")}` : "No new fields were added."}</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -266,8 +315,23 @@ export function ComparablesTab({ r }: { r: Report }) {
   const [sort, setSort] = useState<Sort>("similarity");
   const [view, setView] = useState<"table" | "cards">("table");
   const [page, setPage] = useState(1);
-  const [enriching, setEnriching] = useState(false);
+  const [startingEnrichment, setStartingEnrichment] = useState(false);
   const [enrichAfter, setEnrichAfter] = useState<string>();
+  const completedEnrichment = useRef<string | undefined>(undefined);
+  const { data: enrichJob, error: enrichStatusError, reload: reloadEnrichment } = useApiData(
+    `cma:comparable-enrichment:${r.id}`,
+    () => cmaBuilderApi.comparableEnrichmentStatus(r.id),
+    { pollMs: 2000, pollWhen: job => job === undefined || job?.status === "queued" || job?.status === "running" },
+  );
+  const enriching = startingEnrichment || enrichJob?.status === "queued" || enrichJob?.status === "running";
+  const result = enrichJob?.result;
+
+  useEffect(() => {
+    if (enrichJob?.status !== "done" || !result || completedEnrichment.current === enrichJob.id) return;
+    completedEnrichment.current = enrichJob.id;
+    setEnrichAfter(result.next ?? undefined);
+    if (result.updated) notifyDataChanged();
+  }, [enrichJob, result]);
   const [showFilters, setShowFilters] = useState(false);
   const [maxDist, setMaxDist] = useState<number | null>(null);
   const [minPrice, setMinPrice] = useState<number | null>(null);
@@ -343,16 +407,14 @@ export function ComparablesTab({ r }: { r: Report }) {
   for (const c of r.comparables) counts[c.status]++;
   const sel = r.comparables.find(c => c.id === detail) ?? null;
   const fetchDetails = async () => {
-    setEnriching(true);
+    setStartingEnrichment(true);
     try {
-      const result = await cmaBuilderApi.enrichComparables(r.id, enrichAfter);
-      setEnrichAfter(result.next ?? undefined);
-      if (!result.attempted) toast.info("No selected closed sales have a new supported listing page to check.");
-      else toast.info(`Verified ${result.updated} of ${result.attempted} listing pages.${result.failed ? ` ${result.failed} could not be read.` : ""}${result.remaining ? ` ${result.remaining} selected sales were outside this batch.` : ""}`);
+      await cmaBuilderApi.enrichComparables(r.id, enrichAfter);
+      await reloadEnrichment();
     } catch (error) {
       toast.error(apiErrorMessage(error));
     } finally {
-      setEnriching(false);
+      setStartingEnrichment(false);
     }
   };
 
@@ -386,6 +448,19 @@ export function ComparablesTab({ r }: { r: Report }) {
         </button>
         <button type="button" className={btnPrimary} disabled={!r.editable} onClick={() => setForm({ open: true })}><Plus className="size-4" /> Add</button>
       </div>
+
+      {(enrichJob || enrichStatusError) && (
+        <p className="text-sm text-stone-600" role="status">
+          {enrichStatusError ? apiErrorMessage(enrichStatusError)
+            : enrichJob?.status === "queued" ? enrichJob.retrying ? "Listing details queued for retry." : "Listing details queued."
+            : enrichJob?.status === "running" ? "Checking selected listing pages…"
+            : enrichJob?.status === "failed" ? "The listing details job failed. You can try again."
+            : result?.attempted ? `Verified ${result.updated} of ${result.attempted} listing pages.${result.failed ? ` ${result.failed} could not be read.` : ""}${result.remaining ? ` ${result.remaining} selected sales were outside this batch.` : ""}`
+            : result ? "No selected closed sales have a new supported listing page to check." : "Listing details job finished."}
+        </p>
+      )}
+
+      {!enriching && <EnrichmentChanges checks={result?.properties} comparables={r.comparables} onOpen={setDetail} />}
 
       <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Status filter">
         {(["all", "sold", "pending", "active"] as const).map(s => (

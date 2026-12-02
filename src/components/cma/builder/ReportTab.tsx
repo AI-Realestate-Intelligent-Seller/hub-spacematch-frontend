@@ -102,6 +102,21 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
             <NumberField id="rc-list" label="List price" prefix="$" step={1000} value={draft.recommendedListPrice} onChange={v => set("recommendedListPrice", v)} disabled={!r.editable} />
           </div>
         </section>
+        <section className={cardCls} aria-labelledby="agent-intro-heading">
+          <h3 id="agent-intro-heading" className="font-display text-lg">Agent introduction</h3>
+          <p className="mb-3 text-xs text-stone-600">The report uses the listing agent’s name, title, contact details, and CMA headshot from their profile. Add an introduction for this report or leave it blank to use the profile bio.</p>
+          <div className="space-y-3">
+            <label className="block text-sm">Introduction
+              <textarea className={`${inputCls} mt-1`} rows={4} maxLength={2000} disabled={!r.editable} value={draft.agentIntroduction ?? ""} onChange={e => set("agentIntroduction", e.target.value || null)} />
+            </label>
+            <label className="block text-sm">Pricing, preparation and negotiation
+              <textarea className={`${inputCls} mt-1`} rows={3} maxLength={1200} disabled={!r.editable} value={draft.agentServiceNote ?? ""} onChange={e => set("agentServiceNote", e.target.value || null)} />
+            </label>
+            <label className="block text-sm">Office address
+              <input className={`${inputCls} mt-1`} maxLength={240} disabled={!r.editable} value={draft.agentOfficeAddress ?? ""} onChange={e => set("agentOfficeAddress", e.target.value || null)} />
+            </label>
+          </div>
+        </section>
         {TEXTS.map(([k, label, hint]) => (
           <label key={k} className={`${cardCls} block`}>
             <span className="font-display text-lg">{label}</span>
@@ -140,6 +155,10 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
                 <Switch id={`sec-${k}`} disabled={!r.editable} checked={sections[k]} onCheckedChange={v => set("sections", { ...sections, [k]: v })} />
               </li>
             ))}
+            <li className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2 text-sm">
+              <label htmlFor="sec-sources">Show data sources in report</label>
+              <Switch id="sec-sources" disabled={!r.editable} checked={draft.showSources === true} onCheckedChange={v => set("showSources", v)} />
+            </li>
             <li className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2 text-sm">
               <label htmlFor="sec-addr">Show comparable addresses to the seller</label>
               <Switch id="sec-addr" disabled={!r.editable} checked={draft.showCompAddressesToSeller !== false} onCheckedChange={v => set("showCompAddressesToSeller", v)} />
