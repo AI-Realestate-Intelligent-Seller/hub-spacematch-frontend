@@ -183,6 +183,8 @@ export const cmaBuilderApi = {
     send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/refresh`, provider || refreshPortals ? { ...(provider ? { provider } : {}), ...(refreshPortals ? { refreshPortals: true } : {}) } : undefined),
   retry: (id: string) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/retry`),
   cancel: (id: string) => send<{ id: string; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/cancel`),
+  preview: (id: string, signal: AbortSignal) =>
+    api<{ html: string }>(`/cma-reports/${enc(id)}/preview?audience=seller&format=json`, { signal }),
   pdf: (id: string, format: ReportFormat = "pdf", download = false) =>
     api<ReportFile>(`/cma-reports/${enc(id)}/pdf?format=${format}&download=${download ? 1 : 0}`, { signal: AbortSignal.timeout(60_000) }),
   seller: (token: string) => api<SellerCma>(`/portal/${enc(token)}/cma`),

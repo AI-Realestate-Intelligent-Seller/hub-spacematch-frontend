@@ -153,7 +153,7 @@ export function OnlineDataTab({ r, reload }: { r: Report; reload: () => unknown 
               ))}
             </tbody>
           </table>
-          <p className="mt-1 text-xs text-stone-500">Ratings are the portal's (GreatSchools, out of 10). Attendance zones can change; check with the district.</p>
+          {/* <p className="mt-1 text-xs text-stone-500">Ratings are the portal's (GreatSchools, out of 10). Attendance zones can change; check with the district.</p> */}
         </section>
       )}
 

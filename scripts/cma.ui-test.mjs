@@ -179,11 +179,21 @@ try {
   await page.getByRole("button", { name: "Save draft" }).click();
   await page.getByRole("button", { name: "Saved" }).waitFor({ timeout: 15000 });
   check("draft saved", true);
+  const previewRequests = [];
+  const recordPreviewRequest = request => previewRequests.push(new URL(request.url()).pathname);
+  page.on("request", recordPreviewRequest);
+  await page.route("**/cma-reports/*/preview?*", route => route.fulfill({
+    status: 503,
+    json: { error: { message: "Preview temporarily unavailable" } },
+  }), { times: 1 });
   await page.getByRole("button", { name: "Preview report" }).click();
+  await page.getByText("Preview temporarily unavailable").waitFor();
+  await page.getByRole("button", { name: "Retry preview" }).click();
   const frame = page.locator('iframe[title^="Seller preview"]');
-  await frame.waitFor({ timeout: 30000 });
-  const previewPdf = await page.request.get(await frame.getAttribute("src"));
-  check("report preview loads a generated PDF", (await previewPdf.body()).subarray(0, 4).toString() === "%PDF");
+  await page.frameLocator('iframe[title^="Seller preview"]').getByText(/Strong demand nearby/).waitFor({ timeout: 15000 });
+  check("retry loads the sandboxed seller HTML", (await frame.getAttribute("sandbox")) === "");
+  check("preview never starts a PDF export", !previewRequests.some(path => /\/cma-reports\/[^/]+\/pdf$/.test(path)));
+  page.off("request", recordPreviewRequest);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   const confirm = page.getByRole("alertdialog");

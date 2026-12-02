@@ -150,7 +150,45 @@ function ReportPreview({ load, title }: { load: LoadReportFile; title: string })
   </>;
 }
 
-export function ReportPreviewDialog({ open, onOpenChange, load, title, description }: { open: boolean; onOpenChange: (o: boolean) => void; load: LoadReportFile; title: string; description?: string }) {
+type LoadReportHtml = (signal: AbortSignal) => Promise<{ html: string }>;
+
+function HtmlReportPreview({ load, title }: { load: LoadReportHtml; title: string }) {
+  const [html, setHtml] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [attempt, setAttempt] = useState(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+    void loadRef.current(signal).then(({ html }) => {
+      if (!controller.signal.aborted) setHtml(html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`));
+    }).catch(err => {
+      if (!controller.signal.aborted) {
+        setError(signal.aborted ? "The report preview took too long to load." : apiErrorMessage(err));
+      }
+    });
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (error) return (
+    <div className="space-y-3 p-4">
+      <p role="alert" className="text-sm text-red-700">{error}</p>
+      <button type="button" className={btnGhost} onClick={() => { setError(undefined); setAttempt(n => n + 1); }}>Retry preview</button>
+    </div>
+  );
+  if (!html) return <p role="status" className="flex items-center gap-2 p-4 text-sm"><Loader2 className="size-4 animate-spin" /> Loading report preview…</p>;
+  return <iframe title={title} srcDoc={html} sandbox="" className="min-h-0 w-full flex-1 rounded-xl bg-white ring-1 ring-black/10" />;
+}
+
+type ReportPreviewDialogProps = {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  title: string;
+  description?: string;
+} & ({ load: LoadReportFile; loadHtml?: never } | { loadHtml: LoadReportHtml; load?: never });
+
+export function ReportPreviewDialog({ open, onOpenChange, load, loadHtml, title, description }: ReportPreviewDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[92svh] max-w-[min(960px,calc(100%-1rem))] flex-col gap-3 p-3 sm:max-w-[960px] sm:p-4">
@@ -158,7 +196,7 @@ export function ReportPreviewDialog({ open, onOpenChange, load, title, descripti
           <DialogTitle className="font-display text-xl font-normal">{title}</DialogTitle>
           <DialogDescription>{description ?? "Report preview for this CMA version."}</DialogDescription>
         </DialogHeader>
-        {open && <ReportPreview load={load} title={title} />}
+        {open && (loadHtml ? <HtmlReportPreview load={loadHtml} title={title} /> : <ReportPreview load={load} title={title} />)}
       </DialogContent>
     </Dialog>
   );

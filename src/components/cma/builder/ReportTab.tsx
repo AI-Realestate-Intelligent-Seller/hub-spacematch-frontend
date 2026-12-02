@@ -145,7 +145,7 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
         </section>
       </aside>
 
-      <ReportPreviewDialog open={preview} onOpenChange={setPreview} load={loadReport} title={`Seller preview · version ${r.version}`} description="Uses the same report layout and included content as the downloaded seller PDF." />
+      <ReportPreviewDialog open={preview} onOpenChange={setPreview} loadHtml={signal => cmaBuilderApi.preview(r.id, signal)} title={`Seller preview · version ${r.version}`} description="Review the seller-facing analysis. Use Download PDF for the printable report." />
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
