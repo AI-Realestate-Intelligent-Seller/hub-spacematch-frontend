@@ -22,7 +22,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}, read?: (response: Response) => Promise<T>): Promise<T> {
   const res = await fetch(`${API_BASE}${path.startsWith("/") ? path : `/${path}`}`, {
     ...init,
     credentials: "include", // auth cookies, once authentication is in place
@@ -32,6 +32,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init.headers,
     },
   });
+  if (res.ok && read) return read(res);
   const body = res.status === 204 ? undefined : await res.json().catch(() => undefined);
   if (!res.ok) {
     // Our API: { error: { code, message, details, requestId } }. Better Auth (/auth/*): { code, message }.

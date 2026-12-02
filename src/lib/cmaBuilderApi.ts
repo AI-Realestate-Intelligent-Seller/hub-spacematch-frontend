@@ -55,6 +55,7 @@ export type Comparable = {
   beds: number | null; baths: number | null; sqft: number | null; lotSqft: number | null; yearBuilt: number | null; condition: string | null; garageSpaces: number | null;
   features: string[]; distanceMi: number | null; selected: boolean; adjustments: Adjustment[]; notes: string | null; collectedAt: string; similarity: number; coverage: number;
   pricePerSqft: number | null; outlier: boolean; adjustedValue: number | null; adjustmentTotal: number; suggestions: { category: AdjustmentCategory; amount: number; reason: string }[];
+  hasReportPhoto?: boolean;
 };
 export type ReportContent = {
   executiveSummary?: string | null; propertyObservations?: string | null; pricingRecommendation?: string | null; marketingRecommendations?: string | null; comparableNotes?: string | null;
@@ -62,6 +63,7 @@ export type ReportContent = {
   sections?: { overview: boolean; comparables: boolean; market: boolean; adjustments: boolean; recommendations: boolean }; showCompAddressesToSeller?: boolean;
   /** Show portal photos (the home and the comparables) on the seller's report. Default on. */
   showPortalPhotos?: boolean;
+  shareComparablePhotos?: boolean;
   portalLinks?: PortalLinks;
 };
 export type PortalSite = "zillow" | "redfin" | "realtor";
@@ -152,7 +154,17 @@ const send = async <T>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string
 };
 
 export type ReportFormat = "pdf" | "pptx";
-export type ReportFile = { status: "ready" | "rendering"; url: string | null; version: number };
+export type ReportFile = { status: "ready" | "rendering"; url: string | null; version: number } | { status: "file"; file: Blob; filename: string };
+
+const reportFile = (path: string, format: ReportFormat) =>
+  api<ReportFile>(path, { signal: AbortSignal.timeout(150_000) }, async response => {
+    const type = response.headers.get("content-type")?.split(";")[0];
+    if (type === "application/json") return response.json();
+    const expected = format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+    if (type !== expected) throw new Error("The server did not return a CMA report file.");
+    const filename = response.headers.get("content-disposition")?.match(/filename="([^"]+)"/)?.[1] ?? `CMA.${format}`;
+    return { status: "file", file: await response.blob(), filename };
+  });
 
 export const cmaBuilderApi = {
   requests: () => api<ListingCmaRequest[]>("/cma-reports"),
@@ -186,10 +198,10 @@ export const cmaBuilderApi = {
   preview: (id: string, signal: AbortSignal) =>
     api<{ html: string }>(`/cma-reports/${enc(id)}/preview?audience=seller&format=json`, { signal }),
   pdf: (id: string, format: ReportFormat = "pdf", download = false) =>
-    api<ReportFile>(`/cma-reports/${enc(id)}/pdf?format=${format}&download=${download ? 1 : 0}`, { signal: AbortSignal.timeout(60_000) }),
+    reportFile(`/cma-reports/${enc(id)}/pdf?format=${format}&download=${download ? 1 : 0}`, format),
   seller: (token: string) => api<SellerCma>(`/portal/${enc(token)}/cma`),
   sellerPdf: (token: string, format: ReportFormat = "pdf", download = false) =>
-    api<ReportFile>(`/portal/${enc(token)}/cma/pdf?format=${format}&download=${download ? 1 : 0}`, { signal: AbortSignal.timeout(60_000) }),
+    reportFile(`/portal/${enc(token)}/cma/pdf?format=${format}&download=${download ? 1 : 0}`, format),
 };
 
 // ---------- Display helpers ----------

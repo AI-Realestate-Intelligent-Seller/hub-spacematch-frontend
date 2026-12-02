@@ -240,10 +240,10 @@ try {
     if (reports.length) {
       const exports = await sql`delete from jobs where payload->>'reportId' in ${sql(reports)} returning payload->>'exportKey' as key`;
       for (const item of exports) {
-        if (item.key) {
-          keys.add(`${item.key}.pdf`);
-          keys.add(`${item.key}.pptx`);
-        }
+        if (!item.key) continue;
+        const base = item.key.replace(/\.(pdf|pptx)$/, "");
+        keys.add(`${base}.pdf`);
+        keys.add(`${base}.pptx`);
       }
     }
     if (keys.size && process.env.STORAGE_S3_ENDPOINT) {

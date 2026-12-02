@@ -17,7 +17,7 @@ const TEXTS: [keyof ReportContent, string, string][] = [
   ["comparableNotes", "Notes on the comparables", "Anything the seller should know about the sales you chose."],
 ];
 const SECTIONS: [keyof NonNullable<ReportContent["sections"]>, string][] = [["overview", "Market overview"], ["comparables", "Comparable sales"], ["market", "Price charts"], ["adjustments", "Adjustments"], ["recommendations", "Recommendations"]];
-const DEFAULT_SECTIONS = { overview: true, comparables: true, market: true, adjustments: true, recommendations: true };
+const DEFAULT_SECTIONS = { overview: true, comparables: true, market: false, adjustments: true, recommendations: true };
 
 /** Report text with unsaved-changes tracking (warns before leaving the page). */
 export function useReportDraft(r: Report) {
@@ -50,6 +50,9 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
   const [confirm, setConfirm] = useState(false);
   const set = <K extends keyof ReportContent>(k: K, v: ReportContent[K]) => setDraft(d => ({ ...d, [k]: v }));
   const sections = draft.sections ?? DEFAULT_SECTIONS;
+  const selectedSales = r.comparables.filter(c => c.selected && c.status === "sold");
+  const matchedPhotos = selectedSales.filter(c => c.hasReportPhoto).length;
+  const photosAllowed = draft.showPortalPhotos !== false && draft.showCompAddressesToSeller !== false;
   const rangeErr = draft.recommendedLow && draft.recommendedHigh && draft.recommendedLow > draft.recommendedHigh ? "Low is above high." : undefined;
 
   const save = async () => {
@@ -76,7 +79,7 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
     setBusy("publish");
     try {
       const res = await cmaBuilderApi.publish(r.id);
-      toast.success(res.alreadyPublished ? "Already published" : "Published. Your seller can see it now. The PDF and PowerPoint are being prepared.");
+      toast.success(res.alreadyPublished ? "Already published" : "Published. Your seller can see it now.");
     } catch (e) {
       toast.error(apiErrorMessage(e));
     } finally {
@@ -114,7 +117,7 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
           {published ? (
             <p className="mt-1 text-sm text-stone-600">Version {r.version} was published {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString() : ""} by {r.publishedByName}. Choose Edit CMA to change the report contents.</p>
           ) : (
-            <p className="mt-1 text-sm text-stone-600">Your seller sees nothing until you publish. Publishing freezes this version and prepares the PDF and PowerPoint.</p>
+            <p className="mt-1 text-sm text-stone-600">Publishing freezes this version and makes it available to your seller.</p>
           )}
           <div className="mt-3 grid gap-2">
             <button type="button" className={btnGhost} disabled={!!busy} onClick={() => void showPreview()}><Eye className="size-4" /> Preview report</button>
@@ -140,6 +143,13 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
             <li className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2 text-sm">
               <label htmlFor="sec-addr">Show comparable addresses to the seller</label>
               <Switch id="sec-addr" disabled={!r.editable} checked={draft.showCompAddressesToSeller !== false} onCheckedChange={v => set("showCompAddressesToSeller", v)} />
+            </li>
+            <li className="space-y-1 border-t border-stone-100 pt-2">
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <label htmlFor="sec-comp-photos">Include comparable photos I have permission to share</label>
+                <Switch id="sec-comp-photos" disabled={!r.editable || !photosAllowed || matchedPhotos === 0} checked={photosAllowed && draft.shareComparablePhotos === true} onCheckedChange={v => set("shareComparablePhotos", v)} />
+              </div>
+              <p className="text-xs text-stone-600">{matchedPhotos} of {selectedSales.length} selected sales matched a saved photo.{!photosAllowed && " Enable report photos and comparable addresses to share them."}</p>
             </li>
           </ul>
         </section>

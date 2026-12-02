@@ -100,7 +100,7 @@ async function waitForReport(load: () => Promise<ReportFile>, signal?: AbortSign
       }
       throw error;
     });
-    if (result.url) return result.url;
+    if (result.status === "file" || result.url) return result;
     await new Promise(resolve => window.setTimeout(resolve, 2000));
   }
   throw new Error("The report is still being prepared. Please try again shortly.");
@@ -112,12 +112,19 @@ export function ReportDownloadButton({ load, format, className = btnGhost }: { l
   const download = async () => {
     setBusy(true);
     try {
-      const url = await waitForReport(() => load(format, true));
+      const result = await waitForReport(() => load(format, true));
       const link = document.createElement("a");
-      link.href = url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
+      if (result.status === "file") {
+        const url = URL.createObjectURL(result.file);
+        link.href = url;
+        link.download = result.filename;
+        window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      } else if (result.url) {
+        link.href = result.url;
+      }
+      document.body.append(link);
       link.click();
+      link.remove();
     } catch (error) {
       toast.error(apiErrorMessage(error));
     } finally {
@@ -136,11 +143,23 @@ function ReportPreview({ load, title }: { load: LoadReportFile; title: string })
   loadRef.current = load;
   useEffect(() => {
     const controller = new AbortController();
+    let objectUrl: string | undefined;
     void waitForReport(() => loadRef.current(), controller.signal).then(
-      src => { if (!controller.signal.aborted) setUrl(src); },
+      result => {
+        if (controller.signal.aborted) return;
+        if (result.status === "file") {
+          objectUrl = URL.createObjectURL(result.file);
+          setUrl(objectUrl);
+        } else if (result.url) {
+          setUrl(result.url);
+        }
+      },
       err => { if (!controller.signal.aborted) setError(apiErrorMessage(err)); },
     );
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, []);
   if (error) return <p role="alert" className="p-4 text-sm text-red-700">{error}</p>;
   if (!url) return <p role="status" className="flex items-center gap-2 p-4 text-sm"><Loader2 className="size-4 animate-spin" /> Preparing report…</p>;
@@ -162,7 +181,7 @@ function HtmlReportPreview({ load, title }: { load: LoadReportHtml; title: strin
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
     void loadRef.current(signal).then(({ html }) => {
-      if (!controller.signal.aborted) setHtml(html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`));
+      if (!controller.signal.aborted) setHtml(html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">`));
     }).catch(err => {
       if (!controller.signal.aborted) {
         setError(signal.aborted ? "The report preview took too long to load." : apiErrorMessage(err));
