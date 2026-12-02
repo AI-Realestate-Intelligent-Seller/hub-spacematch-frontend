@@ -9,6 +9,7 @@ import { AdjustmentsTab } from "@/components/cma/builder/AdjustmentsTab";
 import { ComparablesTab } from "@/components/cma/builder/ComparablesTab";
 import { HistoryTab } from "@/components/cma/builder/HistoryTab";
 import { MarketTab } from "@/components/cma/builder/MarketTab";
+import { OnlineDataTab } from "@/components/cma/builder/OnlineDataTab";
 import { OverviewTab } from "@/components/cma/builder/OverviewTab";
 import { ReportTab, useReportDraft } from "@/components/cma/builder/ReportTab";
 import { AgentPropertyResearch } from "@/components/cma/PropertyResearch";
@@ -18,8 +19,8 @@ import { Skeleton as Placeholder } from "@/components/ui/skeleton";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
 import { ACTIVE, cmaBuilderApi, dateTime, type Report } from "@/lib/cmaBuilderApi";
 
-type Tab = "research" | "overview" | "comparables" | "adjustments" | "market" | "report" | "history";
-const TABS: [Tab, string][] = [["overview", "Overview"], ["research", "Property research"], ["comparables", "Comparables"], ["adjustments", "Adjustments"], ["market", "Market analysis"], ["report", "Report"], ["history", "History"]];
+type Tab = "research" | "online" | "overview" | "comparables" | "adjustments" | "market" | "report" | "history";
+const TABS: [Tab, string][] = [["overview", "Overview"], ["research", "Property research"], ["online", "Property details"], ["comparables", "Comparables"], ["adjustments", "Adjustments"], ["market", "Market analysis"], ["report", "Report"], ["history", "History"]];
 
 function Actions({ r, onRevised }: { r: Report; onRevised: (id: string) => void }) {
   const [busy, setBusy] = useState<"" | "revise" | "refresh" | "switch-source" | "retry" | "cancel">("");
@@ -130,6 +131,7 @@ function Builder({ r, reload, initialTab }: { r: Report; reload: () => void; ini
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="animate-in fade-in-0 duration-200">
         {tab === "overview" && <OverviewTab r={r} />}
         {tab === "research" && <AgentPropertyResearch report={r} reload={reload} onSavingChange={setResearchSaving} />}
+        {tab === "online" && <OnlineDataTab r={r} reload={reload} />}
         {tab === "comparables" && <ComparablesTab r={r} />}
         {tab === "adjustments" && <AdjustmentsTab r={r} />}
         {tab === "market" && <MarketTab r={r} />}

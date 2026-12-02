@@ -60,6 +60,38 @@ export type ReportContent = {
   executiveSummary?: string | null; propertyObservations?: string | null; pricingRecommendation?: string | null; marketingRecommendations?: string | null; comparableNotes?: string | null;
   recommendedLow?: number | null; recommendedHigh?: number | null; recommendedListPrice?: number | null;
   sections?: { overview: boolean; comparables: boolean; market: boolean; adjustments: boolean; recommendations: boolean }; showCompAddressesToSeller?: boolean;
+  /** Show portal photos (the home and the comparables) on the seller's report. Default on. */
+  showPortalPhotos?: boolean;
+  portalLinks?: PortalLinks;
+};
+export type PortalSite = "zillow" | "redfin" | "realtor";
+export type PortalLinks = Partial<Record<PortalSite, string>>;
+export const SITE_LABEL: Record<PortalSite, string> = { zillow: "Zillow", redfin: "Redfin", realtor: "Realtor.com" };
+/** Zillow / Redfin / Realtor.com data for the subject (one Firecrawl page each). */
+export type PortalsView = {
+  collectedAt: string;
+  creditsUsed: number;
+  notes: string[];
+  county: Record<string, string | number> | null;
+  factRows: { key: string; label: string; values: Partial<Record<PortalSite | "county" | "subject", string>>; conflict: boolean }[];
+  photos: { source: PortalSite; url: string }[];
+  pages: {
+    site: PortalSite; url: string; fetchedAt: string; ok: boolean; error?: string; creditsUsed?: number; photos: number;
+    facts: Record<string, string | number>;
+    estimates: { label: string; value: number; low?: number; high?: number }[];
+    rentEstimate?: number;
+    market: { daysOnMarket?: number; avgDaysToPending?: number; saleToListPct?: number; strongOffer?: number; strongOfferChance?: string };
+    history: { date: string; event: string; price?: number }[];
+    taxes: { year: number; tax?: number; assessed?: number }[];
+    comps: { address: string; zip?: string; status: string; price: number; soldDate?: string; beds?: number; baths?: number; sqft?: number; url?: string }[];
+    scores: Record<string, number>;
+    floodZone?: string;
+    schools: { name: string; grades?: string; distanceMi?: number; rating?: number }[];
+    /** When the listing last changed on that portal, as the portal says it. */
+    listingUpdated?: string;
+  }[];
+  /** Links the Firecrawl search found, plus other sites showing the same address (reference only). */
+  discovered?: { query: string; links: Partial<Record<PortalSite, string>>; others: { url: string; title?: string; host: string }[]; creditsUsed: number } | null;
 };
 export type ResearchFact = { label: string; value: string | number; unit?: string; provider: string; dataset: string; url: string; effectiveDate: string | null };
 export type PublishedResearch = {
@@ -80,6 +112,7 @@ export type AgentResearch = Omit<PublishedResearch, "facts"> & {
   issues: { source: string; message: string }[]; approvals: string[];
 };
 export type Report = ReportSummary & {
+  portals: PortalsView | null;
   listing: { id: string; address: string; priceCents: number | null; status: string; agentName: string; agentEmail: string; photoUrl: string | null };
   propertyResearch: AgentResearch | null;
   listingStatus: ListingCmaStatus; params: SearchParams; subject: Subject; analysis: Analysis | null;
@@ -89,7 +122,7 @@ export type Report = ReportSummary & {
   canPublish: boolean;
 };
 export type CmaStatusResponse = { listingId: string; status: ListingCmaStatus; current: ReportSummary | null; published: ReportSummary | null };
-export type Defaults = { listing: { id: string; address: string; price: number | null; status: string; photoUrl: string | null }; subject: Subject; params: SearchParams; prefilledFrom: string | null; missing: string[]; providers: Provider[] };
+export type Defaults = { listing: { id: string; address: string; price: number | null; status: string; photoUrl: string | null }; subject: Subject; params: SearchParams; prefilledFrom: string | null; missing: string[]; providers: Provider[]; portalLinks?: { zillow: string; redfin: string; realtor: string }; portalsEnabled?: boolean };
 export type History = { total: number; items: (ReportSummary & { changePct: number | null; newSales: number | null })[]; trend: { at: string; estimatedValue: number; medianSoldPrice: number | null; medianPpsf: number | null; soldCount: number; activeCount: number }[] };
 export type MarketingContext = {
   activity: { showings: number; feedback: number; offers: number; priceOpinions: string[]; latestWeek: Record<string, number | string | null> | null; totals: { zillowViews: number; zillowSaves: number; adViews: number; adClicks: number } };
@@ -129,7 +162,7 @@ export const cmaBuilderApi = {
   history: (listingId: string) => api<History>(`/listings/${enc(listingId)}/cma/history?limit=50`),
   marketingFacts: (listingId: string) => api<MarketingFacts>(`/listings/${enc(listingId)}/cma/facts`),
   context: (listingId: string) => api<MarketingContext>(`/listings/${enc(listingId)}/cma/context`),
-  request: (listingId: string, body: { subject: Subject } & SearchParams) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/listings/${enc(listingId)}/cma/request`, body),
+  request: (listingId: string, body: { subject: Subject; portalLinks?: PortalLinks } & SearchParams) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/listings/${enc(listingId)}/cma/request`, body),
 
   get: (id: string) => api<Report>(`/cma-reports/${enc(id)}`),
   update: (id: string, patch: { subject?: Partial<Subject>; researchApprovals?: string[]; content?: ReportContent; override?: { value: number; reason: string } | null; settings?: { sizeAdjustmentFactor: number } }) => send<Report>("PATCH", `/cma-reports/${enc(id)}`, patch),
@@ -146,7 +179,8 @@ export const cmaBuilderApi = {
   publish: (id: string) => send<ReportSummary & { alreadyPublished: boolean }>("POST", `/cma-reports/${enc(id)}/publish`, { confirm: true }),
   revise: (id: string) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/revise`),
   providers: (listingId: string) => api<{ items: Provider[] }>(`/listings/${enc(listingId)}/cma/providers`),
-  refresh: (id: string, provider?: string) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/refresh`, provider ? { provider } : undefined),
+  refresh: (id: string, provider?: string, refreshPortals?: boolean) =>
+    send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/refresh`, provider || refreshPortals ? { ...(provider ? { provider } : {}), ...(refreshPortals ? { refreshPortals: true } : {}) } : undefined),
   retry: (id: string) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/retry`),
   cancel: (id: string) => send<{ id: string; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/cancel`),
   pdf: (id: string, format: ReportFormat = "pdf", download = false) =>

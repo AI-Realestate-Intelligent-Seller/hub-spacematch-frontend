@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ApiError } from "@/lib/api";
 import { apiErrorMessage, fieldErrors, useApiData } from "@/lib/apiData";
-import { CONDITIONS, cmaBuilderApi, type Defaults, money, PROPERTY_TYPES, type PropertyType, type SearchParams, type Subject } from "@/lib/cmaBuilderApi";
+import { CONDITIONS, cmaBuilderApi, type Defaults, money, type PortalLinks, PROPERTY_TYPES, type PropertyType, type SearchParams, type Subject } from "@/lib/cmaBuilderApi";
 import { btnGhost, btnPrimary, inputCls, labelCls, NumberField } from "./shared";
 
 const RADII: SearchParams["radiusMi"][] = [0.5, 1, 3, 5];
@@ -39,6 +39,7 @@ function Segmented<T extends string | number>({ label, options, value, onChange,
 function Form({ d, listingId, onDone }: { d: Defaults; listingId: string; onDone: (id: string) => void }) {
   const [subject, setSubject] = useState<Subject>(d.subject);
   const [p, setP] = useState<SearchParams>(d.params);
+  const [links, setLinks] = useState({ zillow: d.portalLinks?.zillow ?? "", redfin: d.portalLinks?.redfin ?? "", realtor: d.portalLinks?.realtor ?? "" });
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [conflict, setConflict] = useState<string | null>(null);
@@ -64,7 +65,8 @@ function Form({ d, listingId, onDone }: { d: Defaults; listingId: string; onDone
     }
     setBusy(true);
     try {
-      const r = await cmaBuilderApi.request(listingId, { ...p, subject });
+      const portalLinks = Object.fromEntries(Object.entries(links).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)) as PortalLinks;
+      const r = await cmaBuilderApi.request(listingId, { ...p, subject, ...(Object.keys(portalLinks).length ? { portalLinks } : {}) });
       toast.success(r.status === "queued" ? "CMA requested. Collection runs in the background." : "CMA created. Add comparables in the builder.");
       onDone(r.id);
     } catch (e) {
@@ -172,6 +174,20 @@ function Form({ d, listingId, onDone }: { d: Defaults; listingId: string; onDone
             <textarea rows={2} maxLength={2000} className={inputCls} placeholder="e.g. Prefer same subdivision; skip new construction" value={p.instructions ?? ""} onChange={e => setP({ ...p, instructions: e.target.value || null })} />
           </label>
         </section>
+
+        {d.portalsEnabled && (
+          <section className="space-y-2" data-testid="portal-links">
+            <h3 className="text-sm font-semibold">Online listing pages <span className="font-normal text-stone-500">(optional)</span></h3>
+            <p className="text-xs text-stone-500">Leave these empty: we search the web for this address and find the pages ourselves (about 2 credits), then read each page once (about 1 credit each) for estimates, history, photos, comparables and neighborhood data. Paste a link only to use a different page. Links are saved on the listing.</p>
+            {([["zillow", "Zillow", "https://www.zillow.com/homedetails/…"], ["redfin", "Redfin", "https://www.redfin.com/IL/…/home/…"], ["realtor", "Realtor.com", "https://www.realtor.com/realestateandhomes-detail/…"]] as const).map(([k, label, ph]) => (
+              <label key={k} className="block">
+                <span className={labelCls}>{label} link</span>
+                <input type="url" inputMode="url" className={inputCls} placeholder={ph} value={links[k]} onChange={e => setLinks({ ...links, [k]: e.target.value })} aria-invalid={!!err(`portalLinks.${k}`)} data-testid={`portal-link-${k}`} />
+                {err(`portalLinks.${k}`) && <span role="alert" className="mt-1 block text-xs text-red-600">{err(`portalLinks.${k}`)}</span>}
+              </label>
+            ))}
+          </section>
+        )}
 
         {/* Source */}
         <fieldset aria-describedby={err("provider") ? "prov-err" : undefined}>
