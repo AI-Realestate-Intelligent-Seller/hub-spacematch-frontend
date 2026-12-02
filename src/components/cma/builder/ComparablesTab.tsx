@@ -1,6 +1,6 @@
 // Comparables: table or cards, search, filters, sorting, select/deselect, manual entry, CSV import
 // and a detail panel. Every change saves at once and the backend recalculates the value.
-import { ExternalLink, FileUp, LayoutGrid, Loader2, Pencil, Plus, Rows3, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ExternalLink, FileUp, ImageOff, LayoutGrid, Loader2, Pencil, Plus, Rows3, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -11,10 +11,25 @@ import { COMP_STATUS_LABEL, CONDITIONS, type Comparable, type CompStatus, cmaBui
 import { btnGhost, btnPrimary, cardCls, inputCls, labelCls, NumberField } from "../shared";
 
 type Sort = "similarity" | "price" | "distance" | "date" | "ppsf";
+const PAGE_SIZE = 10;
 const priceOf = (c: Comparable) => (c.status === "sold" ? c.soldPrice : c.listPrice ?? c.originalListPrice);
 const STATUS_TONE: Record<CompStatus, string> = { sold: "bg-emerald-50 text-emerald-800", pending: "bg-amber-50 text-amber-800", active: "bg-sky-50 text-sky-800", off_market: "bg-stone-100 text-stone-600" };
 /** Source links: only plain web links are opened (never javascript: or file:). */
 const safeHref = (u: string | null) => (u && /^https?:\/\//i.test(u) ? u : null);
+
+function ComparablePhoto({ c, className }: { c: Comparable; className: string }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const url = safeHref(c.photoUrl ?? null);
+  return (
+    <div className={`grid shrink-0 place-items-center overflow-hidden rounded-lg bg-stone-100 text-stone-400 ${className}`}>
+      {url && url !== failedUrl ? (
+        <img src={url} alt={`Exterior of ${c.address}`} loading="lazy" decoding="async" onError={() => setFailedUrl(url)} className="h-full w-full object-cover" />
+      ) : (
+        <span role="img" aria-label="Photo unavailable" title="Photo unavailable"><ImageOff className="size-4" aria-hidden /></span>
+      )}
+    </div>
+  );
+}
 
 function Badges({ c }: { c: Comparable }) {
   return (
@@ -196,6 +211,15 @@ function DetailSheet({ c, r, onClose, onEdit }: { c: Comparable | null; r: Repor
         <div className="space-y-4 px-4 pb-6">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">{rows.map(([k, v]) => <div key={k}><dt className="text-xs text-stone-500">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>
           {c.features.length > 0 && <p className="text-sm"><span className="text-stone-500">Features:</span> {c.features.join(", ")}</p>}
+          {c.listingDetails && (
+            <section className="space-y-1 text-sm">
+              <h3 className="font-semibold">Verified listing details</h3>
+              <p className="text-stone-500">{c.listingDetails.site} · Fetched {shortDate(c.listingDetails.fetchedAt)}</p>
+              {c.listingDetails.features.length > 0 && <p>{c.listingDetails.features.join(" · ")}</p>}
+              {c.listingDetails.description && <p>{c.listingDetails.description}</p>}
+              {c.listingDetails.daysOnMarket != null && <p className="text-stone-500">Portal timing uses the recorded listing-to-pending interval.</p>}
+            </section>
+          )}
           {href && <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 text-sm font-semibold text-[#9C7434] hover:underline">Open source listing <ExternalLink className="size-3.5" /></a>}
           <label className="block"><span className={labelCls}>Notes for this comparable</span>
             <textarea rows={3} maxLength={1000} className={inputCls} disabled={!r.editable} value={notes ?? c.notes ?? ""} onChange={e => setNotes(e.target.value)} />
@@ -241,6 +265,9 @@ export function ComparablesTab({ r }: { r: Report }) {
   const [status, setStatus] = useState<"all" | CompStatus>("all");
   const [sort, setSort] = useState<Sort>("similarity");
   const [view, setView] = useState<"table" | "cards">("table");
+  const [page, setPage] = useState(1);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichAfter, setEnrichAfter] = useState<string>();
   const [showFilters, setShowFilters] = useState(false);
   const [maxDist, setMaxDist] = useState<number | null>(null);
   const [minPrice, setMinPrice] = useState<number | null>(null);
@@ -273,6 +300,19 @@ export function ComparablesTab({ r }: { r: Report }) {
     return [...list].sort((a, b) => Number(b.selected) - Number(a.selected) || key[sort](a) - key[sort](b));
   }, [r.comparables, q, status, sort, maxDist, minPrice, maxPrice, minSqft, maxSqft, soldAfter]);
 
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pageRows = rows.slice(pageStart, pageStart + PAGE_SIZE);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, status, sort, maxDist, minPrice, maxPrice, minSqft, maxSqft, soldAfter]);
+
+  useEffect(() => {
+    setPage(previous => Math.min(previous, pageCount));
+  }, [pageCount]);
+
   useEffect(() => {
     const changes = Object.entries(selection);
     const remaining = changes.filter(([id, change]) => {
@@ -283,6 +323,7 @@ export function ComparablesTab({ r }: { r: Report }) {
   }, [r.comparables, r.editable, selection]);
 
   const toggle = (c: Comparable, selected: boolean) => {
+    setEnrichAfter(undefined);
     setSelection(previous => ({ ...previous, [c.id]: { selected, saving: true } }));
     saveQueue.current = saveQueue.current.then(async () => {
       try {
@@ -301,6 +342,19 @@ export function ComparablesTab({ r }: { r: Report }) {
   const counts = { all: r.comparables.length, sold: 0, active: 0, pending: 0, off_market: 0 } as Record<"all" | CompStatus, number>;
   for (const c of r.comparables) counts[c.status]++;
   const sel = r.comparables.find(c => c.id === detail) ?? null;
+  const fetchDetails = async () => {
+    setEnriching(true);
+    try {
+      const result = await cmaBuilderApi.enrichComparables(r.id, enrichAfter);
+      setEnrichAfter(result.next ?? undefined);
+      if (!result.attempted) toast.info("No selected closed sales have a new supported listing page to check.");
+      else toast.info(`Verified ${result.updated} of ${result.attempted} listing pages.${result.failed ? ` ${result.failed} could not be read.` : ""}${result.remaining ? ` ${result.remaining} selected sales were outside this batch.` : ""}`);
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    } finally {
+      setEnriching(false);
+    }
+  };
 
   const checkbox = (c: Comparable) => (
     <SelectionCheckbox
@@ -327,6 +381,9 @@ export function ComparablesTab({ r }: { r: Report }) {
           <button type="button" aria-pressed={view === "cards"} onClick={() => setView("cards")} className={`rounded-lg p-1.5 ${view === "cards" ? "bg-white shadow-sm" : "text-stone-500"}`} aria-label="Card view"><LayoutGrid className="size-4" /></button>
         </div>
         <CsvImport reportId={r.id} disabled={!r.editable} />
+        <button type="button" className={btnGhost} disabled={!r.editable || enriching || !r.comparables.some(c => c.selected && c.status === "sold" && c.sourceUrl)} onClick={() => void fetchDetails()} title="Check up to 10 selected listing pages using Firecrawl credits">
+          {enriching ? <Loader2 className="size-4 animate-spin" /> : null} {enriching ? "Fetching details…" : enrichAfter ? "Fetch next selected listings" : "Fetch selected listing details"}
+        </button>
         <button type="button" className={btnPrimary} disabled={!r.editable} onClick={() => setForm({ open: true })}><Plus className="size-4" /> Add</button>
       </div>
 
@@ -368,10 +425,10 @@ export function ComparablesTab({ r }: { r: Report }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {rows.map(c => (
+              {pageRows.map(c => (
                 <tr key={c.id} onClick={() => setDetail(c.id)} className={`cursor-pointer transition hover:bg-[#F7F5F1]/70 ${c.selected ? "" : "text-stone-500"}`}>
                   <td className="p-3">{checkbox(c)}</td>
-                  <td className="p-3"><button type="button" className="text-left font-semibold text-[#0A0A0A] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C7434]" onClick={e => { e.stopPropagation(); setDetail(c.id); }}>{c.address}</button><div className="mt-0.5"><Badges c={c} /></div></td>
+                  <td className="p-3"><div className="flex items-center gap-3"><ComparablePhoto c={c} className="h-11 w-16" /><div><button type="button" className="text-left font-semibold text-[#0A0A0A] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C7434]" onClick={e => { e.stopPropagation(); setDetail(c.id); }}>{c.address}</button><div className="mt-0.5"><Badges c={c} /></div></div></div></td>
                   <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONE[c.status]}`}>{COMP_STATUS_LABEL[c.status]}</span></td>
                   <td className="p-3 text-right tabular-nums">{money(priceOf(c))}</td>
                   <td className="p-3 whitespace-nowrap">{shortDate(c.status === "sold" ? c.soldDate : c.listDate)}</td>
@@ -388,8 +445,9 @@ export function ComparablesTab({ r }: { r: Report }) {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {rows.map(c => (
+          {pageRows.map(c => (
             <article key={c.id} className={`${cardCls} cursor-pointer transition hover:ring-[#9C7434] ${c.selected ? "ring-[#D9BC8C]" : "opacity-75"}`} onClick={() => setDetail(c.id)}>
+              <ComparablePhoto c={c} className="mb-3 aspect-[16/9] w-full" />
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0"><div className="truncate font-semibold">{c.address}</div><div className="mt-1 flex flex-wrap items-center gap-1"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONE[c.status]}`}>{COMP_STATUS_LABEL[c.status]}</span><Badges c={c} /></div></div>
                 {checkbox(c)}
@@ -400,6 +458,18 @@ export function ComparablesTab({ r }: { r: Report }) {
             </article>
           ))}
         </div>
+      )}
+      {rows.length > 0 && (
+        <nav aria-label="Comparable results pages" className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-stone-600" aria-live="polite">Showing {pageStart + 1}–{pageStart + pageRows.length} of {rows.length}</p>
+          {pageCount > 1 && (
+            <div className="flex items-center gap-2">
+              <button type="button" className={btnGhost} disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+              <span className="text-sm tabular-nums text-stone-600">Page {currentPage} of {pageCount}</span>
+              <button type="button" className={btnGhost} disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+            </div>
+          )}
+        </nav>
       )}
       <p className="text-xs text-stone-500">Selected sold comparables set the value; selected active and pending ones appear as competition. Changes recalculate straight away.</p>
 

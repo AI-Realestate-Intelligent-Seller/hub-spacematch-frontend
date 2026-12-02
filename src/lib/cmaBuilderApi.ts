@@ -56,6 +56,8 @@ export type Comparable = {
   features: string[]; distanceMi: number | null; selected: boolean; adjustments: Adjustment[]; notes: string | null; collectedAt: string; similarity: number; coverage: number;
   pricePerSqft: number | null; outlier: boolean; adjustedValue: number | null; adjustmentTotal: number; suggestions: { category: AdjustmentCategory; amount: number; reason: string }[];
   hasReportPhoto?: boolean;
+  photoUrl?: string | null;
+  listingDetails?: { site: PortalSite; url: string; fetchedAt: string; description?: string; features: string[]; daysOnMarket?: number } | null;
 };
 export type ReportContent = {
   executiveSummary?: string | null; propertyObservations?: string | null; pricingRecommendation?: string | null; marketingRecommendations?: string | null; comparableNotes?: string | null;
@@ -179,6 +181,7 @@ export const cmaBuilderApi = {
   get: (id: string) => api<Report>(`/cma-reports/${enc(id)}`),
   update: (id: string, patch: { subject?: Partial<Subject>; researchApprovals?: string[]; content?: ReportContent; override?: { value: number; reason: string } | null; settings?: { sizeAdjustmentFactor: number } }) => send<Report>("PATCH", `/cma-reports/${enc(id)}`, patch),
   addComparable: (id: string, c: NewComparable) => send<Comparable>("POST", `/cma-reports/${enc(id)}/comparables`, c),
+  enrichComparables: (id: string, after?: string) => send<{ attempted: number; updated: number; remaining: number; failed: number; next: string | null }>("POST", `/cma-reports/${enc(id)}/comparables/enrich`, { after }),
   updateComparable: (id: string, compId: string, patch: { selected?: boolean; adjustments?: Adjustment[]; notes?: string | null; fields?: Partial<NewComparable> }) =>
     send<Comparable>("PATCH", `/cma-reports/${enc(id)}/comparables/${enc(compId)}`, {
       ...patch,
