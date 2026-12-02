@@ -4,8 +4,8 @@
 // → seller page Market & pricing → history → responsive layouts and empty states.
 //
 // Needs a test backend with fixtures on and mail off, its worker, and Vite proxying to it:
-//   (backend/)  MAIL_MODE=off CMA_DEV_FIXTURES=true PORT=4100 npx tsx src/server.ts
-//   (backend/)  MAIL_MODE=off CMA_DEV_FIXTURES=true CMA_BROWSER_EXECUTABLE=… npx tsx src/worker.ts
+//   (backend/)  NODE_ENV=test MAIL_MODE=off CMA_DEV_FIXTURES=true PORT=4100 npx tsx src/server.ts
+//   (backend/)  NODE_ENV=test MAIL_MODE=off CMA_DEV_FIXTURES=true CMA_BROWSER_EXECUTABLE=… npx tsx src/worker.ts
 //   (frontend/) API_PROXY_TARGET=http://localhost:4100 npx vite --port 5174
 //   (frontend/) PW_CHROME=… node scripts/cma.ui-test.mjs http://localhost:5174 /tmp/cma-shots
 // Creates a throwaway zz-ui-cma-* agent and listing and deletes them at the end.
