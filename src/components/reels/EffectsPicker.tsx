@@ -11,10 +11,11 @@ import {
   Plus,
   Sparkles,
   Trash2,
+  Undo2,
   X,
   ZoomIn,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type {
   CardStyle,
   EffectPick,
@@ -896,10 +897,103 @@ function PickCard({
   );
 }
 
+const PRESETS_KEY = "reel-studio:effect-presets";
+type Preset = { name: string; picks: EffectPick[] };
+const loadPresets = (): Preset[] => {
+  try {
+    return JSON.parse(localStorage.getItem(PRESETS_KEY) ?? "[]") as Preset[];
+  } catch {
+    return [];
+  }
+};
+
+/** Save the current effects as a named preset, or load one (stored in this browser). */
+function Presets({
+  picks,
+  onLoad,
+}: {
+  picks: EffectPick[];
+  onLoad: (p: EffectPick[]) => void;
+}) {
+  const [presets, setPresets] = useState(loadPresets);
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const store = (next: Preset[]) => {
+    setPresets(next);
+    localStorage.setItem(PRESETS_KEY, JSON.stringify(next));
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      {presets.length > 0 && (
+        <select
+          value=""
+          onChange={e => {
+            const p = presets.find(x => x.name === e.target.value);
+            if (p) onLoad(p.picks);
+          }}
+          className="rounded-lg bg-white px-2.5 py-1 ring-1 ring-stone-200"
+          aria-label="Load a saved preset"
+        >
+          <option value="">Load my preset…</option>
+          {presets.map(p => (
+            <option key={p.name} value={p.name}>
+              {p.name} ({p.picks.length})
+            </option>
+          ))}
+        </select>
+      )}
+      {naming ? (
+        <form
+          className="flex items-center gap-1.5"
+          onSubmit={e => {
+            e.preventDefault();
+            const n = name.trim().slice(0, 40);
+            if (!n) return;
+            store(
+              [{ name: n, picks }, ...presets.filter(p => p.name !== n)].slice(
+                0,
+                12,
+              ),
+            );
+            setNaming(false);
+            setName("");
+          }}
+        >
+          <input
+            value={name}
+            onChange={e => setName(e.target.value)}
+            placeholder="Preset name"
+            className="w-40 rounded-lg bg-white px-2.5 py-1 ring-1 ring-stone-200"
+            aria-label="Preset name"
+            // biome-ignore lint/a11y/noAutofocus: the field appears because the agent asked to name it
+            autoFocus
+          />
+          <button
+            type="submit"
+            className="font-semibold text-[#9C7434] hover:underline"
+          >
+            Save
+          </button>
+        </form>
+      ) : (
+        picks.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setNaming(true)}
+            className="font-semibold text-[#9C7434] hover:underline"
+          >
+            Save as my preset
+          </button>
+        )
+      )}
+    </div>
+  );
+}
+
 export function EffectsPicker({
   catalog,
   picks,
-  onChange,
+  onChange: setPicks,
   palette,
   clips,
   prefill,
@@ -914,6 +1008,21 @@ export function EffectsPicker({
   as?: string;
 }) {
   const [gallery, setGallery] = useState(false);
+  // Undo: every change keeps the list before it; quick edits in a row (typing) count as one step.
+  const history = useRef<EffectPick[][]>([]);
+  const lastChange = useRef(0);
+  const onChange = (next: EffectPick[]) => {
+    const now = Date.now();
+    if (now - lastChange.current > 800 || next.length !== picks.length)
+      history.current = [...history.current.slice(-29), picks];
+    lastChange.current = now;
+    setPicks(next);
+  };
+  const undo = () => {
+    const prev = history.current.pop();
+    lastChange.current = 0;
+    if (prev) setPicks(prev);
+  };
   const graphics = picks.filter(p => p.kind === "graphic").length;
   const full = picks.length >= MAX_PICKS;
   const add = (p: EffectPick) => {
@@ -948,6 +1057,18 @@ export function EffectsPicker({
         One transition set to "Every scene change" plays at every new shot, even
         inside a single video. Optional.
       </p>
+      <div className="mb-3 flex flex-wrap items-center gap-3">
+        <Presets picks={picks} onLoad={onChange} />
+        {history.current.length > 0 && (
+          <button
+            type="button"
+            onClick={undo}
+            className="inline-flex items-center gap-1 text-sm font-semibold text-stone-600 hover:text-stone-900"
+          >
+            <Undo2 className="size-4" /> Undo
+          </button>
+        )}
+      </div>
       <div className="space-y-2.5">
         {picks.map((p, i) => (
           <PickCard

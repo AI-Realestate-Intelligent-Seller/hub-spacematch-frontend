@@ -220,7 +220,33 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 const MAX_UPLOAD = 5 * 1024 ** 3;
 type UpJob = { key: string; name: string; size: number; done: number; state: "uploading" | "done" | "error"; err?: string; clipId?: string; lowQ?: boolean };
 
-function useClipUpload(as: string | undefined, onUploaded: (c: Clip) => void) {
+/** A still from a local video file (about 1 s in), for previewing effects on the agent's own footage. */
+function grabFrame(file: File): Promise<string | null> {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    const done = (v: string | null) => { URL.revokeObjectURL(url); resolve(v); };
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.onloadeddata = () => { video.currentTime = Math.min(1, (video.duration || 2) / 3); };
+    video.onseeked = () => {
+      const c = document.createElement("canvas");
+      c.width = 540;
+      c.height = 960;
+      const g = c.getContext("2d");
+      if (!g || !video.videoWidth) return done(null);
+      const s = Math.max(c.width / video.videoWidth, c.height / video.videoHeight);
+      g.drawImage(video, (c.width - video.videoWidth * s) / 2, (c.height - video.videoHeight * s) / 2, video.videoWidth * s, video.videoHeight * s);
+      done(c.toDataURL("image/jpeg", 0.8));
+    };
+    video.onerror = () => done(null);
+    setTimeout(() => done(null), 8000);
+    video.src = url;
+  });
+}
+
+function useClipUpload(as: string | undefined, onUploaded: (c: Clip) => void, onFile?: (f: File) => void) {
   const [jobs, setJobs] = useState<UpJob[]>([]);
   const retryFiles = useRef(new Map<string, File>());
   const patch = (key: string, p: Partial<UpJob>) => setJobs(js => js.map(j => (j.key === key ? { ...j, ...p } : j)));
@@ -260,6 +286,7 @@ function useClipUpload(as: string | undefined, onUploaded: (c: Clip) => void) {
       const lowQ = /whatsapp|^IMG-\d{8}-WA/i.test(f.name) || f.size < 4_000_000;
       setJobs(js => [...js, { key, name: f.name, size: f.size, done: 0, state: "uploading", lowQ }]);
       retryFiles.current.set(key, f);
+      onFile?.(f);
       start(f, key);
     }
   };
@@ -363,7 +390,12 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
       }
       return [...p, { ...c, role: maxRef.current === 1 || p.length === 0 ? "talk" : undefined }];
     }),
+    // The first video the agent uploads becomes the background of the effect previews.
+    f => { if (!ownFrameRef.current && f.type.startsWith("video/")) { ownFrameRef.current = "pending"; void grabFrame(f).then(frame => frame && setOwnFrame(frame)); } },
   );
+  const [ownFrame, setOwnFrame] = useState<string | null>(null);
+  const ownFrameRef = useRef<string | null>(null);
+  const previewCatalog = useMemo(() => (catalog && ownFrame ? { ...catalog, previews: { ...catalog.previews, frame: ownFrame } } : catalog), [catalog, ownFrame]);
   const [flash, setFlash] = useState<string | null>(null);
   const set = <K extends keyof ReelOptions>(k: K, val: ReelOptions[K]) => setO(p => ({ ...p, [k]: val }));
   const toggleFormat = (key: string) => setO(p => ({ ...p, formats: p.formats.includes(key) ? p.formats.filter(format => format !== key) : [...p.formats, key] }));
@@ -699,7 +731,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
             <p className="mt-1.5 text-sm text-stone-500">The end card shows the office line (773) 985-7153, plus the line "SpaceMatch Inc. · a team of Real Broker, LLC".</p>
           </div>
           {catalog && (
-            <EffectsPicker catalog={catalog} picks={picks} onChange={setPicks} palette={palNow} prefill={prefill}
+            <EffectsPicker catalog={previewCatalog!} picks={picks} onChange={setPicks} palette={palNow} prefill={prefill}
               clips={picked.map(c => c.name)} as={as} />
           )}
         </div>
