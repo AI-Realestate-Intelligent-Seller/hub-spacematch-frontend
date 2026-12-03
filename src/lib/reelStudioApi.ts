@@ -133,7 +133,17 @@ export type Transition =
 export type GraphicAnimation = "in-up" | "in-left" | "in-right" | "pop";
 export type ZoomStrength = "subtle" | "medium" | "strong";
 export type ZoomFocus = "center" | "top" | "bottom" | "left" | "right";
-export type CardFont = "sans" | "serif" | "mono" | "caps" | "elegant";
+export type CardFont =
+  | "sans"
+  | "serif"
+  | "mono"
+  | "caps"
+  | "elegant"
+  | "montserrat"
+  | "playfair"
+  | "bebas"
+  | "poppins"
+  | "oswald";
 export type CardStyle = {
   font?: CardFont;
   bg?: string;
@@ -218,6 +228,7 @@ export type ReelCatalog = {
   sounds: Record<string, string>;
   animations: GraphicAnimation[];
   fonts: { id: CardFont; name: string }[];
+  fontFaces: { family: string; weight: string; url: string }[];
   kitCss: string;
   previews: {
     transitions: Record<string, string>;

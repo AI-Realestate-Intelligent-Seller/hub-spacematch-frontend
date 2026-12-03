@@ -88,6 +88,50 @@ function useCardHtml(
   return remote?.key === key ? remote.html : (remote?.html ?? local);
 }
 
+const fontData = new Map<string, Promise<string>>();
+/** @font-face rules (inlined as data URLs: the sandboxed preview frame can't fetch fonts) for the brand fonts in html. */
+function useFontCss(catalog: ReelCatalog, html: string) {
+  const used = (catalog.fontFaces ?? []).filter(f =>
+    html.includes(`'${f.family}'`),
+  );
+  const key = used.map(f => f.url).join(",");
+  const [css, setCss] = useState<{ key: string; css: string }>({
+    key: "",
+    css: "",
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: key covers the fonts used
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void Promise.all(
+      used.map(f => {
+        let p = fontData.get(f.url);
+        if (!p) {
+          p = fetch(f.url)
+            .then(r => r.blob())
+            .then(
+              b =>
+                new Promise<string>(ok => {
+                  const r = new FileReader();
+                  r.onload = () => ok(String(r.result));
+                  r.readAsDataURL(b);
+                }),
+            );
+          fontData.set(f.url, p);
+        }
+        return p.then(
+          url =>
+            `@font-face{font-family:'${f.family}';src:url(${url});font-weight:${f.weight}}`,
+        );
+      }),
+    ).then(rules => live && setCss({ key, css: rules.join("\n") }));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return css.key === key ? css.css : "";
+}
+
 /** Instagram/TikTok interface zones and the caption band: keep cards out of the shaded areas. */
 function SafeAreas() {
   const band = (top: number, height: number, label: string) => (
@@ -155,12 +199,13 @@ function GraphicPreview({
     const id = setInterval(() => setLoop(n => n + 1), (seconds + 0.8) * 1000);
     return () => clearInterval(id);
   }, [seconds]);
+  const fonts = useFontCss(catalog, html);
   const doc = useMemo(() => {
-    const css = `${catalog.kitCss.replace(/--dur:[^;]+;--out:[^}]+/, `--dur:${seconds}s;--out:${Math.max(0.3, seconds - 0.45)}s`)}
+    const css = `${fonts}\n${catalog.kitCss.replace(/--dur:[^;]+;--out:[^}]+/, `--dur:${seconds}s;--out:${Math.max(0.3, seconds - 0.45)}s`)}
 :root{--bg:${palette.bg};--accent:${palette.accent};--text:${palette.text}}
 body{background:url(${catalog.previews.frame}) center/cover}`;
     return `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${html}</body></html>`;
-  }, [catalog, html, palette, seconds]);
+  }, [fonts, catalog, html, palette, seconds]);
   const scale = size / W;
   return (
     <Frame size={size}>
