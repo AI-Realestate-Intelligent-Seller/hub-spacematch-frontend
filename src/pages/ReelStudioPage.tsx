@@ -11,7 +11,10 @@ import {
   CLIP_ROLES, DEFAULT_OPTIONS, EXTRA_REVISION_PRICE, FORMATS, LENGTHS, PACES, PALETTES,
   CAPTION_SPOTS, VOICES, spotOf, styleOf, PURPOSES, REEL_STAGES, REEL_TIERS, SAMPLE_MATCH, SAMPLE_MAX_MB, STYLES, ctasFor, formatOf, optionRows, tierOf, type Palette, type ReelOptions, type ReelStyle,
 } from "@/lib/reelStudioDefinitions";
-import { placeReel, reelAction, uploadReelClip, useMyVoice, useReelAssets, type ReelConfigResult, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
+import { type EffectPick, placeReel, reelAction, uploadReelClip, useMyVoice, useReelAssets, useReelCatalog, type ReelConfigResult, useReelConfig, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
+import { EffectsPicker, type Prefill } from "@/components/reels/EffectsPicker";
+import { RevisionModal } from "@/components/reels/RevisionModal";
+import { useCurrentUser } from "@/auth/session";
 import { LoadError } from "@/components/hub/FormState";
 import { apiErrorMessage } from "@/lib/apiData";
 import { ListingPicker, type PickedListing } from "@/components/hub/ListingPicker";
@@ -328,6 +331,16 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   const [o, setO] = useState<ReelOptions>({ ...DEFAULT_OPTIONS, music: "none", broll: ["none"] });
   const [picked, setPicked] = useState<Clip[]>([]);
   const [notes, setNotes] = useState("");
+  const [picks, setPicks] = useState<EffectPick[]>([]);
+  const { data: catalog } = useReelCatalog();
+  const { data: studio } = useReelConfig();
+  const me = useCurrentUser();
+  const [listingFacts, setListingFacts] = useState<{ price?: string; address?: string }>({});
+  const prefill: Prefill = {
+    agentName: (as ? studio?.agents.find(a => a.email === as)?.name : me?.name) ?? undefined,
+    agentPhone: (!as && studio?.myCell) || undefined,
+    listingPrice: listingFacts.price, listingAddress: listingFacts.address,
+  };
   const [busy, setBusy] = useState(false);
   const orderKey = useRef<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -387,6 +400,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
       purpose: ["just_listed", "just_sold", "open_house", "tour"].includes(p.purpose) ? (l.status === "Closed" && p.purpose === "just_listed" ? "just_sold" : p.purpose) : l.status === "Closed" ? "just_sold" : "just_listed",
       address: l.address,
     }));
+    setListingFacts({ price: l.price ? String(l.price) : undefined, address: l.address });
     const facts = [l.price && `List price ${l.price}`, l.mlsNumber && `MLS #${l.mlsNumber}`, l.website && `Property page ${l.website}`].filter(Boolean).join(" · ");
     if (facts) setNotes(n => (n.includes(l.address) ? n : `${n ? `${n}\n` : ""}${l.address}: ${facts}`));
     toast.success(`Filled in from ${l.address}`);
@@ -429,7 +443,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
     setBusy(true);
     try {
       const { font, weight, upper, caption, motion } = styleOf(o.style)!;
-      await placeReel({ requestId: orderKey.current ??= crypto.randomUUID(), testPayment, tier: tierKey, options: { ...o, renderStyle: { font, weight, upper, caption, motion, bg: palNow.bg, accent: palNow.accent, text: palNow.text } }, clips: picked.map(({ id, name, link, size, role }) => ({ id, name, link, size, role: o.autoOrder ? undefined : role })), notes: notes || undefined, as });
+      await placeReel({ requestId: orderKey.current ??= crypto.randomUUID(), testPayment, tier: tierKey, options: { ...o, renderStyle: { font, weight, upper, caption, motion, bg: palNow.bg, accent: palNow.accent, text: palNow.text }, effectPicks: picks.length ? picks : undefined }, clips: picked.map(({ id, name, link, size, role }) => ({ id, name, link, size, role: o.autoOrder ? undefined : role })), notes: notes || undefined, as });
       toast.success(testPayment ? "Test request added. Mark the test payment as sent." : isFree ? `Free Reel ordered. It's in line for editing.${freeLeft > 1 ? ` ${freeLeft - 1} free left.` : ""}` : "Order placed. Send the Zelle to start.");
       onPlaced();
     } catch (e) {
@@ -674,6 +688,10 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
             </div>
             <p className="mt-1.5 text-sm text-stone-500">The end card shows the office line (773) 985-7153, plus the line "SpaceMatch Inc. · a team of Real Broker, LLC".</p>
           </div>
+          {catalog && (
+            <EffectsPicker catalog={catalog} picks={picks} onChange={setPicks} palette={palNow} prefill={prefill}
+              clips={picked.map(c => c.name)} />
+          )}
         </div>
       </Section>
 
@@ -721,7 +739,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
         </div>
       </Section>
 
-      <Section n={fmtStep + 1} need={notes.trim() ? "done" : "optional"} title="Anything else you want, or want turned off?" sub="Optional. Describe the direction: the story, what to open with, and any graphics, transitions, zooms, music or sound effects you want.">
+      <Section n={fmtStep + 1} need={notes.trim() ? "done" : "optional"} title="Anything else you want, or want turned off?" sub="Optional. Anything the effects above don't cover: the story, what to open with, what to cut, or other graphics and sounds.">
         <textarea value={notes} onChange={e => setNotes(e.target.value)} maxLength={1500} rows={3} placeholder="e.g. Open on the drive up, then the front door. Push in on the kitchen, add a lower third with my name, slide transitions between rooms, a pop when the price card appears, upbeat music. Cut the part where I trip on the stairs." className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]" aria-label="Anything else" />
       </Section>
 
@@ -956,9 +974,9 @@ function ReelPreview({ url }: { url: string }) {
 
 function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; open?: boolean }) {
   const [open, setOpen] = useState(!!open0);
-  const [rev, setRev] = useState("");
+  const [revising, setRevising] = useState(false);
+  const { data: catalog } = useReelCatalog();
   const [ans, setAns] = useState("");
-  const requestRevision = reelAction("revision");
   const answer = reelAction("answer");
   const cancel = reelAction("cancel");
   const markDone = reelAction("done");
@@ -998,9 +1016,8 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
               <div className="mb-1 text-sm font-semibold text-stone-700">
                 Ask for changes · {o.freeRevisionsLeft > 0 ? `${o.freeRevisionsLeft} free revision${o.freeRevisionsLeft > 1 ? "s" : ""} left` : `${money(EXTRA_REVISION_PRICE)} by Zelle`}
               </div>
-              <textarea value={rev} onChange={e => setRev(e.target.value)} rows={2} maxLength={1500} className="w-full rounded-xl border border-stone-200 px-3 py-2 text-[15px]" placeholder="What should change? e.g. cut the first sentence, bigger captions" aria-label="What should change" />
               <div className="mt-1.5 flex flex-wrap gap-2">
-                <button type="button" disabled={rev.trim().length < 3} onClick={() => requestRevision({ id: o._id, note: rev }).then(r => { setRev(""); toast.success(r.needsPayment ? `Send ${money(EXTRA_REVISION_PRICE)} by Zelle to start` : "Revision requested"); }).catch(e => toast.error(errMsg(e)))} className="rounded-lg bg-[#0A0A0A] px-4 py-2 font-semibold text-white disabled:opacity-50">Ask for changes</button>
+                <button type="button" disabled={!catalog} onClick={() => setRevising(true)} className="rounded-lg bg-[#0A0A0A] px-4 py-2 font-semibold text-white disabled:opacity-50" data-testid="open-revision">Ask for changes</button>
                 {o.status === "delivered" && <button type="button" onClick={() => markDone({ id: o._id }).then(() => toast.success("Marked done")).catch(e => toast.error(errMsg(e)))} className="rounded-lg bg-stone-100 px-4 py-2 font-semibold text-stone-700">Looks great, done</button>}
               </div>
             </div>
@@ -1008,6 +1025,10 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
         </div>
       )}
       {["cancelled", "failed"].includes(o.status) && o.statusNote && <p className="mt-2 text-sm text-stone-500">{o.statusNote}</p>}
+      {revising && catalog && (
+        <RevisionModal order={o} catalog={catalog} open={revising} onClose={() => setRevising(false)} price={money(EXTRA_REVISION_PRICE)}
+          palette={{ bg: "#0A0A0A", accent: "#C9A15A", text: "#FFFFFF", ...(o.options as { renderStyle?: { bg: string; accent: string; text: string } }).renderStyle }} />
+      )}
 
       <button type="button" onClick={() => setOpen(!open)} className="mt-3 flex items-center gap-1 text-sm font-semibold text-stone-500">
         <ChevronDown className={`size-4 transition ${open ? "rotate-180" : ""}`} /> {open ? "Hide" : "Show"} what you ordered
