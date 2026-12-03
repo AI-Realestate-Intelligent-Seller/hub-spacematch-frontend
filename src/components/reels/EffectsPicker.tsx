@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   ChevronDown,
   Clock,
+  ImageIcon,
   LayoutTemplate,
   Music2,
   Plus,
@@ -25,6 +26,7 @@ import type {
   ZoomStrength,
 } from "@/lib/reelStudioApi";
 import { EffectPreview, SoundButton } from "./EffectPreview";
+import { MediaChooser } from "./MediaPickers";
 
 type Palette = { bg: string; accent: string; text: string };
 export type Prefill = Partial<Record<NonNullable<FieldDef["source"]>, string>>;
@@ -48,6 +50,7 @@ const KINDS = {
   zoom: { name: "Zoom", Icon: ZoomIn },
   graphic: { name: "Graphic", Icon: LayoutTemplate },
   sfx: { name: "Sound effect", Icon: Music2 },
+  media: { name: "Photo / clip", Icon: ImageIcon },
 } as const;
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -533,6 +536,7 @@ function PickCard({
   onRemove,
   palette,
   clips,
+  as,
 }: {
   catalog: ReelCatalog;
   pick: EffectPick;
@@ -540,6 +544,7 @@ function PickCard({
   onRemove: () => void;
   palette: Palette;
   clips: string[];
+  as?: string;
 }) {
   const [styles, setStyles] = useState(false);
   const [guides, setGuides] = useState(false);
@@ -561,7 +566,9 @@ function PickCard({
         ? `${pick.style === "push" ? "Slow push-in" : "Punch-in"} · ${STRENGTH_NAMES[pick.strength]}`
         : pick.kind === "graphic"
           ? template?.name
-          : titleCase(pick.sound);
+          : pick.kind === "media"
+            ? "Shown full-screen over your video"
+            : titleCase(pick.sound);
   return (
     <div
       className="rounded-2xl bg-[#F7F5F1] p-3 ring-1 ring-stone-200/70"
@@ -586,7 +593,7 @@ function PickCard({
       </div>
 
       <div className="mt-3 flex gap-3">
-        {pick.kind !== "sfx" && (
+        {pick.kind !== "sfx" && pick.kind !== "media" && (
           <div className="shrink-0">
             {pick.kind === "graphic" && (
               <label className="mb-1 flex items-center gap-1 text-[11px] text-stone-500">
@@ -608,6 +615,73 @@ function PickCard({
           </div>
         )}
         <div className="min-w-0 flex-1 space-y-3">
+          {pick.kind === "media" && (
+            <>
+              <div>
+                <div className={label}>Photo or clip</div>
+                <MediaChooser
+                  value={pick.asset}
+                  onChange={asset => onChange({ ...pick, asset })}
+                  as={as}
+                />
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-3">
+                <div>
+                  <div className={label}>Fit</div>
+                  <Chips
+                    name="Fit"
+                    value={pick.fit ?? "cover"}
+                    options={[
+                      { key: "cover", label: "Fill the screen" },
+                      { key: "contain", label: "Whole photo" },
+                    ]}
+                    onChange={fit => onChange({ ...pick, fit })}
+                  />
+                </div>
+                <div>
+                  <div className={label}>Motion</div>
+                  <Chips
+                    name="Motion"
+                    value={pick.motion ?? "kenburns"}
+                    options={[
+                      { key: "kenburns", label: "Slow zoom" },
+                      { key: "none", label: "Still" },
+                    ]}
+                    onChange={motion => onChange({ ...pick, motion })}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className={label}>On screen for</div>
+                <Duration
+                  value={pick.seconds ?? 3}
+                  min={1}
+                  max={15}
+                  step={0.5}
+                  onChange={seconds => onChange({ ...pick, seconds })}
+                />
+              </div>
+              <label className="block">
+                <span className={label}>
+                  Show it when I talk about… (helps "AI decides")
+                </span>
+                <input
+                  value={pick.hint ?? ""}
+                  maxLength={120}
+                  onChange={e =>
+                    onChange({ ...pick, hint: e.target.value || undefined })
+                  }
+                  placeholder="e.g. the parks and greenery"
+                  className="block w-full rounded-lg bg-white px-2.5 py-1.5 text-sm ring-1 ring-stone-200"
+                />
+              </label>
+              <p className="text-xs text-stone-500">
+                Your voice keeps playing while the photo or clip covers the
+                screen.
+              </p>
+            </>
+          )}
+
           {pick.kind === "transition" && (
             <div>
               <div className={label}>Style</div>
@@ -795,7 +869,7 @@ function PickCard({
               </div>
             </div>
           ) : (
-            pick.kind !== "zoom" && (
+            (pick.kind === "graphic" || pick.kind === "transition") && (
               <div>
                 <div className={label}>Sound with it</div>
                 <SoundChips
@@ -829,6 +903,7 @@ export function EffectsPicker({
   palette,
   clips,
   prefill,
+  as,
 }: {
   catalog: ReelCatalog;
   picks: EffectPick[];
@@ -836,6 +911,7 @@ export function EffectsPicker({
   palette: Palette;
   clips: string[];
   prefill: Prefill;
+  as?: string;
 }) {
   const [gallery, setGallery] = useState(false);
   const graphics = picks.filter(p => p.kind === "graphic").length;
@@ -880,6 +956,7 @@ export function EffectsPicker({
             pick={p}
             palette={palette}
             clips={clips}
+            as={as}
             onChange={next =>
               onChange(picks.map((x, j) => (j === i ? next : x)))
             }
@@ -935,6 +1012,22 @@ export function EffectsPicker({
           }
         >
           <Music2 className="size-4 text-[#9C7434]" /> Sound
+        </button>
+        <button
+          type="button"
+          disabled={full}
+          className={btn}
+          onClick={() =>
+            add({
+              kind: "media",
+              asset: "",
+              placement: { at: "ai" },
+              seconds: 3,
+              motion: "kenburns",
+            })
+          }
+        >
+          <ImageIcon className="size-4 text-[#9C7434]" /> Photo / clip
         </button>
       </div>
       {full && (

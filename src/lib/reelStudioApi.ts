@@ -179,7 +179,16 @@ export type EffectPick =
       sound?: string;
       style?: CardStyle;
     }
-  | { kind: "sfx"; sound: string; placement: Placement; volume?: number };
+  | { kind: "sfx"; sound: string; placement: Placement; volume?: number }
+  | {
+      kind: "media";
+      asset: string;
+      placement: Placement;
+      seconds?: number;
+      fit?: "cover" | "contain";
+      motion?: "kenburns" | "none";
+      hint?: string;
+    };
 export type FieldDef = {
   key: string;
   label: string;
@@ -342,6 +351,28 @@ export const useReelAssets = (as?: string, enabled = true) =>
   useApiData(enabled ? `reel-studio:assets:${as ?? ""}` : null, () =>
     get<ReelClip[]>(`/assets${query(as)}`),
   );
+/** Uploaded photos/clips (kind "media") or audio files ("audio"), newest first. */
+export const useReelUploads = (
+  kind: "media" | "audio" | "image",
+  as?: string,
+) =>
+  useApiData(`reel-studio:uploads:${kind}:${as ?? ""}`, () =>
+    get<ReelClip[]>(
+      `/assets?kind=${kind}${as ? `&as=${encodeURIComponent(as)}` : ""}`,
+    ),
+  );
+export type MusicTrack = {
+  id: string;
+  title: string;
+  mood: string;
+  url: string;
+};
+export const useMusicTracks = () =>
+  useApiData("reel-studio:music", () => get<MusicTrack[]>("/music"));
+export type Soundtrack =
+  | { source: "library"; track: string; volume: number }
+  | { source: "upload"; asset: string; volume: number };
+
 export const useReelDrive = (as?: string, enabled = true) =>
   useApiData(enabled ? `reel-studio:drive:${as ?? ""}` : null, () =>
     get<{ email: string; checkedAt: number; files: ReelClip[] }>(
@@ -426,7 +457,9 @@ export async function uploadReelClip(
       // Audio is accepted for "My voice" recordings; anything else is treated as a video clip.
       as,
       name: file.name,
-      mimeType: /^(video|audio)\//.test(file.type) ? file.type : "video/mp4",
+      mimeType: /^(video|audio)\/|^image\/(jpeg|png|webp)$/.test(file.type)
+        ? file.type
+        : "video/mp4",
       size: file.size,
     },
     false,

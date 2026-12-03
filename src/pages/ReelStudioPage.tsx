@@ -11,8 +11,10 @@ import {
   CLIP_ROLES, DEFAULT_OPTIONS, EXTRA_REVISION_PRICE, FORMATS, LENGTHS, PACES, PALETTES,
   CAPTION_SPOTS, VOICES, spotOf, styleOf, PURPOSES, REEL_STAGES, REEL_TIERS, SAMPLE_MATCH, SAMPLE_MAX_MB, STYLES, ctasFor, formatOf, optionRows, tierOf, type Palette, type ReelOptions, type ReelStyle,
 } from "@/lib/reelStudioDefinitions";
-import { type EffectPick, placeReel, reelAction, uploadReelClip, useMyVoice, useReelAssets, useReelCatalog, type ReelConfigResult, useReelConfig, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
+import { type EffectPick, placeReel, type Soundtrack, reelAction, uploadReelClip, useMyVoice, useReelAssets, useReelCatalog, type ReelConfigResult, useReelConfig, useReelDrive, useReelFree, useReelLedger, useReelQueue, useReels } from "@/lib/reelStudioApi";
 import { EffectsPicker, type Prefill } from "@/components/reels/EffectsPicker";
+import { ClipSoundTrim } from "@/components/reels/ClipSoundTrim";
+import { MusicPicker } from "@/components/reels/MediaPickers";
 import { RevisionModal } from "@/components/reels/RevisionModal";
 import { useCurrentUser } from "@/auth/session";
 import { LoadError } from "@/components/hub/FormState";
@@ -25,7 +27,8 @@ const money = (n: number) => `$${n.toFixed(n % 1 ? 2 : 0)}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 const mb = (n: number) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
 
-type Clip = { id: string; name: string; link: string; size: number; role?: string };
+/** audio/volume/trim: the clip's own sound and the part of it to use (sent with the order). */
+type Clip = { id: string; name: string; link: string; size: number; role?: string; audio?: "keep" | "mute"; volume?: number; trim?: { start: number; end: number } };
 
 const FONT: Record<ReelStyle["font"], string> = {
   sans: "Mada, system-ui, sans-serif",
@@ -332,6 +335,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   const [picked, setPicked] = useState<Clip[]>([]);
   const [notes, setNotes] = useState("");
   const [picks, setPicks] = useState<EffectPick[]>([]);
+  const [soundtrack, setSoundtrack] = useState<Soundtrack | undefined>();
   const { data: catalog } = useReelCatalog();
   const { data: studio } = useReelConfig();
   const me = useCurrentUser();
@@ -428,6 +432,9 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   if (!o.formats.length) missing.push({ key: "formats", label: `Pick where you'll post (step ${fmtStep})`, section: "reel-step-formats" });
   const blankCard = catalog && picks.some(p => p.kind === "graphic" && catalog.graphics.find(g => g.id === p.template)?.fields.some(f => !f.optional && !(p.fields[f.key] ?? "").trim()));
   if (blankCard) missing.push({ key: "effects", label: "Fill in the text for your graphics (step 4)", section: "reel-step-look" });
+  else if (picks.some(p => p.kind === "media" && !p.asset)) missing.push({ key: "effects", label: "Pick the photo or clip for your effect (step 4)", section: "reel-step-look" });
+  const badTrim = picked.find(c => c.trim && c.trim.end - c.trim.start < 0.5);
+  if (badTrim) missing.push({ key: "clips-trim", label: `Fix the start and end times of ${badTrim.name} (step 2)`, section: "reel-step-clips" });
   const ready = missing.length === 0;
   const has = (k: string) => missing.some(m => m.key === k);
   const goTo = (section: string) => {
@@ -445,7 +452,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
     setBusy(true);
     try {
       const { font, weight, upper, caption, motion } = styleOf(o.style)!;
-      await placeReel({ requestId: orderKey.current ??= crypto.randomUUID(), testPayment, tier: tierKey, options: { ...o, renderStyle: { font, weight, upper, caption, motion, bg: palNow.bg, accent: palNow.accent, text: palNow.text }, effectPicks: picks.length ? picks : undefined }, clips: picked.map(({ id, name, link, size, role }) => ({ id, name, link, size, role: o.autoOrder ? undefined : role })), notes: notes || undefined, as });
+      await placeReel({ requestId: orderKey.current ??= crypto.randomUUID(), testPayment, tier: tierKey, options: { ...o, renderStyle: { font, weight, upper, caption, motion, bg: palNow.bg, accent: palNow.accent, text: palNow.text }, effectPicks: picks.length ? picks : undefined, soundtrack }, clips: picked.map(({ id, name, link, size, role, audio, volume, trim }) => ({ id, name, link, size, role: o.autoOrder ? undefined : role, audio, volume, trim })), notes: notes || undefined, as });
       toast.success(testPayment ? "Test request added. Mark the test payment as sent." : isFree ? `Free Reel ordered. It's in line for editing.${freeLeft > 1 ? ` ${freeLeft - 1} free left.` : ""}` : "Order placed. Send the Zelle to start.");
       onPlaced();
     } catch (e) {
@@ -595,6 +602,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
                     <button type="button" onClick={() => move(i, 1)} disabled={i === picked.length - 1} className="rounded p-1 text-stone-500 disabled:opacity-30" aria-label="Move down"><ArrowDown className="size-4" /></button>
                     <button type="button" onClick={() => setPicked(picked.filter(p => p.id !== c.id))} className="rounded p-1 text-stone-400" aria-label="Remove"><X className="size-4" /></button>
                   </span>
+                  <ClipSoundTrim clip={c} onChange={next => setPicked(picked.map(p => (p.id === c.id ? { ...p, ...next } : p)))} />
                 </li>
               ))}
             </ol>
@@ -692,7 +700,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
           </div>
           {catalog && (
             <EffectsPicker catalog={catalog} picks={picks} onChange={setPicks} palette={palNow} prefill={prefill}
-              clips={picked.map(c => c.name)} />
+              clips={picked.map(c => c.name)} as={as} />
           )}
         </div>
       </Section>
@@ -708,7 +716,8 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
             <Chips label="Pace" options={PACES} value={o.pace} onChange={k => set("pace", k)} />
           </div>
           <div>
-            <Chips label="Sound" options={[{ key: "none", label: "Original audio" }, { key: "none_trending", label: "Add music later in the posting app" }]} value={o.music} onChange={k => set("music", k)} />
+            <MusicPicker value={soundtrack} later={o.music === "none_trending"} as={as}
+              onChange={(s, later) => { setSoundtrack(s); set("music", later ? "none_trending" : "none"); }} />
           </div>
           <div data-testid="voice-pick">
             <div className="mb-1.5 text-sm font-semibold text-stone-700">Voice</div>

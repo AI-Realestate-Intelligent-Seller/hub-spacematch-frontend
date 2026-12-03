@@ -321,5 +321,6 @@ export function EffectPreview({
       </Frame>
     );
   }
+  if (pick.kind === "media") return null;
   return <SoundButton catalog={catalog} sound={pick.sound} />;
 }
