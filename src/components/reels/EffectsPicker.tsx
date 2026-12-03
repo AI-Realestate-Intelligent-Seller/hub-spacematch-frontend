@@ -244,6 +244,8 @@ const PLACEMENT_HELP: Record<Placement["at"], string> = {
     "At every new clip and every scene change inside a video (we detect when the shot changes).",
   custom: "At the exact moments in your clip. Add as many times as you like.",
   ai: "The editor picks the best moment after watching your footage.",
+  scene:
+    "Scene 1 is the opening; each new clip or shot change starts the next scene. Handy for a storyboard: one card per scene.",
 };
 
 /** Where a pick goes: chips, plus a list of times for "At set times". */
@@ -267,11 +269,13 @@ function PlacementEditor({
     kind === "transition"
       ? [
           { key: "between", label: "Every scene change" },
+          { key: "scene", label: "Into scene #" },
           { key: "custom", label: "At set times" },
           { key: "ai", label: "AI decides" },
         ]
       : [
           { key: "start", label: "Start" },
+          { key: "scene", label: "In scene #" },
           { key: "between", label: "Every new scene" },
           { key: "end", label: "End" },
           { key: "custom", label: "At set times" },
@@ -295,7 +299,11 @@ function PlacementEditor({
         options={options}
         onChange={at => {
           onChange(
-            at === "custom" ? { at, clip: 0, t: 0 } : ({ at } as Placement),
+            at === "custom"
+              ? { at, clip: 0, t: 0 }
+              : at === "scene"
+                ? { at, n: kind === "transition" ? 2 : 1 }
+                : ({ at } as Placement),
           );
           setTexts(at === "custom" ? ["0:00"] : []);
         }}
@@ -305,6 +313,26 @@ function PlacementEditor({
           ? "Plays at every scene change in your footage; with a single shot, the editor picks the best cut."
           : PLACEMENT_HELP[value.at]}
       </p>
+      {value.at === "scene" && (
+        <div className="mt-2 flex items-center gap-2 text-sm text-stone-700">
+          {kind === "transition" ? "Into scene" : "Scene"}
+          <input
+            type="number"
+            min={kind === "transition" ? 2 : 1}
+            max={50}
+            value={value.n}
+            onChange={e => {
+              const n = Math.max(
+                kind === "transition" ? 2 : 1,
+                Math.min(50, Math.round(Number(e.target.value) || 1)),
+              );
+              onChange({ at: "scene", n });
+            }}
+            className="w-16 rounded-lg bg-white px-2 py-1 tabular-nums ring-1 ring-stone-200"
+            aria-label="Scene number"
+          />
+        </div>
+      )}
       {value.at === "custom" && (
         <div className="mt-2 space-y-1.5">
           {times.map((x, i) => (
@@ -1119,7 +1147,9 @@ export function EffectsPicker({
       template: t.id,
       animation: t.animations[0]!,
       fields,
-      placement: { at: picks.some(p => p.kind === "graphic") ? "ai" : "start" },
+      // Storyboard: the first card opens the reel, each next card goes in the next scene.
+      placement:
+        graphics === 0 ? { at: "start" } : { at: "scene", n: graphics + 1 },
       sound: t.sound,
     });
     setGallery(false);

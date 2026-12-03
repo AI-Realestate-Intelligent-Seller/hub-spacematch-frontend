@@ -162,7 +162,8 @@ export type Placement =
       t: number;
       also?: { clip: number; t: number }[];
     }
-  | { at: "ai" };
+  | { at: "ai" }
+  | { at: "scene"; n: number };
 export type EffectPick =
   | {
       kind: "transition";
