@@ -132,6 +132,16 @@ export type Transition =
   | "heart";
 export type GraphicAnimation = "in-up" | "in-left" | "in-right" | "pop";
 export type ZoomStrength = "subtle" | "medium" | "strong";
+export type ZoomFocus = "center" | "top" | "bottom" | "left" | "right";
+export type CardFont = "sans" | "serif" | "mono" | "caps" | "elegant";
+export type CardStyle = {
+  font?: CardFont;
+  bg?: string;
+  accent?: string;
+  text?: string;
+  position?: "top" | "middle" | "bottom";
+  exit?: "fade" | "slide" | "pop" | "none";
+};
 export type Placement =
   | { at: "start" }
   | { at: "end" }
@@ -157,6 +167,7 @@ export type EffectPick =
       strength: ZoomStrength;
       placement: Placement;
       seconds?: number;
+      focus?: ZoomFocus;
     }
   | {
       kind: "graphic";
@@ -166,8 +177,9 @@ export type EffectPick =
       placement: Placement;
       seconds?: number;
       sound?: string;
+      style?: CardStyle;
     }
-  | { kind: "sfx"; sound: string; placement: Placement };
+  | { kind: "sfx"; sound: string; placement: Placement; volume?: number };
 export type FieldDef = {
   key: string;
   label: string;
@@ -196,6 +208,7 @@ export type ReelCatalog = {
   };
   sounds: Record<string, string>;
   animations: GraphicAnimation[];
+  fonts: { id: CardFont; name: string }[];
   kitCss: string;
   previews: {
     transitions: Record<string, string>;
@@ -253,6 +266,17 @@ type When = {
   outStart?: number;
   outEnd?: number;
 };
+/** A card's real markup (the renderer's own template code), for previews. */
+export const cardHtml = (
+  template: string,
+  fields: Record<string, string>,
+  animation: GraphicAnimation,
+  style?: CardStyle,
+) =>
+  get<{ html: string }>(
+    `/catalog/graphic?${new URLSearchParams({ template, animation, fields: JSON.stringify(fields), ...(style ? { style: JSON.stringify(style) } : {}) })}`,
+  ).then(r => r.html);
+
 export const useReelCatalog = () =>
   useApiData("reel-studio:catalog", () => get<ReelCatalog>("/catalog"));
 

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type {
+  CardStyle,
   EffectPick,
   FieldDef,
   GraphicAnimation,
@@ -416,6 +417,114 @@ function GraphicFields({
   );
 }
 
+/** A card's own look: font, colours, band and exit (anything unset follows Look & branding). */
+function CardStyleEditor({
+  catalog,
+  palette,
+  value,
+  onChange,
+}: {
+  catalog: ReelCatalog;
+  palette: Palette;
+  value: CardStyle;
+  onChange: (s: CardStyle) => void;
+}) {
+  const set = <K extends keyof CardStyle>(
+    k: K,
+    v: CardStyle[K] | undefined,
+  ) => {
+    const next = { ...value };
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+    onChange(next);
+  };
+  const colours: { key: "bg" | "accent" | "text"; name: string }[] = [
+    { key: "bg", name: "Card" },
+    { key: "accent", name: "Accent" },
+    { key: "text", name: "Text" },
+  ];
+  return (
+    <div className="space-y-3 rounded-xl bg-white/70 p-2.5 ring-1 ring-stone-200">
+      <div>
+        <div className={label}>Font</div>
+        <Chips
+          name="Font"
+          value={value.font ?? "sans"}
+          options={catalog.fonts.map(f => ({ key: f.id, label: f.name }))}
+          onChange={font => set("font", font === "sans" ? undefined : font)}
+        />
+      </div>
+      <div className="flex flex-wrap gap-x-5 gap-y-3">
+        <div>
+          <div className={label}>Position</div>
+          <Chips
+            name="Card position"
+            value={value.position ?? "bottom"}
+            options={[
+              { key: "top", label: "Top" },
+              { key: "middle", label: "Middle" },
+              { key: "bottom", label: "Bottom" },
+            ]}
+            onChange={position =>
+              set("position", position === "bottom" ? undefined : position)
+            }
+          />
+        </div>
+        <div>
+          <div className={label}>Exit</div>
+          <Chips
+            name="Exit animation"
+            value={value.exit ?? "fade"}
+            options={[
+              { key: "fade", label: "Fade up" },
+              { key: "slide", label: "Slide down" },
+              { key: "pop", label: "Shrink" },
+              { key: "none", label: "Stay" },
+            ]}
+            onChange={exit => set("exit", exit === "fade" ? undefined : exit)}
+          />
+        </div>
+      </div>
+      <div>
+        <div className={label}>Colours</div>
+        <div className="flex flex-wrap items-center gap-3">
+          {colours.map(c => (
+            <label
+              key={c.key}
+              className="inline-flex items-center gap-1.5 text-sm text-stone-700"
+            >
+              <input
+                type="color"
+                value={value[c.key] ?? palette[c.key]}
+                onChange={e => set(c.key, e.target.value)}
+                className="size-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                aria-label={`${c.name} colour`}
+              />
+              {c.name}
+            </label>
+          ))}
+          {(value.bg || value.accent || value.text) && (
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...value,
+                  bg: undefined,
+                  accent: undefined,
+                  text: undefined,
+                })
+              }
+              className="text-sm font-semibold text-[#9C7434] hover:underline"
+            >
+              Use brand colours
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** One pick as a card: preview, its look, its timing and where it goes. */
 function PickCard({
   catalog,
@@ -433,6 +542,7 @@ function PickCard({
   clips: string[];
 }) {
   const [styles, setStyles] = useState(false);
+  const [guides, setGuides] = useState(false);
   const { name, Icon } = KINDS[pick.kind];
   const transitionName =
     pick.kind === "transition"
@@ -478,7 +588,18 @@ function PickCard({
       <div className="mt-3 flex gap-3">
         {pick.kind !== "sfx" && (
           <div className="shrink-0">
+            {pick.kind === "graphic" && (
+              <label className="mb-1 flex items-center gap-1 text-[11px] text-stone-500">
+                <input
+                  type="checkbox"
+                  checked={guides}
+                  onChange={e => setGuides(e.target.checked)}
+                />
+                Safe areas
+              </label>
+            )}
             <EffectPreview
+              guides={guides}
               catalog={catalog}
               pick={pick}
               palette={palette}
@@ -539,6 +660,26 @@ function PickCard({
                   onChange={strength => onChange({ ...pick, strength })}
                 />
               </div>
+              <div>
+                <div className={label}>Zoom towards</div>
+                <Chips
+                  name="Zoom focus"
+                  value={pick.focus ?? "center"}
+                  options={[
+                    { key: "center", label: "Centre" },
+                    { key: "top", label: "Top" },
+                    { key: "bottom", label: "Bottom" },
+                    { key: "left", label: "Left" },
+                    { key: "right", label: "Right" },
+                  ]}
+                  onChange={focus =>
+                    onChange({
+                      ...pick,
+                      focus: focus === "center" ? undefined : focus,
+                    })
+                  }
+                />
+              </div>
             </div>
           )}
 
@@ -582,6 +723,17 @@ function PickCard({
                   onChange={animation => onChange({ ...pick, animation })}
                 />
               </div>
+              <CardStyleEditor
+                catalog={catalog}
+                palette={palette}
+                value={pick.style ?? {}}
+                onChange={style =>
+                  onChange({
+                    ...pick,
+                    style: Object.keys(style).length ? style : undefined,
+                  })
+                }
+              />
             </>
           )}
 
@@ -623,6 +775,24 @@ function PickCard({
                   onChange({ ...pick, sound: sound ?? pick.sound })
                 }
               />
+              <div className={`${label} mt-2`}>Volume</div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min={0.2}
+                  max={2}
+                  step={0.1}
+                  value={pick.volume ?? 1}
+                  onChange={e =>
+                    onChange({ ...pick, volume: Number(e.target.value) })
+                  }
+                  className="h-1.5 w-36 cursor-pointer accent-[#9C7434]"
+                  aria-label="Sound volume"
+                />
+                <span className="w-12 text-sm tabular-nums text-stone-700">
+                  {Math.round((pick.volume ?? 1) * 100)}%
+                </span>
+              </div>
             </div>
           ) : (
             pick.kind !== "zoom" && (

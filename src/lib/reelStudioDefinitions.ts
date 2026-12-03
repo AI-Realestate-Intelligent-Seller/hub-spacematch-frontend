@@ -2,7 +2,6 @@
 // Prices are fixed here (Michael: $12 Quick / $25 Signature / $4 extra revision). Paid by Zelle
 // up front. Staff confirms receipt before the order enters the editing queue.
 
-
 export type ReelTier = {
   key: "quick" | "signature";
   name: string;
@@ -25,8 +24,15 @@ export const REEL_TIERS: ReelTier[] = [
     maxClips: 3,
     revisions: 1,
     broll: false,
-    blurb: "One talking clip (or up to 3 short ones), cut down to a tight reel of up to 60 seconds.",
-    includes: ["Up to 3 clips, up to 60 sec", "Cut out ums and pauses", "Captions you can edit", "Your end card", "1 revision"],
+    blurb:
+      "One talking clip (or up to 3 short ones), cut down to a tight reel of up to 60 seconds.",
+    includes: [
+      "Up to 3 clips, up to 60 sec",
+      "Cut out ums and pauses",
+      "Captions you can edit",
+      "Your end card",
+      "1 revision",
+    ],
   },
   {
     key: "signature",
@@ -36,21 +42,37 @@ export const REEL_TIERS: ReelTier[] = [
     maxClips: 10,
     revisions: 2,
     broll: true,
-    blurb: "Up to 10 clips edited at full length: we keep everything that matters and cut ums, pauses, stumbles and repeated takes. Or pick a 15–60 second cut.",
-    includes: ["Up to 10 clips, any length", "Full length or 15–60 sec", "Choose supporting clips and title graphics", "Captions you can edit", "2 revisions"],
+    blurb:
+      "Up to 10 clips edited at full length: we keep everything that matters and cut ums, pauses, stumbles and repeated takes. Or pick a 15–60 second cut.",
+    includes: [
+      "Up to 10 clips, any length",
+      "Full length or 15–60 sec",
+      "Choose supporting clips and title graphics",
+      "Captions you can edit",
+      "2 revisions",
+    ],
   },
 ];
 export const CAPTION_SPOTS: Opt[] = [
   // Michael 11-08: "there should be some on top and the middle". Never over the face itself.
-  { key: "high", label: "Top", hint: "Above your head. Good for tours, titles and walk-and-talks." },
-  { key: "mid", label: "Middle", hint: "Center, just under your chin. Big bold words, the most-watched spot." },
+  {
+    key: "high",
+    label: "Top",
+    hint: "Above your head. Good for tours, titles and walk-and-talks.",
+  },
+  {
+    key: "mid",
+    label: "Middle",
+    hint: "Center, just under your chin. Big bold words, the most-watched spot.",
+  },
   { key: "low", label: "Bottom", hint: "Lower third. Calm and classic." },
 ];
 export const EXTRA_REVISION_PRICE = 4;
 // Free Reels per agent (either package), no Zelle; they go straight to the queue.
 // Michael 2026-10-28: first Reel free → 2026-11-08: "allow 5 free reels for my agents". 0 turns it off.
 export const FREE_REELS = 5;
-export const tierOf = (k: string) => REEL_TIERS.find(t => t.key === k) ?? REEL_TIERS[0];
+export const tierOf = (k: string) =>
+  REEL_TIERS.find(t => t.key === k) ?? REEL_TIERS[0];
 
 type Opt = { key: string; label: string; hint?: string };
 
@@ -90,42 +112,338 @@ export type ReelStyle = {
   font: "sans" | "serif" | "condensed" | "rounded" | "mono" | "script";
   weight: number;
   upper: boolean;
-  caption: "pop" | "line" | "box" | "underline" | "outline" | "typewriter" | "stack" | "karaoke";
+  caption:
+    | "pop"
+    | "line"
+    | "box"
+    | "underline"
+    | "outline"
+    | "typewriter"
+    | "stack"
+    | "karaoke";
   position: "lower" | "middle" | "upper";
   motion: "calm" | "punchy" | "glide" | "snap";
 };
 
 export const STYLES: ReelStyle[] = [
-  { key: "trending", label: "Social edit", hint: "A short hook, quick cuts and prominent captions", for: ["all"], font: "sans", weight: 900, upper: false, caption: "karaoke", position: "middle", motion: "punchy" },
-  { key: "clean", label: "Clean", hint: "Simple cuts, white captions, gentle zooms", for: ["all"], font: "sans", weight: 700, upper: false, caption: "line", position: "lower", motion: "calm" },
-  { key: "gold_pop", label: "Gold Pop", hint: "Big word-by-word captions, key words in your accent color", for: ["all"], font: "sans", weight: 900, upper: true, caption: "pop", position: "middle", motion: "punchy" },
-  { key: "gold_coast", label: "Gold Coast", hint: "Serif titles, slow glides, thin gold rules", for: ["just_listed", "tour", "open_house"], font: "serif", weight: 600, upper: false, caption: "underline", position: "lower", motion: "glide" },
-  { key: "penthouse", label: "Penthouse", hint: "Luxury: wide letter spacing, slow fades, black bars", for: ["just_listed", "tour", "just_sold"], font: "serif", weight: 500, upper: true, caption: "line", position: "lower", motion: "glide" },
-  { key: "lakefront", label: "Lakefront", hint: "Airy and light, soft captions, calm pace", for: ["tour", "area", "day"], font: "rounded", weight: 600, upper: false, caption: "line", position: "lower", motion: "calm" },
-  { key: "headline", label: "Headline", hint: "Newsroom look: bold boxed captions, ticker-style title", for: ["market", "tip"], font: "condensed", weight: 800, upper: true, caption: "box", position: "upper", motion: "snap" },
-  { key: "whiteboard", label: "Whiteboard", hint: "Teacher mode: numbered points pop up as you speak", for: ["tip", "market"], font: "rounded", weight: 800, upper: false, caption: "stack", position: "lower", motion: "snap" },
-  { key: "bold_block", label: "Bold Block", hint: "Chunky boxed words, fast punch-ins", for: ["tip", "meet", "day"], font: "sans", weight: 900, upper: true, caption: "box", position: "middle", motion: "punchy" },
-  { key: "sold_stamp", label: "Sold Stamp", hint: "Celebration: stamp-in title, confetti hit, quick cuts", for: ["just_sold"], font: "condensed", weight: 900, upper: true, caption: "pop", position: "upper", motion: "punchy" },
-  { key: "open_door", label: "Open Door", hint: "Date and time card up top, warm welcome feel", for: ["open_house"], font: "sans", weight: 800, upper: false, caption: "box", position: "upper", motion: "glide" },
-  { key: "blueprint", label: "Blueprint", hint: "Thin lines and labels, room names call-outs", for: ["tour", "just_listed"], font: "mono", weight: 600, upper: true, caption: "underline", position: "upper", motion: "calm" },
-  { key: "storyteller", label: "Storyteller", hint: "Cinematic letterbox, simple lower captions", for: ["story", "meet", "business"], font: "serif", weight: 600, upper: false, caption: "line", position: "lower", motion: "glide" },
-  { key: "street_level", label: "Street Level", hint: "City energy: map pins, block names, quick cuts", for: ["area", "day"], font: "condensed", weight: 800, upper: true, caption: "outline", position: "upper", motion: "snap" },
-  { key: "karaoke", label: "Karaoke", hint: "Each word lights up in your accent as you say it", for: ["all"], font: "sans", weight: 800, upper: false, caption: "karaoke", position: "middle", motion: "punchy" },
-  { key: "typewriter", label: "Typewriter", hint: "Words type on screen, calm and personal", for: ["meet", "story", "tip"], font: "mono", weight: 600, upper: false, caption: "typewriter", position: "lower", motion: "calm" },
-  { key: "outline", label: "Outline", hint: "Hollow outlined captions with a solid key word", for: ["meet", "day", "area"], font: "condensed", weight: 900, upper: true, caption: "outline", position: "middle", motion: "punchy" },
-  { key: "signature_script", label: "Signature", hint: "Handwritten-style accent words over clean captions", for: ["meet", "story", "just_sold"], font: "script", weight: 600, upper: false, caption: "line", position: "lower", motion: "glide" },
-  { key: "boardroom", label: "Boardroom", hint: "Business tone: numbers on cards, sharp cuts", for: ["business", "market"], font: "sans", weight: 700, upper: false, caption: "box", position: "lower", motion: "snap" },
-  { key: "minimal", label: "Minimal", hint: "Small captions, lots of space, no effects", for: ["all"], font: "sans", weight: 500, upper: false, caption: "line", position: "lower", motion: "calm" },
-  { key: "neon_night", label: "Night Out", hint: "Glowing accent words, darker grade, upbeat", for: ["area", "day", "meet"], font: "rounded", weight: 900, upper: true, caption: "pop", position: "middle", motion: "punchy" },
-  { key: "magazine", label: "Magazine", hint: "Cover-style title, serif + sans mix", for: ["just_listed", "meet", "tour"], font: "serif", weight: 700, upper: true, caption: "stack", position: "upper", motion: "glide" },
-  { key: "countdown", label: "Countdown", hint: "Big numbers for lists: 3 things, 5 mistakes", for: ["tip", "market"], font: "condensed", weight: 900, upper: true, caption: "stack", position: "middle", motion: "snap" },
-  { key: "split_screen", label: "Split Screen", hint: "You on top, the property below", for: ["tour", "just_listed", "market"], font: "sans", weight: 800, upper: false, caption: "box", position: "middle", motion: "snap" },
-  { key: "warm_film", label: "Warm Film", hint: "Soft film grade, warm tones, relaxed", for: ["story", "day", "area"], font: "serif", weight: 500, upper: false, caption: "line", position: "lower", motion: "calm" },
+  {
+    key: "trending",
+    label: "Social edit",
+    hint: "A short hook, quick cuts and prominent captions",
+    for: ["all"],
+    font: "sans",
+    weight: 900,
+    upper: false,
+    caption: "karaoke",
+    position: "middle",
+    motion: "punchy",
+  },
+  {
+    key: "clean",
+    label: "Clean",
+    hint: "Simple cuts, white captions, gentle zooms",
+    for: ["all"],
+    font: "sans",
+    weight: 700,
+    upper: false,
+    caption: "line",
+    position: "lower",
+    motion: "calm",
+  },
+  {
+    key: "gold_pop",
+    label: "Gold Pop",
+    hint: "Big word-by-word captions, key words in your accent color",
+    for: ["all"],
+    font: "sans",
+    weight: 900,
+    upper: true,
+    caption: "pop",
+    position: "middle",
+    motion: "punchy",
+  },
+  {
+    key: "gold_coast",
+    label: "Gold Coast",
+    hint: "Serif titles, slow glides, thin gold rules",
+    for: ["just_listed", "tour", "open_house"],
+    font: "serif",
+    weight: 600,
+    upper: false,
+    caption: "underline",
+    position: "lower",
+    motion: "glide",
+  },
+  {
+    key: "penthouse",
+    label: "Penthouse",
+    hint: "Luxury: wide letter spacing, slow fades, black bars",
+    for: ["just_listed", "tour", "just_sold"],
+    font: "serif",
+    weight: 500,
+    upper: true,
+    caption: "line",
+    position: "lower",
+    motion: "glide",
+  },
+  {
+    key: "lakefront",
+    label: "Lakefront",
+    hint: "Airy and light, soft captions, calm pace",
+    for: ["tour", "area", "day"],
+    font: "rounded",
+    weight: 600,
+    upper: false,
+    caption: "line",
+    position: "lower",
+    motion: "calm",
+  },
+  {
+    key: "headline",
+    label: "Headline",
+    hint: "Newsroom look: bold boxed captions, ticker-style title",
+    for: ["market", "tip"],
+    font: "condensed",
+    weight: 800,
+    upper: true,
+    caption: "box",
+    position: "upper",
+    motion: "snap",
+  },
+  {
+    key: "whiteboard",
+    label: "Whiteboard",
+    hint: "Teacher mode: numbered points pop up as you speak",
+    for: ["tip", "market"],
+    font: "rounded",
+    weight: 800,
+    upper: false,
+    caption: "stack",
+    position: "lower",
+    motion: "snap",
+  },
+  {
+    key: "bold_block",
+    label: "Bold Block",
+    hint: "Chunky boxed words, fast punch-ins",
+    for: ["tip", "meet", "day"],
+    font: "sans",
+    weight: 900,
+    upper: true,
+    caption: "box",
+    position: "middle",
+    motion: "punchy",
+  },
+  {
+    key: "sold_stamp",
+    label: "Sold Stamp",
+    hint: "Celebration: stamp-in title, confetti hit, quick cuts",
+    for: ["just_sold"],
+    font: "condensed",
+    weight: 900,
+    upper: true,
+    caption: "pop",
+    position: "upper",
+    motion: "punchy",
+  },
+  {
+    key: "open_door",
+    label: "Open Door",
+    hint: "Date and time card up top, warm welcome feel",
+    for: ["open_house"],
+    font: "sans",
+    weight: 800,
+    upper: false,
+    caption: "box",
+    position: "upper",
+    motion: "glide",
+  },
+  {
+    key: "blueprint",
+    label: "Blueprint",
+    hint: "Thin lines and labels, room names call-outs",
+    for: ["tour", "just_listed"],
+    font: "mono",
+    weight: 600,
+    upper: true,
+    caption: "underline",
+    position: "upper",
+    motion: "calm",
+  },
+  {
+    key: "storyteller",
+    label: "Storyteller",
+    hint: "Cinematic letterbox, simple lower captions",
+    for: ["story", "meet", "business"],
+    font: "serif",
+    weight: 600,
+    upper: false,
+    caption: "line",
+    position: "lower",
+    motion: "glide",
+  },
+  {
+    key: "street_level",
+    label: "Street Level",
+    hint: "City energy: map pins, block names, quick cuts",
+    for: ["area", "day"],
+    font: "condensed",
+    weight: 800,
+    upper: true,
+    caption: "outline",
+    position: "upper",
+    motion: "snap",
+  },
+  {
+    key: "karaoke",
+    label: "Karaoke",
+    hint: "Each word lights up in your accent as you say it",
+    for: ["all"],
+    font: "sans",
+    weight: 800,
+    upper: false,
+    caption: "karaoke",
+    position: "middle",
+    motion: "punchy",
+  },
+  {
+    key: "typewriter",
+    label: "Typewriter",
+    hint: "Words type on screen, calm and personal",
+    for: ["meet", "story", "tip"],
+    font: "mono",
+    weight: 600,
+    upper: false,
+    caption: "typewriter",
+    position: "lower",
+    motion: "calm",
+  },
+  {
+    key: "outline",
+    label: "Outline",
+    hint: "Hollow outlined captions with a solid key word",
+    for: ["meet", "day", "area"],
+    font: "condensed",
+    weight: 900,
+    upper: true,
+    caption: "outline",
+    position: "middle",
+    motion: "punchy",
+  },
+  {
+    key: "signature_script",
+    label: "Signature",
+    hint: "Handwritten-style accent words over clean captions",
+    for: ["meet", "story", "just_sold"],
+    font: "script",
+    weight: 600,
+    upper: false,
+    caption: "line",
+    position: "lower",
+    motion: "glide",
+  },
+  {
+    key: "boardroom",
+    label: "Boardroom",
+    hint: "Business tone: numbers on cards, sharp cuts",
+    for: ["business", "market"],
+    font: "sans",
+    weight: 700,
+    upper: false,
+    caption: "box",
+    position: "lower",
+    motion: "snap",
+  },
+  {
+    key: "minimal",
+    label: "Minimal",
+    hint: "Small captions, lots of space, no effects",
+    for: ["all"],
+    font: "sans",
+    weight: 500,
+    upper: false,
+    caption: "line",
+    position: "lower",
+    motion: "calm",
+  },
+  {
+    key: "neon_night",
+    label: "Night Out",
+    hint: "Glowing accent words, darker grade, upbeat",
+    for: ["area", "day", "meet"],
+    font: "rounded",
+    weight: 900,
+    upper: true,
+    caption: "pop",
+    position: "middle",
+    motion: "punchy",
+  },
+  {
+    key: "magazine",
+    label: "Magazine",
+    hint: "Cover-style title, serif + sans mix",
+    for: ["just_listed", "meet", "tour"],
+    font: "serif",
+    weight: 700,
+    upper: true,
+    caption: "stack",
+    position: "upper",
+    motion: "glide",
+  },
+  {
+    key: "countdown",
+    label: "Countdown",
+    hint: "Big numbers for lists: 3 things, 5 mistakes",
+    for: ["tip", "market"],
+    font: "condensed",
+    weight: 900,
+    upper: true,
+    caption: "stack",
+    position: "middle",
+    motion: "snap",
+  },
+  {
+    key: "split_screen",
+    label: "Split Screen",
+    hint: "You on top, the property below",
+    for: ["tour", "just_listed", "market"],
+    font: "sans",
+    weight: 800,
+    upper: false,
+    caption: "box",
+    position: "middle",
+    motion: "snap",
+  },
+  {
+    key: "warm_film",
+    label: "Warm Film",
+    hint: "Soft film grade, warm tones, relaxed",
+    for: ["story", "day", "area"],
+    font: "serif",
+    weight: 500,
+    upper: false,
+    caption: "line",
+    position: "lower",
+    motion: "calm",
+  },
 ];
-export const styleOf = (k: string) => STYLES.find(s => s.key === k) ?? STYLES[0];
+export const styleOf = (k: string) =>
+  STYLES.find(s => s.key === k) ?? STYLES[0];
 
-export type Palette = { key: string; label: string; bg: string; accent: string; text: string };
-const pal = (key: string, label: string, bg: string, accent: string, text = "#FFFFFF"): Palette => ({ key, label, bg, accent, text });
+export type Palette = {
+  key: string;
+  label: string;
+  bg: string;
+  accent: string;
+  text: string;
+};
+const pal = (
+  key: string,
+  label: string,
+  bg: string,
+  accent: string,
+  text = "#FFFFFF",
+): Palette => ({ key, label, bg, accent, text });
 export const PALETTES: Palette[] = [
   pal("black_gold", "SpaceMatch black & gold", "#0A0A0A", "#C9A15A"),
   pal("cream_gold", "Cream & gold", "#F7F5F1", "#9C7434", "#0A0A0A"),
@@ -177,7 +495,8 @@ export const MUSIC_TAKES: Record<string, { a: string; b: string }> = {
   inspiring: { a: "Uplifting modern beat", b: "Ukulele & whistles" },
   latin: { a: "Latin guitar groove", b: "Salsa brass" },
 };
-export const musicUrl = (mood: string, take: "a" | "b" = "a") => `/reel-music/${mood}_${take}.mp3`;
+export const musicUrl = (mood: string, take: "a" | "b" = "a") =>
+  `/reel-music/${mood}_${take}.mp3`;
 
 export const MUSIC: Opt[] = [
   { key: "upbeat", label: "Upbeat pop" },
@@ -200,30 +519,124 @@ export const CTAS: (Opt & { for: string[] })[] = [
   { key: "call", label: "Call or text me", for: ["all"] },
   { key: "dm", label: "DM me", for: ["all"] },
   { key: "bio", label: "Link in bio", for: ["all"] },
-  { key: "worth", label: "What's my home worth?", for: ["market", "just_sold", "area", "tip", "meet"] },
-  { key: "showing", label: "Book a private showing", for: ["just_listed", "tour", "open_house"] },
-  { key: "openhouse", label: "Come to the open house", for: ["open_house", "just_listed"] },
-  { key: "comment", label: "Comment \"INFO\" for details", for: ["just_listed", "tour", "tip", "business"] },
-  { key: "report", label: "Get my free market report", for: ["market", "area"] },
-  { key: "search", label: "Get homes like this first", for: ["just_listed", "just_sold", "tour", "area"] },
-  { key: "sell", label: "Thinking of selling? Let's talk", for: ["just_sold", "market", "story"] },
-  { key: "buy", label: "Ready to buy? Let's talk", for: ["tip", "area", "day"] },
-  { key: "business", label: "Selling a business? Confidential call", for: ["business"] },
+  {
+    key: "worth",
+    label: "What's my home worth?",
+    for: ["market", "just_sold", "area", "tip", "meet"],
+  },
+  {
+    key: "showing",
+    label: "Book a private showing",
+    for: ["just_listed", "tour", "open_house"],
+  },
+  {
+    key: "openhouse",
+    label: "Come to the open house",
+    for: ["open_house", "just_listed"],
+  },
+  {
+    key: "comment",
+    label: 'Comment "INFO" for details',
+    for: ["just_listed", "tour", "tip", "business"],
+  },
+  {
+    key: "report",
+    label: "Get my free market report",
+    for: ["market", "area"],
+  },
+  {
+    key: "search",
+    label: "Get homes like this first",
+    for: ["just_listed", "just_sold", "tour", "area"],
+  },
+  {
+    key: "sell",
+    label: "Thinking of selling? Let's talk",
+    for: ["just_sold", "market", "story"],
+  },
+  {
+    key: "buy",
+    label: "Ready to buy? Let's talk",
+    for: ["tip", "area", "day"],
+  },
+  {
+    key: "business",
+    label: "Selling a business? Confidential call",
+    for: ["business"],
+  },
   { key: "join", label: "Join our team", for: ["day", "meet"] },
   { key: "site", label: "spacematchinc.com", for: ["all"] },
   { key: "custom", label: "Write my own", for: ["all"] },
   { key: "none", label: "No call to action", for: ["all"] },
 ];
-export const ctasFor = (purpose: string) => CTAS.filter(c => c.for.includes("all") || c.for.includes(purpose));
+export const ctasFor = (purpose: string) =>
+  CTAS.filter(c => c.for.includes("all") || c.for.includes(purpose));
 
-export type ReelFormat = { key: string; label: string; size: string; w: number; h: number; group: "vertical" | "feed" | "wide" };
+export type ReelFormat = {
+  key: string;
+  label: string;
+  size: string;
+  w: number;
+  h: number;
+  group: "vertical" | "feed" | "wide";
+};
 export const FORMATS: ReelFormat[] = [
-  { key: "instagram", label: "Instagram Reel", size: "1080×1920", w: 1080, h: 1920, group: "vertical" },
-  { key: "tiktok", label: "TikTok", size: "1080×1920", w: 1080, h: 1920, group: "vertical" },
-  { key: "shorts", label: "YouTube Shorts", size: "1080×1920", w: 1080, h: 1920, group: "vertical" },
-  { key: "fb_reel", label: "Facebook Reel", size: "1080×1920", w: 1080, h: 1920, group: "vertical" },
-  { key: "fb_feed", label: "Facebook / Instagram feed", size: "1080×1350", w: 1080, h: 1350, group: "feed" },
-  { key: "youtube", label: "YouTube (wide)", size: "1920×1080", w: 1920, h: 1080, group: "wide" },
+  {
+    key: "instagram",
+    label: "Instagram Reel",
+    size: "1080×1920",
+    w: 1080,
+    h: 1920,
+    group: "vertical",
+  },
+  {
+    key: "tiktok",
+    label: "TikTok",
+    size: "1080×1920",
+    w: 1080,
+    h: 1920,
+    group: "vertical",
+  },
+  {
+    key: "shorts",
+    label: "YouTube Shorts",
+    size: "1080×1920",
+    w: 1080,
+    h: 1920,
+    group: "vertical",
+  },
+  {
+    key: "fb_reel",
+    label: "Facebook Reel",
+    size: "1080×1920",
+    w: 1080,
+    h: 1920,
+    group: "vertical",
+  },
+  {
+    key: "fb_feed",
+    label: "Facebook / Instagram feed",
+    size: "1080×1350",
+    w: 1080,
+    h: 1350,
+    group: "feed",
+  },
+  {
+    key: "square",
+    label: "Square post",
+    size: "1080×1080",
+    w: 1080,
+    h: 1080,
+    group: "feed",
+  },
+  {
+    key: "youtube",
+    label: "YouTube (wide)",
+    size: "1920×1080",
+    w: 1920,
+    h: 1080,
+    group: "wide",
+  },
 ];
 export const formatOf = (k: string) => FORMATS.find(f => f.key === k);
 
@@ -271,7 +684,13 @@ export type ReelOptions = {
 };
 
 /** A video the agent wants copied in style (not content). Link or uploaded file. */
-export type ReelSample = { link?: string; storageId?: string; fileName?: string; size?: number; match: string[] };
+export type ReelSample = {
+  link?: string;
+  storageId?: string;
+  fileName?: string;
+  size?: number;
+  match: string[];
+};
 export const SAMPLE_MATCH: Opt[] = [
   { key: "edit", label: "Cuts & pace" },
   { key: "captions", label: "Caption & text look" },
@@ -285,15 +704,47 @@ export const SAMPLE_MAX_MB = 300;
 /** Licensed ElevenLabs library voices (checked 2026-11-30). Real people's voices are never offered. */
 export const VOICES: Opt[] = [
   { key: "original", label: "Original voice" },
-  { key: "EXAVITQu4vr4xnSDxMaL", label: "Sarah", hint: "Female · confident, reassuring" },
-  { key: "hpp4J3VqNfWAUOO0d1Us", label: "Bella", hint: "Female · bright, warm" },
-  { key: "XrExE9yKIg1WjnnlVkGX", label: "Matilda", hint: "Female · professional, upbeat" },
-  { key: "Xb7hH8MSUJpSbSDYk0k2", label: "Alice", hint: "Female · British, clear" },
-  { key: "nPczCjzI2devNBz1zQrb", label: "Brian", hint: "Male · deep, comforting" },
-  { key: "cjVigY5qzO86Huf0OWal", label: "Eric", hint: "Male · smooth, trustworthy" },
+  {
+    key: "EXAVITQu4vr4xnSDxMaL",
+    label: "Sarah",
+    hint: "Female · confident, reassuring",
+  },
+  {
+    key: "hpp4J3VqNfWAUOO0d1Us",
+    label: "Bella",
+    hint: "Female · bright, warm",
+  },
+  {
+    key: "XrExE9yKIg1WjnnlVkGX",
+    label: "Matilda",
+    hint: "Female · professional, upbeat",
+  },
+  {
+    key: "Xb7hH8MSUJpSbSDYk0k2",
+    label: "Alice",
+    hint: "Female · British, clear",
+  },
+  {
+    key: "nPczCjzI2devNBz1zQrb",
+    label: "Brian",
+    hint: "Male · deep, comforting",
+  },
+  {
+    key: "cjVigY5qzO86Huf0OWal",
+    label: "Eric",
+    hint: "Male · smooth, trustworthy",
+  },
   { key: "iP95p4xoKVk53GoZ742B", label: "Chris", hint: "Male · down-to-earth" },
-  { key: "TX3LPaxmHKxFdv7VOQHJ", label: "Liam", hint: "Male · energetic creator" },
-  { key: "JBFqnCBsd6RMkjVDRZzb", label: "George", hint: "Male · British storyteller" },
+  {
+    key: "TX3LPaxmHKxFdv7VOQHJ",
+    label: "Liam",
+    hint: "Male · energetic creator",
+  },
+  {
+    key: "JBFqnCBsd6RMkjVDRZzb",
+    label: "George",
+    hint: "Male · British storyteller",
+  },
 ];
 
 export const DEFAULT_OPTIONS: ReelOptions = {
@@ -314,11 +765,14 @@ export const DEFAULT_OPTIONS: ReelOptions = {
   formats: ["instagram", "tiktok", "shorts", "fb_reel"],
 };
 
-const label = (list: Opt[], k?: string) => list.find(o => o.key === k)?.label ?? k ?? "";
+const label = (list: Opt[], k?: string) =>
+  list.find(o => o.key === k)?.label ?? k ?? "";
 
 /** End-card brokerage line: Real Broker from Nov 9, 2026 (Michael moved to Real that evening). */
 export const brokerageLine = (at = Date.now()) =>
-  at >= Date.UTC(2026, 10, 9, 6) ? "SpaceMatch Inc. · a team of Real Broker, LLC" : "SpaceMatch Inc.";
+  at >= Date.UTC(2026, 10, 9, 6)
+    ? "SpaceMatch Inc. · a team of Real Broker, LLC"
+    : "SpaceMatch Inc.";
 
 /** Human-readable summary rows (emails, admin view, worker brief). */
 export function optionRows(o: ReelOptions): [string, string][] {
@@ -328,19 +782,61 @@ export function optionRows(o: ReelOptions): [string, string][] {
     ["Headline", o.title ?? ""],
     ["Address", o.address ?? ""],
     ["Style", styleOf(o.style).label],
-    ["Colors", o.palette === "custom" ? `Custom ${o.customBg ?? ""} / ${o.customAccent ?? ""}` : p?.label ?? o.palette],
-    ["Branding", [o.logo && "SpaceMatch logo", o.headshot && "headshot", o.nameBar && "name bar", o.endCard && "end card"].filter(Boolean).join(", ") || "None"],
+    [
+      "Colors",
+      o.palette === "custom"
+        ? `Custom ${o.customBg ?? ""} / ${o.customAccent ?? ""}`
+        : (p?.label ?? o.palette),
+    ],
+    [
+      "Branding",
+      [
+        o.logo && "SpaceMatch logo",
+        o.headshot && "headshot",
+        o.nameBar && "name bar",
+        o.endCard && "end card",
+      ]
+        .filter(Boolean)
+        .join(", ") || "None",
+    ],
     ["Length", o.lengthSec > 0 ? `Up to ${o.lengthSec} sec` : "Full length"],
     ["Pace", label(PACES, o.pace)],
-    ["Music", o.music === "none_trending" ? `Trending sound added by the agent in the app${o.trendSound ? `: ${o.trendSound}` : ""}` : MUSIC_TAKES[o.music] ? `${label(MUSIC, o.music)} · version ${(o.musicTake ?? "a").toUpperCase()} (${MUSIC_TAKES[o.music][o.musicTake ?? "a"]})` : label(MUSIC, o.music)],
+    [
+      "Music",
+      o.music === "none_trending"
+        ? `Trending sound added by the agent in the app${o.trendSound ? `: ${o.trendSound}` : ""}`
+        : MUSIC_TAKES[o.music]
+          ? `${label(MUSIC, o.music)} · version ${(o.musicTake ?? "a").toUpperCase()} (${MUSIC_TAKES[o.music][o.musicTake ?? "a"]})`
+          : label(MUSIC, o.music),
+    ],
     // "mine" before ordering; afterwards the agent's own cloned voice is stored by its ID (not one of the library voices).
-    ["Voice", !o.voice ? "Original" : o.voice === "mine" || !VOICES.some(v => v.key === o.voice) ? "My voice (AI voice change)" : `${label(VOICES, o.voice)} (AI voice change)`],
-    ["Captions", o.captions === false ? "Off" : `On · ${o.captionSpot === "high" ? "top" : o.captionSpot === "mid" ? "middle" : "bottom"}`],
-    ["Call to action", o.cta === "custom" ? `“${o.ctaText ?? ""}”` : label(CTAS, o.cta)],
+    [
+      "Voice",
+      !o.voice
+        ? "Original"
+        : o.voice === "mine" || !VOICES.some(v => v.key === o.voice)
+          ? "My voice (AI voice change)"
+          : `${label(VOICES, o.voice)} (AI voice change)`,
+    ],
+    [
+      "Captions",
+      o.captions === false
+        ? "Off"
+        : `On · ${o.captionSpot === "high" ? "top" : o.captionSpot === "mid" ? "middle" : "bottom"}`,
+    ],
+    [
+      "Call to action",
+      o.cta === "custom" ? `“${o.ctaText ?? ""}”` : label(CTAS, o.cta),
+    ],
     ["B-roll", o.broll.map(b => label(BROLL_PICKS, b)).join(", ")],
     ["Formats", o.formats.map(f => formatOf(f)?.label ?? f).join(", ")],
     ["Clip order", o.autoOrder ? "The editor chooses the clip order" : ""],
-    ["Copy sample", o.sample ? `${o.sample.link ?? o.sample.fileName ?? "Uploaded video"} · match ${o.sample.match.map(m => label(SAMPLE_MATCH, m)).join(", ")}` : ""],
+    [
+      "Copy sample",
+      o.sample
+        ? `${o.sample.link ?? o.sample.fileName ?? "Uploaded video"} · match ${o.sample.match.map(m => label(SAMPLE_MATCH, m)).join(", ")}`
+        : "",
+    ],
   ];
 }
 
@@ -358,7 +854,8 @@ export const REEL_STAGES: Opt[] = [
 export function nextQueueCheck(now = Date.now()) {
   const d = new Date(now);
   const h = d.getUTCHours();
-  if (h >= 4 && h < 12) return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0);
+  if (h >= 4 && h < 12)
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0);
   const q = 15 * 60_000;
   return Math.floor(now / q) * q + q;
 }
@@ -378,4 +875,5 @@ export const STATUS_LABEL: Record<string, string> = {
 export const ACTIVE_STATUSES = ["queued", "editing"];
 
 /** The caption spot a style uses unless the agent changes it. */
-export const spotOf = (st: ReelStyle): "low" | "mid" | "high" => (st.position === "upper" ? "high" : st.position === "middle" ? "mid" : "low");
+export const spotOf = (st: ReelStyle): "low" | "mid" | "high" =>
+  st.position === "upper" ? "high" : st.position === "middle" ? "mid" : "low";
