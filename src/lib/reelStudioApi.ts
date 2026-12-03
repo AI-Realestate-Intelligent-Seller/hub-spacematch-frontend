@@ -113,7 +113,12 @@ export type Placement =
   | { at: "start" }
   | { at: "end" }
   | { at: "between" }
-  | { at: "custom"; clip: number; t: number }
+  | {
+      at: "custom";
+      clip: number;
+      t: number;
+      also?: { clip: number; t: number }[];
+    }
   | { at: "ai" };
 export type EffectPick =
   | {
@@ -121,6 +126,7 @@ export type EffectPick =
       style: Transition;
       placement: Placement;
       sound?: string;
+      duration?: number;
     }
   | {
       kind: "zoom";

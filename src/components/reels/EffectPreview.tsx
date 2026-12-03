@@ -141,9 +141,11 @@ function ZoomPreview({
 export function SoundButton({
   catalog,
   sound,
+  small,
 }: {
   catalog: ReelCatalog;
   sound: string;
+  small?: boolean;
 }) {
   return (
     <button
@@ -154,10 +156,10 @@ export function SoundButton({
           .catch(() => {})
       }
       title={`Play ${sound}`}
-      className="inline-flex size-8 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200"
+      className={`inline-flex items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200 ${small ? "size-6" : "size-8"}`}
       aria-label={`Play ${sound} sound`}
     >
-      <Play className="size-3.5" />
+      <Play className={small ? "size-3" : "size-3.5"} />
     </button>
   );
 }

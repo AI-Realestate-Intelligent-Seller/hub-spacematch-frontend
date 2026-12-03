@@ -1,6 +1,18 @@
 // "Effects" in the Reel Studio order form: the agent picks transitions, zooms, graphics and sounds and where each goes.
-// Picks are placed exactly after the AI makes the cut (backend reel-picks.ts).
-import { Plus, X } from "lucide-react";
+// Picks are placed exactly after the AI makes the cut (backend reel-picks.ts). Scene changes inside one video count
+// as new scenes, so "Every scene change" works for a single file too.
+import {
+  ArrowRightLeft,
+  ChevronDown,
+  Clock,
+  LayoutTemplate,
+  Music2,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+  ZoomIn,
+} from "lucide-react";
 import { useState } from "react";
 import type {
   EffectPick,
@@ -18,19 +30,25 @@ export type Prefill = Partial<Record<NonNullable<FieldDef["source"]>, string>>;
 
 const MAX_PICKS = 20;
 const MAX_GRAPHICS = 10;
+const MAX_TIMES = 11;
 const ANIMATION_NAMES: Record<GraphicAnimation, string> = {
   pop: "Pop",
   "in-up": "Rise up",
-  "in-left": "Slide from left",
-  "in-right": "Slide from right",
+  "in-left": "From left",
+  "in-right": "From right",
 };
 const STRENGTH_NAMES: Record<ZoomStrength, string> = {
   subtle: "Subtle",
   medium: "Medium",
   strong: "Strong",
 };
-const select =
-  "rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm";
+const KINDS = {
+  transition: { name: "Transition", Icon: ArrowRightLeft },
+  zoom: { name: "Zoom", Icon: ZoomIn },
+  graphic: { name: "Graphic", Icon: LayoutTemplate },
+  sfx: { name: "Sound effect", Icon: Music2 },
+} as const;
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const mmss = (s: number) =>
   `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -40,7 +58,191 @@ function parseTime(v: string): number | null {
   return m[3] !== undefined ? Number(m[3]) : Number(m[1]) * 60 + Number(m[2]);
 }
 
-function PlacementSelect({
+const label =
+  "mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-500";
+const chipClass = (on: boolean) =>
+  `rounded-full text-sm font-medium ring-1 transition ${
+    on
+      ? "bg-stone-900 text-white ring-stone-900"
+      : "bg-white text-stone-700 ring-stone-200 hover:ring-[#C9A86A]"
+  }`;
+
+/** Segmented pill buttons (one choice). */
+function Chips<T extends string>({
+  value,
+  options,
+  onChange,
+  name,
+}: {
+  value: T;
+  options: { key: T; label: string }[];
+  onChange: (v: T) => void;
+  name: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={name} className="flex flex-wrap gap-1.5">
+      {options.map(o => (
+        <button
+          key={o.key}
+          type="button"
+          role="radio"
+          aria-checked={o.key === value}
+          onClick={() => onChange(o.key)}
+          className={`${chipClass(o.key === value)} px-3 py-1`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Duration({
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Clock className="size-3.5 shrink-0 text-stone-400" />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={e => onChange(Number(e.target.value))}
+        className="h-1.5 w-36 cursor-pointer accent-[#9C7434]"
+        aria-label="Duration in seconds"
+      />
+      <span className="w-12 text-sm tabular-nums text-stone-700">
+        {value.toFixed(1)} s
+      </span>
+    </div>
+  );
+}
+
+/** Sound chips, each with its own play button. `optional` adds a "None" chip. */
+function SoundChips({
+  catalog,
+  value,
+  onChange,
+  optional,
+}: {
+  catalog: ReelCatalog;
+  value: string | undefined;
+  onChange: (s: string | undefined) => void;
+  optional?: boolean;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Sound"
+      className="flex flex-wrap gap-1.5"
+    >
+      {optional && (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!value}
+          onClick={() => onChange(undefined)}
+          className={`${chipClass(!value)} px-3 py-1`}
+        >
+          None
+        </button>
+      )}
+      {Object.keys(catalog.sounds).map(s => (
+        <span
+          key={s}
+          className={`${chipClass(value === s)} inline-flex items-center gap-1 py-0.5 pl-0.5 pr-3`}
+        >
+          <SoundButton catalog={catalog} sound={s} small />
+          <button
+            type="button"
+            role="radio"
+            aria-checked={value === s}
+            onClick={() => onChange(s)}
+          >
+            {titleCase(s)}
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Animated tiles of every transition, grouped like the catalog. */
+function TransitionGallery({
+  catalog,
+  value,
+  onPick,
+}: {
+  catalog: ReelCatalog;
+  value: Transition;
+  onPick: (t: Transition) => void;
+}) {
+  return (
+    <div className="mt-2 space-y-2 rounded-xl bg-white p-2.5 ring-1 ring-stone-200">
+      {catalog.transitions.map(g => (
+        <div key={g.group}>
+          <div className={label}>{g.group}</div>
+          <div className="flex flex-wrap gap-2">
+            {g.items.map(i => (
+              <button
+                key={i.type}
+                type="button"
+                onClick={() => onPick(i.type)}
+                className={`rounded-lg p-1 text-left ring-2 transition ${
+                  i.type === value
+                    ? "ring-[#9C7434]"
+                    : "ring-transparent hover:ring-stone-300"
+                }`}
+              >
+                <EffectPreview
+                  catalog={catalog}
+                  pick={{
+                    kind: "transition",
+                    style: i.type,
+                    placement: { at: "between" },
+                  }}
+                  palette={{
+                    bg: "#000000",
+                    accent: "#000000",
+                    text: "#FFFFFF",
+                  }}
+                  size={56}
+                />
+                <div className="mt-0.5 w-14 truncate text-[11px] font-medium text-stone-700">
+                  {i.name}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const PLACEMENT_HELP: Record<Placement["at"], string> = {
+  start: "In the first seconds of the reel.",
+  end: "In the last seconds of the reel.",
+  between:
+    "At every new clip and every scene change inside a video (we detect when the shot changes).",
+  custom: "At the exact moments in your clip. Add as many times as you like.",
+  ai: "The editor picks the best moment after watching your footage.",
+};
+
+/** Where a pick goes: chips, plus a list of times for "At set times". */
+function PlacementEditor({
   value,
   onChange,
   clips,
@@ -51,74 +253,124 @@ function PlacementSelect({
   clips: string[];
   kind: EffectPick["kind"];
 }) {
-  const [text, setText] = useState(value.at === "custom" ? mmss(value.t) : "");
+  const times =
+    value.at === "custom"
+      ? [{ clip: value.clip, t: value.t }, ...(value.also ?? [])]
+      : [];
+  const [texts, setTexts] = useState(times.map(x => mmss(x.t)));
   const options: { key: Placement["at"]; label: string }[] =
     kind === "transition"
       ? [
-          { key: "between", label: "Between clips" },
-          { key: "custom", label: "At a time" },
+          { key: "between", label: "Every scene change" },
+          { key: "custom", label: "At set times" },
           { key: "ai", label: "AI decides" },
         ]
       : [
-          { key: "start", label: "At the start" },
-          { key: "between", label: "Each new clip" },
-          { key: "end", label: "At the end" },
-          { key: "custom", label: "At a time" },
+          { key: "start", label: "Start" },
+          { key: "between", label: "Every new scene" },
+          { key: "end", label: "End" },
+          { key: "custom", label: "At set times" },
           { key: "ai", label: "AI decides" },
         ];
+  const setTimes = (next: { clip: number; t: number }[]) => {
+    const [first, ...also] = next;
+    onChange({
+      at: "custom",
+      clip: first!.clip,
+      t: first!.t,
+      ...(also.length ? { also } : {}),
+    });
+  };
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
-      <select
-        className={select}
+    <div>
+      <div className={label}>Where</div>
+      <Chips
+        name="Where"
         value={value.at}
-        aria-label="Where"
-        onChange={e => {
-          const at = e.target.value as Placement["at"];
+        options={options}
+        onChange={at => {
           onChange(
             at === "custom" ? { at, clip: 0, t: 0 } : ({ at } as Placement),
           );
-          setText(at === "custom" ? "0:00" : "");
+          setTexts(at === "custom" ? ["0:00"] : []);
         }}
-      >
-        {options.map(o => (
-          <option key={o.key} value={o.key}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      />
+      <p className="mt-1 text-xs text-stone-500">
+        {kind === "transition" && value.at === "ai"
+          ? "Plays at every scene change in your footage; with a single shot, the editor picks the best cut."
+          : PLACEMENT_HELP[value.at]}
+      </p>
       {value.at === "custom" && (
-        <>
-          {clips.length > 1 && (
-            <select
-              className={select}
-              value={value.clip}
-              aria-label="In clip"
-              onChange={e =>
-                onChange({ ...value, clip: Number(e.target.value) })
-              }
+        <div className="mt-2 space-y-1.5">
+          {times.map((x, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-1.5">
+              {clips.length > 1 && (
+                <span className="relative">
+                  <select
+                    className="appearance-none rounded-lg bg-white py-1 pl-2.5 pr-7 text-sm ring-1 ring-stone-200"
+                    value={x.clip}
+                    aria-label="In clip"
+                    onChange={e =>
+                      setTimes(
+                        times.map((y, j) =>
+                          j === i ? { ...y, clip: Number(e.target.value) } : y,
+                        ),
+                      )
+                    }
+                  >
+                    {clips.map((name, c) => (
+                      <option key={c} value={c}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-stone-400" />
+                </span>
+              )}
+              <input
+                value={texts[i] ?? ""}
+                onChange={e => {
+                  setTexts(texts.map((v, j) => (j === i ? e.target.value : v)));
+                  const t = parseTime(e.target.value);
+                  if (t !== null)
+                    setTimes(times.map((y, j) => (j === i ? { ...y, t } : y)));
+                }}
+                className="w-20 rounded-lg bg-white px-2.5 py-1 text-sm tabular-nums ring-1 ring-stone-200"
+                placeholder="0:12"
+                aria-label={`Time ${i + 1} in your clip (m:ss)`}
+              />
+              <span className="text-xs text-stone-500">in your clip</span>
+              {times.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTimes(times.filter((_, j) => j !== i));
+                    setTexts(texts.filter((_, j) => j !== i));
+                  }}
+                  className="rounded-full p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                  aria-label={`Remove time ${i + 1}`}
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
+          {times.length < MAX_TIMES && (
+            <button
+              type="button"
+              onClick={() => {
+                const prev = times.at(-1)!;
+                setTimes([...times, { clip: prev.clip, t: prev.t + 3 }]);
+                setTexts([...texts, mmss(prev.t + 3)]);
+              }}
+              className="inline-flex items-center gap-1 text-sm font-semibold text-[#9C7434] hover:underline"
             >
-              {clips.map((name, i) => (
-                <option key={i} value={i}>
-                  {name}
-                </option>
-              ))}
-            </select>
+              <Plus className="size-3.5" /> Add another time
+            </button>
           )}
-          <input
-            value={text}
-            onChange={e => {
-              setText(e.target.value);
-              const t = parseTime(e.target.value);
-              if (t !== null) onChange({ ...value, t });
-            }}
-            className={`${select} w-20`}
-            placeholder="0:12"
-            aria-label="Time in your clip (m:ss)"
-          />
-          <span className="text-xs text-stone-500">in your clip</span>
-        </>
+        </div>
       )}
-    </span>
+    </div>
   );
 }
 
@@ -134,31 +386,38 @@ function GraphicFields({
   const t = catalog.graphics.find(g => g.id === pick.template);
   if (!t) return null;
   return (
-    <div className="mt-2 grid gap-2 sm:grid-cols-2">
-      {t.fields.map(f => (
-        <label key={f.key} className="text-xs font-semibold text-stone-600">
-          {f.label}
-          {f.optional ? " (optional)" : ""}
-          <input
-            value={pick.fields[f.key] ?? ""}
-            maxLength={f.maxLength}
-            placeholder={t.sample[f.key]}
-            onChange={e =>
-              onChange({
-                ...pick,
-                fields: { ...pick.fields, [f.key]: e.target.value },
-              })
-            }
-            className="mt-0.5 block w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-sm font-normal text-stone-900"
-          />
-        </label>
-      ))}
+    <div className="grid gap-2 sm:grid-cols-2">
+      {t.fields.map(f => {
+        const blank = !f.optional && !(pick.fields[f.key] ?? "").trim();
+        return (
+          <label key={f.key} className="text-xs font-semibold text-stone-600">
+            {f.label}
+            {f.optional && (
+              <span className="font-normal text-stone-400"> (optional)</span>
+            )}
+            <input
+              value={pick.fields[f.key] ?? ""}
+              maxLength={f.maxLength}
+              placeholder={t.sample[f.key]}
+              onChange={e =>
+                onChange({
+                  ...pick,
+                  fields: { ...pick.fields, [f.key]: e.target.value },
+                })
+              }
+              className={`mt-0.5 block w-full rounded-lg bg-white px-2.5 py-1.5 text-sm font-normal text-stone-900 ring-1 ${
+                blank ? "ring-[#E8A87C]" : "ring-stone-200"
+              }`}
+            />
+          </label>
+        );
+      })}
     </div>
   );
 }
 
-/** One pick's controls (style, animation, sound, placement) next to its preview. */
-function PickRow({
+/** One pick as a card: preview, its look, its timing and where it goes. */
+function PickCard({
   catalog,
   pick,
   onChange,
@@ -173,190 +432,221 @@ function PickRow({
   palette: Palette;
   clips: string[];
 }) {
-  const sounds = Object.keys(catalog.sounds);
-  const kindName = {
-    transition: "Transition",
-    zoom: "Zoom",
-    graphic: "Graphic",
-    sfx: "Sound",
-  }[pick.kind];
+  const [styles, setStyles] = useState(false);
+  const { name, Icon } = KINDS[pick.kind];
+  const transitionName =
+    pick.kind === "transition"
+      ? catalog.transitions
+          .flatMap(g => g.items)
+          .find(i => i.type === pick.style)?.name
+      : undefined;
+  const template =
+    pick.kind === "graphic"
+      ? catalog.graphics.find(g => g.id === pick.template)
+      : undefined;
+  const subtitle =
+    pick.kind === "transition"
+      ? transitionName
+      : pick.kind === "zoom"
+        ? `${pick.style === "push" ? "Slow push-in" : "Punch-in"} · ${STRENGTH_NAMES[pick.strength]}`
+        : pick.kind === "graphic"
+          ? template?.name
+          : titleCase(pick.sound);
   return (
     <div
-      className="flex gap-3 rounded-xl bg-[#F7F5F1] p-2.5"
+      className="rounded-2xl bg-[#F7F5F1] p-3 ring-1 ring-stone-200/70"
       data-testid={`effect-${pick.kind}`}
     >
-      {pick.kind !== "sfx" && (
-        <EffectPreview
-          catalog={catalog}
-          pick={pick}
-          palette={palette}
-          size={72}
-        />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm font-semibold text-stone-800">
-            {kindName}
-          </span>
+      <div className="flex items-center gap-2.5">
+        <span className="inline-flex size-8 items-center justify-center rounded-lg bg-stone-900 text-[#E5C98F]">
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="text-sm font-semibold text-stone-900">{name}</div>
+          <div className="truncate text-xs text-stone-500">{subtitle}</div>
+        </div>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="rounded-full p-1.5 text-stone-400 hover:bg-stone-200 hover:text-stone-700"
+          aria-label={`Remove ${name.toLowerCase()}`}
+        >
+          <Trash2 className="size-4" />
+        </button>
+      </div>
+
+      <div className="mt-3 flex gap-3">
+        {pick.kind !== "sfx" && (
+          <div className="shrink-0">
+            <EffectPreview
+              catalog={catalog}
+              pick={pick}
+              palette={palette}
+              size={88}
+            />
+          </div>
+        )}
+        <div className="min-w-0 flex-1 space-y-3">
           {pick.kind === "transition" && (
-            <select
-              className={select}
-              value={pick.style}
-              aria-label="Transition style"
-              onChange={e =>
-                onChange({ ...pick, style: e.target.value as Transition })
-              }
-            >
-              {catalog.transitions.map(g => (
-                <optgroup key={g.group} label={g.group}>
-                  {g.items.map(i => (
-                    <option key={i.type} value={i.type}>
-                      {i.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <div>
+              <div className={label}>Style</div>
+              <button
+                type="button"
+                onClick={() => setStyles(s => !s)}
+                aria-expanded={styles}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1 text-sm font-medium ring-1 ring-stone-200 hover:ring-[#C9A86A]"
+              >
+                {transitionName}
+                <ChevronDown
+                  className={`size-3.5 transition ${styles ? "rotate-180" : ""}`}
+                />
+              </button>
+              {styles && (
+                <TransitionGallery
+                  catalog={catalog}
+                  value={pick.style}
+                  onPick={style => {
+                    onChange({ ...pick, style });
+                    setStyles(false);
+                  }}
+                />
+              )}
+            </div>
           )}
+
           {pick.kind === "zoom" && (
+            <div className="flex flex-wrap gap-x-5 gap-y-3">
+              <div>
+                <div className={label}>Style</div>
+                <Chips
+                  name="Zoom style"
+                  value={pick.style}
+                  options={[
+                    { key: "push", label: "Slow push-in" },
+                    { key: "punch", label: "Punch-in" },
+                  ]}
+                  onChange={style => onChange({ ...pick, style })}
+                />
+              </div>
+              <div>
+                <div className={label}>Strength</div>
+                <Chips
+                  name="Zoom strength"
+                  value={pick.strength}
+                  options={(Object.keys(STRENGTH_NAMES) as ZoomStrength[]).map(
+                    k => ({ key: k, label: STRENGTH_NAMES[k] }),
+                  )}
+                  onChange={strength => onChange({ ...pick, strength })}
+                />
+              </div>
+            </div>
+          )}
+
+          {pick.kind === "graphic" && template && (
             <>
-              <select
-                className={select}
-                value={pick.style}
-                aria-label="Zoom style"
-                onChange={e =>
-                  onChange({
-                    ...pick,
-                    style: e.target.value as "push" | "punch",
-                  })
-                }
-              >
-                <option value="push">Slow push-in</option>
-                <option value="punch">Punch-in</option>
-              </select>
-              <select
-                className={select}
-                value={pick.strength}
-                aria-label="Zoom strength"
-                onChange={e =>
-                  onChange({
-                    ...pick,
-                    strength: e.target.value as ZoomStrength,
-                  })
-                }
-              >
-                {(Object.keys(STRENGTH_NAMES) as ZoomStrength[]).map(k => (
-                  <option key={k} value={k}>
-                    {STRENGTH_NAMES[k]}
-                  </option>
-                ))}
-              </select>
+              <div>
+                <div className={label}>Design</div>
+                <Chips
+                  name="Graphic design"
+                  value={pick.template}
+                  options={catalog.graphics.map(g => ({
+                    key: g.id,
+                    label: g.name,
+                  }))}
+                  onChange={id => {
+                    const t = catalog.graphics.find(g => g.id === id)!;
+                    onChange({
+                      ...pick,
+                      template: t.id,
+                      animation: t.animations[0]!,
+                      fields: {},
+                      sound: t.sound,
+                    });
+                  }}
+                />
+              </div>
+              <GraphicFields
+                catalog={catalog}
+                pick={pick}
+                onChange={onChange}
+              />
+              <div>
+                <div className={label}>Animation</div>
+                <Chips
+                  name="Animation"
+                  value={pick.animation}
+                  options={template.animations.map(a => ({
+                    key: a,
+                    label: ANIMATION_NAMES[a],
+                  }))}
+                  onChange={animation => onChange({ ...pick, animation })}
+                />
+              </div>
             </>
           )}
-          {pick.kind === "graphic" && (
-            <>
-              <select
-                className={select}
-                value={pick.template}
-                aria-label="Graphic"
-                onChange={e => {
-                  const t = catalog.graphics.find(
-                    g => g.id === e.target.value,
-                  )!;
-                  onChange({
-                    ...pick,
-                    template: t.id,
-                    animation: t.animations[0]!,
-                    fields: {},
-                    sound: t.sound,
-                  });
-                }}
-              >
-                {catalog.graphics.map(g => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={select}
-                value={pick.animation}
-                aria-label="Animation"
-                onChange={e =>
-                  onChange({
-                    ...pick,
-                    animation: e.target.value as GraphicAnimation,
-                  })
-                }
-              >
-                {(
-                  catalog.graphics.find(g => g.id === pick.template)
-                    ?.animations ?? []
-                ).map(a => (
-                  <option key={a} value={a}>
-                    {ANIMATION_NAMES[a]}
-                  </option>
-                ))}
-              </select>
-            </>
+
+          {pick.kind === "transition" && (
+            <div>
+              <div className={label}>Length</div>
+              <Duration
+                value={pick.duration ?? 0.5}
+                min={0.2}
+                max={1.2}
+                step={0.1}
+                onChange={duration => onChange({ ...pick, duration })}
+              />
+            </div>
           )}
+          {(pick.kind === "zoom" || pick.kind === "graphic") && (
+            <div>
+              <div className={label}>On screen for</div>
+              <Duration
+                value={
+                  pick.seconds ??
+                  (pick.kind === "graphic" ? (template?.seconds ?? 3) : 2.5)
+                }
+                min={1}
+                max={8}
+                step={0.5}
+                onChange={seconds => onChange({ ...pick, seconds })}
+              />
+            </div>
+          )}
+
           {pick.kind === "sfx" ? (
-            <>
-              <select
-                className={select}
+            <div>
+              <div className={label}>Sound</div>
+              <SoundChips
+                catalog={catalog}
                 value={pick.sound}
-                aria-label="Sound"
-                onChange={e => onChange({ ...pick, sound: e.target.value })}
-              >
-                {sounds.map(s => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-              <SoundButton catalog={catalog} sound={pick.sound} />
-            </>
-          ) : (
-            (pick.kind === "graphic" || pick.kind === "transition") && (
-              <select
-                className={select}
-                value={pick.sound ?? ""}
-                aria-label="Sound with it"
-                onChange={e =>
-                  onChange({ ...pick, sound: e.target.value || undefined })
+                onChange={sound =>
+                  onChange({ ...pick, sound: sound ?? pick.sound })
                 }
-              >
-                <option value="">No sound</option>
-                {sounds.map(s => (
-                  <option key={s} value={s}>
-                    + {s}
-                  </option>
-                ))}
-              </select>
+              />
+            </div>
+          ) : (
+            pick.kind !== "zoom" && (
+              <div>
+                <div className={label}>Sound with it</div>
+                <SoundChips
+                  catalog={catalog}
+                  value={pick.sound}
+                  optional
+                  onChange={sound => onChange({ ...pick, sound })}
+                />
+              </div>
             )
           )}
-          <button
-            type="button"
-            onClick={onRemove}
-            className="ml-auto rounded-full p-1 text-stone-500 hover:bg-stone-200"
-            aria-label={`Remove ${kindName.toLowerCase()}`}
-          >
-            <X className="size-4" />
-          </button>
         </div>
-        <div className="mt-1.5">
-          <PlacementSelect
-            value={pick.placement}
-            onChange={placement =>
-              onChange({ ...pick, placement } as EffectPick)
-            }
-            clips={clips}
-            kind={pick.kind}
-          />
-        </div>
-        {pick.kind === "graphic" && (
-          <GraphicFields catalog={catalog} pick={pick} onChange={onChange} />
-        )}
+      </div>
+
+      <div className="mt-3 border-t border-stone-200/80 pt-3">
+        <PlacementEditor
+          value={pick.placement}
+          onChange={placement => onChange({ ...pick, placement } as EffectPick)}
+          clips={clips}
+          kind={pick.kind}
+        />
       </div>
     </div>
   );
@@ -401,17 +691,20 @@ export function EffectsPicker({
     setGallery(false);
   };
   const btn =
-    "inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-stone-800 ring-1 ring-[#C9A86A] hover:bg-[#FBF6EC] disabled:opacity-50";
+    "inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-semibold text-stone-800 ring-1 ring-stone-200 transition hover:bg-[#FBF6EC] hover:ring-[#C9A86A] disabled:opacity-50";
   return (
     <div data-testid="effects-picker">
-      <div className="mb-1.5 text-sm font-semibold text-stone-700">Effects</div>
-      <p className="mb-2 text-sm text-stone-500">
-        Pick transitions, zooms, graphics and sounds, and where they go. They
-        appear exactly where you put them. Optional.
+      <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-stone-700">
+        <Sparkles className="size-4 text-[#9C7434]" /> Effects
+      </div>
+      <p className="mb-3 text-sm text-stone-500">
+        Add transitions, zooms, graphics and sounds, and choose where each goes.
+        One transition set to "Every scene change" plays at every new shot, even
+        inside a single video. Optional.
       </p>
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {picks.map((p, i) => (
-          <PickRow
+          <PickCard
             key={i}
             catalog={catalog}
             pick={p}
@@ -424,7 +717,7 @@ export function EffectsPicker({
           />
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
           disabled={full}
@@ -437,15 +730,16 @@ export function EffectsPicker({
             })
           }
         >
-          <Plus className="size-4" /> Transition
+          <ArrowRightLeft className="size-4 text-[#9C7434]" /> Transition
         </button>
         <button
           type="button"
           disabled={full || graphics >= MAX_GRAPHICS}
           className={btn}
           onClick={() => setGallery(g => !g)}
+          aria-expanded={gallery}
         >
-          <Plus className="size-4" /> Graphic
+          <LayoutTemplate className="size-4 text-[#9C7434]" /> Graphic
         </button>
         <button
           type="button"
@@ -460,7 +754,7 @@ export function EffectsPicker({
             })
           }
         >
-          <Plus className="size-4" /> Zoom
+          <ZoomIn className="size-4 text-[#9C7434]" /> Zoom
         </button>
         <button
           type="button"
@@ -470,7 +764,7 @@ export function EffectsPicker({
             add({ kind: "sfx", sound: "whoosh", placement: { at: "start" } })
           }
         >
-          <Plus className="size-4" /> Sound
+          <Music2 className="size-4 text-[#9C7434]" /> Sound
         </button>
       </div>
       {full && (
@@ -480,7 +774,7 @@ export function EffectsPicker({
       )}
       {gallery && (
         <div
-          className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"
+          className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-6"
           role="group"
           aria-label="Choose a graphic"
         >
