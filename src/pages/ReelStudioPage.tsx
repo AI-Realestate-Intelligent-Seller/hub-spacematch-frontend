@@ -426,6 +426,8 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   if (!sampleOk) missing.push({ key: "sample", label: "Add the sample video (step 4)", section: "reel-step-look" });
   if (!ctaOk) missing.push({ key: "cta", label: "Write your call to action (step 6)", section: "reel-step-cta" });
   if (!o.formats.length) missing.push({ key: "formats", label: `Pick where you'll post (step ${fmtStep})`, section: "reel-step-formats" });
+  const blankCard = catalog && picks.some(p => p.kind === "graphic" && catalog.graphics.find(g => g.id === p.template)?.fields.some(f => !f.optional && !(p.fields[f.key] ?? "").trim()));
+  if (blankCard) missing.push({ key: "effects", label: "Fill in the text for your graphics (step 4)", section: "reel-step-look" });
   const ready = missing.length === 0;
   const has = (k: string) => missing.some(m => m.key === k);
   const goTo = (section: string) => {

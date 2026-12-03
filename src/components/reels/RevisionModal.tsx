@@ -245,7 +245,14 @@ export function RevisionModal({
       setBusy(false);
     }
   };
-  const canSubmit = changed || note.trim().length >= 3;
+  const blankCard = rows.some(
+    r =>
+      r.template &&
+      catalog.graphics
+        .find(g => g.id === r.template)
+        ?.fields.some(f => !f.optional && !(r.fields?.[f.key] ?? "").trim()),
+  );
+  const canSubmit = (changed || note.trim().length >= 3) && !blankCard;
   const sorted = [...rows].sort((a, b) => a.outStart - b.outStart);
   const btn =
     "inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-stone-800 ring-1 ring-[#C9A86A] hover:bg-[#FBF6EC]";
