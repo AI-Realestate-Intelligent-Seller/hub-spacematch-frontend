@@ -1,0 +1,213 @@
+// 9:16 previews of Reel Studio effects. Graphics use the renderer's own template markup and design-kit CSS (from the
+// catalog), so the preview matches the render; transitions are short loops rendered with the real ffmpeg filter.
+import { Play } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import type {
+  EffectPick,
+  GraphicAnimation,
+  ReelCatalog,
+} from "@/lib/reelStudioApi";
+
+type Palette = { bg: string; accent: string; text: string };
+const W = 1080;
+const H = 1920;
+
+const esc = (s: string) =>
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+/** The template's markup with the agent's text (escaped) and chosen animation. */
+export function graphicHtml(
+  catalog: ReelCatalog,
+  template: string,
+  fields: Record<string, string>,
+  animation: GraphicAnimation,
+) {
+  const t = catalog.graphics.find(g => g.id === template);
+  if (!t) return "";
+  let html = t.sampleHtml.replace(
+    /class="([^"]*)"/g,
+    (_m, cls: string) =>
+      `class="${cls
+        .split(/\s+/)
+        .map(c =>
+          catalog.animations.includes(c as GraphicAnimation) ? animation : c,
+        )
+        .join(" ")}"`,
+  );
+  for (const f of t.fields) {
+    const value = (fields[f.key] ?? "").trim() || t.sample[f.key] || "";
+    const filled =
+      f.key === "steps"
+        ? value
+            .split("|")
+            .map(s => esc(s.trim()))
+            .filter(Boolean)
+            .slice(0, 4)
+            .join(
+              `</span><span class="arrow">→</span><span class="${animation}">`,
+            )
+        : esc(value.slice(0, f.maxLength));
+    html = html.replaceAll(`{{${f.key}}}`, filled);
+  }
+  return html;
+}
+
+function Frame({
+  children,
+  size,
+}: {
+  children: React.ReactNode;
+  size: number;
+}) {
+  return (
+    <div
+      className="relative shrink-0 overflow-hidden rounded-lg bg-stone-900"
+      style={{ width: size, height: (size * H) / W }}
+    >
+      {children}
+    </div>
+  );
+}
+
+function GraphicPreview({
+  catalog,
+  html,
+  palette,
+  seconds,
+  size,
+}: {
+  catalog: ReelCatalog;
+  html: string;
+  palette: Palette;
+  seconds: number;
+  size: number;
+}) {
+  const [loop, setLoop] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setLoop(n => n + 1), (seconds + 0.8) * 1000);
+    return () => clearInterval(id);
+  }, [seconds]);
+  const doc = useMemo(() => {
+    const css = `${catalog.kitCss.replace(/--dur:[^;]+;--out:[^}]+/, `--dur:${seconds}s;--out:${Math.max(0.3, seconds - 0.45)}s`)}
+:root{--bg:${palette.bg};--accent:${palette.accent};--text:${palette.text}}
+body{background:url(${catalog.previews.frame}) center/cover}`;
+    return `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${html}</body></html>`;
+  }, [catalog, html, palette, seconds]);
+  const scale = size / W;
+  return (
+    <Frame size={size}>
+      <iframe
+        key={loop}
+        title="Graphic preview"
+        sandbox=""
+        srcDoc={doc}
+        className="pointer-events-none origin-top-left border-0"
+        style={{ width: W, height: H, transform: `scale(${scale})` }}
+      />
+    </Frame>
+  );
+}
+
+function ZoomPreview({
+  catalog,
+  scale,
+  punch,
+  size,
+}: {
+  catalog: ReelCatalog;
+  scale: number;
+  punch: boolean;
+  size: number;
+}) {
+  const name = `zoom-${punch ? "punch" : "push"}-${String(scale).replace(".", "-")}`;
+  return (
+    <Frame size={size}>
+      <style>{`@keyframes ${name}{0%,15%{transform:scale(1)}${punch ? `16%,85%{transform:scale(${scale})}` : `85%{transform:scale(${scale})}`}100%{transform:scale(1)}}`}</style>
+      <img
+        src={catalog.previews.frame}
+        alt=""
+        className="size-full object-cover"
+        style={{ animation: `${name} 3s ease-in-out infinite` }}
+      />
+    </Frame>
+  );
+}
+
+export function SoundButton({
+  catalog,
+  sound,
+}: {
+  catalog: ReelCatalog;
+  sound: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        void new Audio(`${catalog.previews.soundBase}${sound}.wav`)
+          .play()
+          .catch(() => {})
+      }
+      title={`Play ${sound}`}
+      className="inline-flex size-8 items-center justify-center rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200"
+      aria-label={`Play ${sound} sound`}
+    >
+      <Play className="size-3.5" />
+    </button>
+  );
+}
+
+/** Preview for one pick (or a catalog item about to be picked). */
+export function EffectPreview({
+  catalog,
+  pick,
+  palette,
+  size = 108,
+}: {
+  catalog: ReelCatalog;
+  pick: EffectPick;
+  palette: Palette;
+  size?: number;
+}) {
+  if (pick.kind === "graphic") {
+    const t = catalog.graphics.find(g => g.id === pick.template);
+    return (
+      <GraphicPreview
+        catalog={catalog}
+        html={graphicHtml(catalog, pick.template, pick.fields, pick.animation)}
+        palette={palette}
+        seconds={pick.seconds ?? t?.seconds ?? 3}
+        size={size}
+      />
+    );
+  }
+  if (pick.kind === "zoom")
+    return (
+      <ZoomPreview
+        catalog={catalog}
+        scale={catalog.zooms.strengths[pick.strength]}
+        punch={pick.style === "punch"}
+        size={size}
+      />
+    );
+  if (pick.kind === "transition") {
+    return (
+      <Frame size={size}>
+        <video
+          src={catalog.previews.transitions[pick.style]}
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="size-full object-cover"
+        />
+      </Frame>
+    );
+  }
+  return <SoundButton catalog={catalog} sound={pick.sound} />;
+}
