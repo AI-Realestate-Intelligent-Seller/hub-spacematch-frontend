@@ -170,6 +170,8 @@ export type EffectPick =
       placement: Placement;
       sound?: string;
       duration?: number;
+      mix?: Transition[];
+      mixOrder?: "order" | "shuffle";
     }
   | {
       kind: "zoom";

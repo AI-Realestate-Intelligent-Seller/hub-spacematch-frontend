@@ -191,7 +191,7 @@ function TransitionGallery({
   onPick,
 }: {
   catalog: ReelCatalog;
-  value: Transition;
+  value: Transition[];
   onPick: (t: Transition) => void;
 }) {
   return (
@@ -206,7 +206,7 @@ function TransitionGallery({
                 type="button"
                 onClick={() => onPick(i.type)}
                 className={`rounded-lg p-1 text-left ring-2 transition ${
-                  i.type === value
+                  value.includes(i.type)
                     ? "ring-[#9C7434]"
                     : "ring-transparent hover:ring-stone-300"
                 }`}
@@ -683,32 +683,111 @@ function PickCard({
             </>
           )}
 
-          {pick.kind === "transition" && (
-            <div>
-              <div className={label}>Style</div>
-              <button
-                type="button"
-                onClick={() => setStyles(s => !s)}
-                aria-expanded={styles}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1 text-sm font-medium ring-1 ring-stone-200 hover:ring-[#C9A86A]"
-              >
-                {transitionName}
-                <ChevronDown
-                  className={`size-3.5 transition ${styles ? "rotate-180" : ""}`}
-                />
-              </button>
-              {styles && (
-                <TransitionGallery
-                  catalog={catalog}
-                  value={pick.style}
-                  onPick={style => {
-                    onChange({ ...pick, style });
-                    setStyles(false);
-                  }}
-                />
-              )}
-            </div>
-          )}
+          {pick.kind === "transition" &&
+            (() => {
+              const all = [pick.style, ...(pick.mix ?? [])];
+              const nameOf = (t: Transition) =>
+                catalog.transitions
+                  .flatMap(g => g.items)
+                  .find(i => i.type === t)?.name ?? t;
+              const setAll = (list: Transition[]) => {
+                if (!list.length) return;
+                const [style, ...mix] = list;
+                onChange({
+                  ...pick,
+                  style: style!,
+                  mix: mix.length ? mix : undefined,
+                  mixOrder: mix.length ? pick.mixOrder : undefined,
+                });
+              };
+              return (
+                <div>
+                  <div className={label}>
+                    {all.length > 1 ? `Styles (${all.length}, mixed)` : "Style"}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {all.map((t, i) => (
+                      <span
+                        key={t}
+                        className="inline-flex items-center gap-1 rounded-full bg-white py-0.5 pl-3 pr-1 text-sm font-medium ring-1 ring-stone-200"
+                      >
+                        {all.length > 1 && (
+                          <span className="text-xs tabular-nums text-stone-400">
+                            {i + 1}
+                          </span>
+                        )}
+                        {nameOf(t)}
+                        {all.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setAll(all.filter(x => x !== t))}
+                            className="rounded-full p-0.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                            aria-label={`Remove ${nameOf(t)}`}
+                          >
+                            <X className="size-3" />
+                          </button>
+                        )}
+                      </span>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setStyles(s => !s)}
+                      aria-expanded={styles}
+                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold text-[#9C7434] ring-1 ring-[#C9A86A] hover:bg-[#FBF6EC]"
+                    >
+                      {styles
+                        ? "Done"
+                        : all.length > 1
+                          ? "+ Add style"
+                          : "Change or mix styles"}
+                    </button>
+                  </div>
+                  {styles && (
+                    <>
+                      <p className="mt-2 text-xs text-stone-500">
+                        Tap styles to add them to the mix; tap again to remove
+                        one. Your first style stays until you remove it.
+                      </p>
+                      <TransitionGallery
+                        catalog={catalog}
+                        value={all}
+                        onPick={t =>
+                          setAll(
+                            all.includes(t)
+                              ? all.filter(x => x !== t)
+                              : [...all, t],
+                          )
+                        }
+                      />
+                    </>
+                  )}
+                  {all.length > 1 && (
+                    <div className="mt-2">
+                      <Chips
+                        name="Mix order"
+                        value={pick.mixOrder ?? "order"}
+                        options={[
+                          { key: "order", label: "In this order" },
+                          { key: "shuffle", label: "Shuffle" },
+                        ]}
+                        onChange={mixOrder =>
+                          onChange({
+                            ...pick,
+                            mixOrder:
+                              mixOrder === "order" ? undefined : mixOrder,
+                          })
+                        }
+                      />
+                      <p className="mt-1 text-xs text-stone-500">
+                        Each scene change gets the next style. If you pick more
+                        styles than your video has scene changes, the extra ones
+                        are skipped, never squeezed in.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
           {pick.kind === "zoom" && (
             <div className="flex flex-wrap gap-x-5 gap-y-3">
