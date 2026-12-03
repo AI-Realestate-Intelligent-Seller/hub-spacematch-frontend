@@ -106,7 +106,30 @@ export type Transition =
   | "zoomin"
   | "radial"
   | "hblur"
-  | "pixelize";
+  | "pixelize"
+  | "diagtl"
+  | "diagbr"
+  | "hlslice"
+  | "hrslice"
+  | "revealleft"
+  | "revealright"
+  | "revealup"
+  | "revealdown"
+  | "vdwind"
+  | "hrwind"
+  | "burn"
+  | "fire"
+  | "blinds"
+  | "bloom"
+  | "collage"
+  | "exchange"
+  | "pageturn"
+  | "drops"
+  | "glitch"
+  | "glitchreveal"
+  | "zoomout"
+  | "spin"
+  | "heart";
 export type GraphicAnimation = "in-up" | "in-left" | "in-right" | "pop";
 export type ZoomStrength = "subtle" | "medium" | "strong";
 export type Placement =
