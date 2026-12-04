@@ -1,5 +1,5 @@
-// B-Roll Library (Michael 2026-10-24): team B-roll for agents' own Reels — preview, download, Drive folder.
-import { ArrowLeft, Clapperboard, Download, ExternalLink, Film, Loader2, Play, Search, Sparkles, X } from "lucide-react";
+// B-Roll Library (Michael 2026-10-24): team B-roll for agents' own Reels — preview, download, use in Reel Studio.
+import { ArrowLeft, Clapperboard, Download, Film, Loader2, Play, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -32,7 +32,7 @@ function Tile({ c, onOpen }: { c: BrollClip; onOpen: () => void }) {
   );
 }
 
-function Viewer({ c, driveUrl, onClose }: { c: BrollClip; driveUrl: string; onClose: () => void }) {
+function Viewer({ c, onClose }: { c: BrollClip; onClose: () => void }) {
   const { data: src, error } = useBrollPreview(c.available ? c.cid : null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -42,7 +42,7 @@ function Viewer({ c, driveUrl, onClose }: { c: BrollClip; driveUrl: string; onCl
   // Shared with Reel Studio: share sheet on phones (iPhone "Save Video"), file download on a computer.
   const { state, pct, run } = useSaveVideo(src?.url, c.file, c.title, c.cid, src?.size);
   const busy = state === "loading";
-  const go = () => run().catch(() => toast.error("Download failed. Try again, or use the Drive folder."));
+  const go = () => run().catch(() => toast.error("Download failed. Try again."));
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 sm:items-center" onClick={onClose} role="dialog" aria-label={c.title}>
       <div className="flex max-h-[100svh] w-full max-w-3xl flex-col gap-4 overflow-y-auto bg-[#0A0A0A] p-4 text-white sm:flex-row sm:rounded-3xl sm:p-5" onClick={e => e.stopPropagation()}>
@@ -50,7 +50,7 @@ function Viewer({ c, driveUrl, onClose }: { c: BrollClip; driveUrl: string; onCl
           {src?.url ? (
             <video key={c.cid} src={src.url} className="aspect-[9/16] w-full rounded-2xl bg-black" autoPlay loop muted playsInline controls />
           ) : (
-            <div className="flex aspect-[9/16] w-full items-center justify-center rounded-2xl bg-stone-900 text-sm text-stone-400">{!c.available ? "This clip hasn't been added yet. Find it in the Drive folder." : error ? "Video is unavailable. Check the Drive folder." : "Loading video…"}</div>
+            <div className="flex aspect-[9/16] w-full items-center justify-center rounded-2xl bg-stone-900 text-sm text-stone-400">{!c.available ? "This clip hasn't been added yet." : error ? "Video is unavailable right now. Try again in a moment." : "Loading video…"}</div>
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -70,7 +70,6 @@ function Viewer({ c, driveUrl, onClose }: { c: BrollClip; driveUrl: string; onCl
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
               {busy ? `Preparing…${pct ? ` ${pct}%` : ""}` : state === "ready" ? "Ready · tap to save" : `Download${src?.size ? ` · ${mb(src.size)}` : ""}`}
             </button>
-            <a href={driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold"><ExternalLink className="size-4" /> Drive</a>
           </div>
           {c.available && (
             <Link to="/reels" className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold" data-testid="broll-use-in-reel">
@@ -89,7 +88,6 @@ export function BrollPage() {
   const { data, error, reload } = useBrollCatalog();
   const clips = data?.clips ?? emptyClips;
   const categories = data?.categories ?? [];
-  const driveUrl = data?.driveUrl;
   const [sp, setSp] = useSearchParams();
   const cat = sp.get("cat") ?? "all";
   const [q, setQ] = useState("");
@@ -122,9 +120,6 @@ export function BrollPage() {
         <p className="mt-2 max-w-2xl text-sm text-stone-300">
           {clips.length} branded clips ({newCount} new) to cut to while you talk: title cards, your own name bar and end card, seller and buyer plans, team stats, areas, the Hub app and more. All 1080×1920, ready for Instagram, TikTok and YouTube Shorts.
         </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {driveUrl && <a href={driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#D9BC8C] px-4 py-2.5 text-sm font-bold text-black"><Film className="size-4" /> Open the Drive folder</a>}
-        </div>
         <ul className="mt-4 grid gap-1.5 text-[13px] text-stone-400 sm:grid-cols-3">
           <li><Sparkles className="mr-1 inline size-3.5 text-[#D9BC8C]" />Cut away for 2–4 seconds when you mention the thing on screen.</li>
           <li><Sparkles className="mr-1 inline size-3.5 text-[#D9BC8C]" />Start with your name bar, end with your end card.</li>
@@ -169,7 +164,7 @@ export function BrollPage() {
       {error && <button type="button" onClick={reload} className="mt-4 text-sm underline">Could not load clips. Try again</button>}
       {!data && !error && <p role="status" className="mt-4 text-sm">Loading clips…</p>}
       {data && !list.length && <p className="mt-10 text-center text-sm text-stone-500">No clips match that search.</p>}
-      {openClip && driveUrl && <Viewer key={openClip.cid} c={openClip} driveUrl={driveUrl} onClose={() => setOpen(null)} />}
+      {openClip && <Viewer key={openClip.cid} c={openClip} onClose={() => setOpen(null)} />}
     </div>
   );
 }

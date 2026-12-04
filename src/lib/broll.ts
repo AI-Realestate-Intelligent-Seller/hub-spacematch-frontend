@@ -21,7 +21,6 @@ export type BrollClip = {
 type BrollCatalog = {
   clips: BrollClip[];
   categories: { key: string; label: string }[];
-  driveUrl: string;
   available: number;
   /** The agent whose name bar / end card are listed (the signed-in user, or `as`). */
   name: string;
