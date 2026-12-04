@@ -1,11 +1,10 @@
 // Email signature builder (Michael 2026-11-12: "agents can create their own in our app").
 // Same design as his own michael@ / team@ Gmail signatures: table layout with inline styles only,
-// because Gmail strips <style> blocks. Images live in public/media/sig and are referenced by their
-// full hub.spacematchinc.com address so they load inside an email.
+// because Gmail strips <style> blocks. Copied images use public Hub URLs so recipients can load them.
 // Python twin (used for Michael's and the team mailbox): /work/data/email_signature/v2/build.py.
 import { OFFICE_ADDRESS } from "../../convex/officeDefs";
 import { AGENT_PROFILES } from "./agentProfiles";
-import { profileFor, rosterPhoto } from "./rosterProfiles";
+import type { Agent } from "./agents";
 
 export const SIG_HOST = "https://hub.spacematchinc.com";
 const BRONZE = "#9C7434", GOLD = "#D9BC8C", INK = "#3A3833", BLACK = "#0A0A0A", MUTE = "#6B665D";
@@ -23,7 +22,7 @@ export const SIG_STATS: [string, string, string][] = [
   ["100+", "Businesses", "sold"],
 ];
 
-// Agents with a square signature photo in public/media/sig (made by agent_headshots.py).
+// Agents with a bundled square headshot under public/mailers/agents.
 const SIG_PHOTOS = new Set([
   "angel-zhang", "brandon-banks", "brendan-murphy", "cynthia-beltran", "eduardo-rodriguez", "emilie-rose-danno",
   "jennifer-guevara", "matthew-davila", "michael-kang", "newell-broadway", "rob-robinson", "sabina-hodzic", "sein-shin",
@@ -46,7 +45,7 @@ export type SigInput = {
   title: string;
   cell: string;
   email: string;
-  photo: string; // path like /media/sig/slug.jpg, a full https link (Team roster upload), or "" for no photo
+  photo: string; // public Hub path, absolute URL, or "" for no photo
   showOffice: boolean;
   showStats: boolean;
   showCta: boolean;
@@ -58,14 +57,15 @@ export type SigInput = {
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** What we already know about the signed-in agent: title and signature photo. */
-export function sigDefaults(name: string): { title: string; photo: string } {
-  const p0 = AGENT_PROFILES.find(a => a.name === name) ?? AGENT_PROFILES.find(a => a.slug === slugOf(name));
-  const slug = p0?.slug ?? slugOf(name);
-  const p = profileFor(slug) ?? p0; // includes agents added on the Team roster screen
-  const uploaded = rosterPhoto(name); // headshot from the Team roster screen wins
+export function sigDefaults(name: string, agent?: Agent): { title: string; photo: string } {
+  const slug = slugOf(name);
+  const profile = AGENT_PROFILES.find(a => a.name === name || a.slug === slug);
+  const fallbackSlug = profile?.slug ?? slug;
   return {
-    title: (p?.title ?? "Real Estate Broker").replace(/\s*·\s*SpaceMatch Inc\.?$/i, ""),
-    photo: uploaded ?? (SIG_PHOTOS.has(slug) ? `/media/sig/${slug}.jpg` : ""),
+    title: (agent?.title || profile?.title || "Real Estate Broker").replace(/\s*·\s*SpaceMatch Inc\.?$/i, ""),
+    photo: agent?.photo
+      ? `/api/v1/public/roster/headshot/${encodeURIComponent(agent.email)}`
+      : SIG_PHOTOS.has(fallbackSlug) ? `/mailers/agents/${fallbackSlug}.jpg` : "",
   };
 }
 
@@ -120,7 +120,7 @@ export function buildSignature(s: SigInput, host = SIG_HOST): string {
     `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">${rows}</table>`;
   const head = s.photo
     ? `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>` +
-      `<td style="padding:0 16px 0 0;vertical-align:middle;"><img src="${/^https?:\/\//i.test(s.photo) ? s.photo : host + s.photo}" width="92" height="92" alt="${name}" style="display:block;width:92px;min-width:92px;max-width:none;height:92px;border-radius:50%;border:2px solid ${GOLD};"></td>` +
+      `<td style="padding:0 16px 0 0;vertical-align:middle;"><img src="${esc(/^https?:\/\//i.test(s.photo) ? s.photo : host + s.photo)}" width="92" height="92" alt="${name}" style="display:block;width:92px;min-width:92px;max-width:none;height:92px;border-radius:50%;border:2px solid ${GOLD};"></td>` +
       `<td style="border-left:2px solid ${GOLD};padding:0 0 0 16px;vertical-align:middle;">${info}</td></tr></table>`
     : info;
   const links = SOCIALS.map(x => { const href = linkFor(x.key, s.links[x.key] ?? ""); return href ? a(href, x.label, BRONZE) : ""; })
@@ -135,7 +135,7 @@ export function buildSignature(s: SigInput, host = SIG_HOST): string {
   return [
     `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:${SANS};color:${INK};">`,
     `<tr><td style="padding:0 0 14px 0;">${head}</td></tr>`,
-    `<tr><td style="padding:0 0 12px 0;"><a href="${SITE}" target="_blank" style="text-decoration:none;"><img src="${host}/media/sig/lockup-band.png" width="420" height="60" alt="SpaceMatch Inc. | Real" style="display:block;width:420px;max-width:100%;height:auto;border:0;"></a></td></tr>`,
+    `<tr><td style="padding:0 0 12px 0;"><table cellpadding="0" cellspacing="0" border="0" bgcolor="${BLACK}" style="border-collapse:collapse;"><tr><td style="padding:10px 14px;"><a href="${SITE}" target="_blank"><img src="${host}/logo-white.png" width="156" height="39" alt="SpaceMatch Inc." style="display:block;border:0;"></a></td><td style="border-left:1px solid ${GOLD};padding:10px 14px;color:#fff;font:bold 19px ${SANS};">Real</td></tr></table></td></tr>`,
     s.showStats ? `<tr><td style="padding:0 0 10px 0;">${stats()}</td></tr>` : "",
     s.extra.trim() ? line(`<span style="color:${BRONZE};">&#9733;</span> ${esc(s.extra.trim())}`, `font-size:11px;line-height:17px;color:${MUTE};padding:0 0 6px 0;`) : "",
     links ? line(links, "font-size:11px;line-height:17px;padding:0 0 8px 0;") : "",

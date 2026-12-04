@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { useBrollCatalog, useBrollPreview } from "@/lib/broll";
 import {
   type Soundtrack,
   uploadReelClip,
@@ -292,6 +293,13 @@ export function MediaChooser({
 }) {
   const uploads = useReelUploads("media", as);
   const items = uploads.data ?? [];
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [candidate, setCandidate] = useState("");
+  const [category, setCategory] = useState("all");
+  const library = useBrollCatalog(libraryOpen || value.startsWith("broll:"), as);
+  const preview = useBrollPreview(libraryOpen && candidate ? candidate : null);
+  const selected = library.data?.clips.find(clip => value === `broll:${clip.cid}`);
+  const candidateClip = library.data?.clips.find(clip => clip.cid === candidate);
   return (
     <div>
       <div className="flex flex-wrap gap-1.5">
@@ -328,6 +336,63 @@ export function MediaChooser({
           }}
         />
       </div>
+      <button type="button" className="mt-2 text-sm font-semibold underline" onClick={() => setLibraryOpen(!libraryOpen)}>
+        {libraryOpen ? "Close B-Roll Library" : "Choose from B-Roll Library"}
+      </button>
+      {selected && (
+        <p className="mt-1 flex items-center gap-2 text-sm">
+          {selected.thumb && <img src={selected.thumb} alt="" className="h-10 w-6 rounded object-cover" />}
+          Selected B-roll: {selected.title}
+        </p>
+      )}
+      {libraryOpen && (
+        <div className="mt-2 space-y-2 rounded-xl bg-stone-50 p-2 ring-1 ring-stone-200" data-testid="broll-picker">
+          {library.error && <button type="button" onClick={library.reload} className="text-sm underline">Could not load the library. Try again</button>}
+          {!library.data && !library.error && <p role="status" className="text-sm">Loading B-roll…</p>}
+          {library.data && !library.data.available && <p className="text-sm text-stone-600">The B-Roll Library videos haven't been added yet.</p>}
+          {library.data?.personal === "making" && <p className="text-xs text-stone-500">Your name bar and end card are being made from your profile; reopen the library in a minute to use them.</p>}
+          {library.data && (library.data.available > 0 || library.data.clips.some(c => c.available)) && (
+            <>
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {[{ key: "all", label: "All" }, ...library.data.categories].map(c => (
+                  <button key={c.key} type="button" className={`shrink-0 ${chip(category === c.key)}`} onClick={() => setCategory(c.key)}>{c.label}</button>
+                ))}
+              </div>
+              <div className="grid max-h-72 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-6">
+                {library.data.clips.filter(clip => clip.available && (category === "all" || clip.cat === category)).map(clip => (
+                  <button
+                    key={clip.cid}
+                    type="button"
+                    title={clip.title}
+                    onClick={() => setCandidate(clip.cid)}
+                    className={`relative aspect-[9/16] overflow-hidden rounded-lg bg-black ring-2 ${candidate === clip.cid ? "ring-[#9C7434]" : "ring-transparent hover:ring-[#C9A86A]"}`}
+                    data-testid="broll-pick"
+                  >
+                    {clip.thumb ? <img src={clip.thumb} alt={clip.title} loading="lazy" className="size-full object-cover" /> : <Film className="m-auto size-5 text-[#D9BC8C]" />}
+                    {clip.green && <span className="absolute left-1 top-1 rounded bg-[#00B140] px-1 text-[9px] font-bold text-white">GREEN</span>}
+                    <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[10px] text-white">{clip.dur}s</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {candidateClip && (preview.error ? <p role="status" className="text-sm">This video is unavailable.</p>
+            : preview.data ? (
+              <div className="flex gap-3">
+                <video aria-label="B-roll preview" className="max-h-48 rounded bg-black" src={preview.data.url} autoPlay loop controls muted playsInline />
+                <div className="min-w-0 flex-1 space-y-1 text-sm">
+                  <p className="font-semibold">{candidateClip.title}</p>
+                  <p className="text-stone-600">{candidateClip.use || candidateClip.desc}</p>
+                  {candidateClip.green && <p className="text-xs text-stone-500">Green screen: the green is removed and the clip plays over your video.</p>}
+                  <button type="button" className={chip(true)} onClick={() => {
+                    onChange(`broll:${candidateClip.cid}`);
+                    setLibraryOpen(false);
+                  }}>Use this clip</button>
+                </div>
+              </div>
+            ) : <p role="status" className="text-sm">Loading preview…</p>)}
+        </div>
+      )}
       {!value && (
         <p className="mt-1 text-xs text-[#C2410C]">
           Pick or upload a photo or clip.

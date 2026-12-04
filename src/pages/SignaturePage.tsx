@@ -1,16 +1,17 @@
 // Email signature maker (Michael 2026-11-12: "agents can create their own in our app", "their own
 // instagram facebook etc"). Same SpaceMatch x Real design as Michael's own Gmail signature, filled in
 // with the agent's details. Runs in the browser only: nothing is stored on the server and no AI.
-import { useQuery } from "convex/react";
+import { useSession } from "@/auth/session";
 import { Check, Code2, Copy } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { TextField, btnDark, btnLight, card, copyText, inputCls, labelCls, useSigner } from "@/components/hub/EmailBits";
-import { AGENTS } from "@/lib/agents";
+import { AGENTS, agentByEmail } from "@/lib/agents";
+import type { HubUser } from "@/lib/authApi";
 import { NO_LINKS, SIG_HOST, SOCIALS, type SigInput, type SocialKey, buildSignature, plainSignature, sigDefaults } from "@/lib/emailSignature";
-import { api } from "../../convex/_generated/api";
 
 const KEY = (email: string) => `sm-signature-v1:${email}`;
+type Draft = Partial<SigInput> & { forAgent?: string };
 const BLANK: SigInput = { name: "", title: "", cell: "", email: "", photo: "", showOffice: true, showStats: true, showCta: true, extra: "", links: NO_LINKS, booking: "" };
 
 function Toggle({ label, hint, on, set, testId }: { label: string; hint?: string; on: boolean; set: (b: boolean) => void; testId?: string }) {
@@ -26,46 +27,62 @@ function Toggle({ label, hint, on, set, testId }: { label: string; hint?: string
 }
 
 export function SignaturePage() {
-  const me = useQuery(api.hubMe.me);
+  const { user } = useSession();
+  if (!user) return null;
+  return <SignatureEditor key={user.id} user={user} />;
+}
+
+function SignatureEditor({ user }: { user: HubUser }) {
   const signer = useSigner();
-  const [s, setS] = useState<SigInput>(BLANK);
-  const [filePhoto, setFilePhoto] = useState(""); // the headshot we have on file for this agent
-  const [ready, setReady] = useState(false);
+  const isShared = user.email.toLowerCase() === "team@spacematchinc.com";
+  const canPick = isShared || user.role === "admin" || user.role === "ops";
+  const [saved] = useState<Draft>(() => {
+    try { return JSON.parse(localStorage.getItem(KEY(user.email)) ?? "{}") ?? {}; }
+    catch { return {}; }
+  });
+  const [forAgent, setForAgent] = useState(() => {
+    if (!canPick) return "";
+    const previousAgent = saved.forAgent ?? (saved.email === user.email ? "" : saved.email);
+    return agentByEmail(previousAgent)?.email ?? "";
+  });
+  const selected = agentByEmail(forAgent);
+  const ownAgent = agentByEmail(user.email);
+  const defaults = sigDefaults(selected?.name ?? ownAgent?.name ?? user.name, selected ?? ownAgent);
+  const filePhoto = selected || !isShared ? defaults.photo : "";
+  const [s, setS] = useState<SigInput>(() => ({
+    ...BLANK,
+    name: isShared ? "The SpaceMatch Team" : user.name,
+    title: isShared ? "Residential | Lease | Commercial" : user.title?.trim() || defaults.title,
+    cell: isShared ? "" : signer.phone,
+    email: signer.email,
+    ...saved,
+    // Older drafts can contain an expired storage URL. Resolve the current photo from the roster.
+    photo: saved.photo === "" ? "" : filePhoto,
+    links: { ...NO_LINKS, ...(saved.links ?? {}) },
+  }));
   const [copied, setCopied] = useState(false);
-  const previewRef = useRef<HTMLDivElement>(null);
 
-  // Start from what the Hub already knows about the agent, then whatever they saved last time on this device.
   useEffect(() => {
-    if (!me || ready) return;
-    const d = sigDefaults(me.agentName ?? me.name);
-    setFilePhoto(d.photo);
-    let saved: Partial<SigInput> = {};
-    try { saved = JSON.parse(localStorage.getItem(KEY(me.email)) ?? "{}"); } catch { /* start fresh */ }
-    setS({
+    try { localStorage.setItem(KEY(user.email), JSON.stringify({ ...s, forAgent })); }
+    catch { /* The editor still works with browser storage disabled. */ }
+  }, [s, forAgent, user.email]);
+
+  function startFor(email: string) {
+    const agent = agentByEmail(email);
+    if (!agent) return;
+    const d = sigDefaults(agent.name, agent);
+    setForAgent(agent.email);
+    setS(p => ({
       ...BLANK,
-      name: me.isShared ? "The SpaceMatch Team" : me.name,
-      title: me.isShared ? "Residential | Lease | Commercial" : d.title,
-      cell: me.isShared ? "" : signer.phone,
-      email: signer.email,
+      showOffice: p.showOffice,
+      showStats: p.showStats,
+      showCta: p.showCta,
+      name: agent.name,
+      title: d.title,
+      cell: agent.phone,
+      email: agent.email,
       photo: d.photo,
-      ...saved,
-      links: { ...NO_LINKS, ...(saved.links ?? {}) },
-    });
-    setReady(true);
-  }, [me, ready, signer.phone, signer.email]);
-  useEffect(() => {
-    if (ready && me) localStorage.setItem(KEY(me.email), JSON.stringify(s));
-  }, [s, ready, me]);
-
-  // Office staff and the shared team login can start a signature for any agent on the team.
-  const [forAgent, setForAgent] = useState("");
-  function startFor(agentName: string) {
-    setForAgent(agentName);
-    const ag = AGENTS.find(x => x.name === agentName);
-    if (!ag) return;
-    const d = sigDefaults(ag.name);
-    setFilePhoto(d.photo);
-    setS(p => ({ ...BLANK, showOffice: p.showOffice, showStats: p.showStats, showCta: p.showCta, name: ag.name, title: d.title, cell: ag.phone ?? "", email: ag.email, photo: d.photo }));
+    }));
   }
 
   const set = <K extends keyof SigInput>(k: K, v: SigInput[K]) => setS(p => ({ ...p, [k]: v }));
@@ -83,17 +100,26 @@ export function SignaturePage() {
       })]);
       done();
     } catch {
-      // Older browsers: select the preview and copy it the classic way.
-      const node = previewRef.current;
-      const sel = window.getSelection();
-      if (!node || !sel) return toast.error("Couldn't copy. Select the preview and copy it by hand.");
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      sel.removeAllRanges();
-      sel.addRange(range);
-      const ok = document.execCommand("copy");
-      sel.removeAllRanges();
-      if (ok) done(); else toast.error("Couldn't copy. Select the preview and copy it by hand.");
+      // Use the exported HTML here too so the copied image links are public Hub URLs.
+      const selection = window.getSelection();
+      if (!selection) return toast.error("Couldn't copy. Use Copy HTML code instead.");
+      const node = document.createElement("div");
+      node.style.cssText = "position:fixed;left:-9999px;top:0";
+      node.innerHTML = html;
+      document.body.append(node);
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        if (document.execCommand("copy")) done();
+        else toast.error("Couldn't copy. Use Copy HTML code instead.");
+      } catch {
+        toast.error("Couldn't copy. Use Copy HTML code instead.");
+      } finally {
+        selection.removeAllRanges();
+        node.remove();
+      }
     }
   }
 
@@ -107,12 +133,12 @@ export function SignaturePage() {
         <div className="min-w-0 space-y-5">
           <section className={card}>
             <h2 className="text-[18px] font-semibold">Your details</h2>
-            {!!me?.agents.length && (
+            {canPick && AGENTS.length > 0 && (
               <label className="mt-3 block">
                 <span className={labelCls}>Make it for</span>
                 <select className={`${inputCls} mt-1`} value={forAgent} onChange={e => startFor(e.target.value)} data-testid="sig-for">
-                  <option value="">{forAgent ? "Pick an agent" : "Pick an agent to fill in their details"}</option>
-                  {me.agents.map(n => <option key={n} value={n}>{n}</option>)}
+                  <option value="" disabled>Pick an agent to fill in their details</option>
+                  {AGENTS.map(agent => <option key={agent.email} value={agent.email}>{agent.name}</option>)}
                 </select>
                 <span className="mt-1 block text-[13px] text-stone-500">Office only. Fills in that agent's name, cell, email and photo. Add their social links below.</span>
               </label>
@@ -168,7 +194,7 @@ export function SignaturePage() {
             <div className="mt-3 overflow-x-auto rounded-xl bg-white p-4 ring-1 ring-[#ebe5da]">
               <p className="mb-4 text-[14px] text-stone-500">Thanks, talk soon.</p>
               {/* biome-ignore lint/security/noDangerouslySetInnerHtml: built locally from escaped form values */}
-              <div ref={previewRef} data-testid="sig-preview" className="max-sm:[zoom:0.7]" dangerouslySetInnerHTML={{ __html: previewHtml }} />
+              <div data-testid="sig-preview" className="max-sm:[zoom:0.7]" dangerouslySetInnerHTML={{ __html: previewHtml }} />
             </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <button type="button" className={`${btnDark} min-h-12`} onClick={copyRich} data-testid="sig-copy">

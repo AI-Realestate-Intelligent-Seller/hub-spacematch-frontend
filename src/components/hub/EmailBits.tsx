@@ -1,12 +1,11 @@
 // Small shared pieces for the Emails page and the seller net sheet.
-import { useQuery } from "convex/react";
+import { useSession } from "@/auth/session";
 import { Check, Copy, ExternalLink, Mail } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { agentByEmail } from "@/lib/agents";
 import { type Signer, gmailLink, signature } from "@/lib/emailLibrary";
 import { TEAM_LINE } from "@/lib/hub";
-import { api } from "../../../convex/_generated/api";
 
 export const card = "rounded-2xl bg-white p-4 md:p-5 ring-1 ring-[#ebe5da]";
 export const inputCls = "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-[16px] outline-none focus:border-[#9C7434] focus:ring-2 focus:ring-[#9C7434]/20";
@@ -15,10 +14,13 @@ export const btnLight = "inline-flex items-center justify-center gap-2 rounded-x
 export const labelCls = "text-[14px] font-semibold text-stone-700";
 
 export function useSigner(): Signer {
-  const me = useQuery(api.hubMe.me);
-  const email = me?.email ?? "";
-  const agent = agentByEmail(email);
-  return { name: me?.name ?? "", phone: agent?.phone ?? TEAM_LINE, email: email.includes("@spacematchinc.com") ? email : "team@spacematchinc.com" };
+  const { user } = useSession();
+  const email = user?.email.toLowerCase() ?? "";
+  return {
+    name: user?.name ?? "",
+    phone: user?.phone?.trim() || agentByEmail(email)?.phone || TEAM_LINE,
+    email: email.endsWith("@spacematchinc.com") ? email : "team@spacematchinc.com",
+  };
 }
 
 const digits = (s: string) => s.replace(/[^\d]/g, "");

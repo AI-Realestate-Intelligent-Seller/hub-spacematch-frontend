@@ -60,13 +60,14 @@ runTest("Email signature maker", async helper => {
     await page.getByTestId("sig-preview").locator("table").first().waitFor();
     if ((await page.getByTestId("sig-name").inputValue()) !== "Jordan Test") throw new Error("details were not kept after reload");
     // Office login: start a signature for an agent. Their details and headshot fill in.
-    await page.getByTestId("sig-for").selectOption("Michael Kang");
+    await page.getByTestId("sig-for").selectOption({ label: "Michael Kang" });
     const p2 = page.getByTestId("sig-preview");
     await p2.getByText("Michael Kang").waitFor();
     const shot = p2.locator('img[alt="Michael Kang"]');
     await shot.waitFor();
     await page.waitForFunction(() => { const i = document.querySelector('[data-testid="sig-preview"] img[alt="Michael Kang"]') as HTMLImageElement | null; return !!i && i.complete && i.naturalWidth > 0; });
-    if (!(await shot.getAttribute("src"))?.endsWith("/media/sig/michael-kang.jpg")) throw new Error("agent headshot not used");
+    const photo = await shot.getAttribute("src");
+    if (!photo?.endsWith("/mailers/agents/michael-kang.jpg") && !photo?.includes("/api/v1/public/roster/headshot/")) throw new Error("agent headshot not used");
     const hb = await shot.boundingBox();
     if (!hb || Math.abs(hb.width - hb.height) > 1.5) throw new Error(`headshot is not round: ${hb?.width}x${hb?.height}`);
     if (!(await p2.innerText()).includes("michael@spacematchinc.com")) throw new Error("agent email not filled in");

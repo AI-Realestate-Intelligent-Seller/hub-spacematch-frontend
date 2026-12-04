@@ -1,22 +1,23 @@
 // B-Roll Library (Michael 2026-10-24): team B-roll for agents' own Reels — preview, download, Drive folder.
-import { useQuery } from "convex/react";
-import { ArrowLeft, Download, ExternalLink, Film, Loader2, Play, Search, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Clapperboard, Download, ExternalLink, Film, Loader2, Play, Search, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
-import { BROLL, BROLL_CATS, BROLL_DRIVE_URL, type BrollClip } from "@/lib/broll";
+import { useBrollCatalog, useBrollPreview, type BrollClip } from "@/lib/broll";
 import { useSaveVideo } from "@/lib/saveVideo";
 
-type Urls = Record<string, { url: string | null; size: number }>;
+const emptyClips: BrollClip[] = [];
 
 const mb = (n: number) => `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB`;
 
 function Tile({ c, onOpen }: { c: BrollClip; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} className="group text-left" data-testid="broll-tile">
-      <div className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-[#0A0A0A] ring-1 ring-[#ebe5da]">
-        <img src={`/media/broll/${c.cid}.jpg`} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+      <div className={`relative aspect-[9/16] overflow-hidden rounded-2xl bg-[#0A0A0A] ring-1 ring-[#ebe5da] ${c.available ? "" : "opacity-60"}`}>
+        {c.thumb
+          ? <img src={c.thumb} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+          : <Film aria-hidden className="absolute inset-0 m-auto size-9 text-[#D9BC8C]" />}
+        {!c.available && <span className="absolute inset-x-2 bottom-9 rounded-md bg-black/70 px-1.5 py-0.5 text-center text-[11px] font-semibold text-stone-200">{c.cat === "personal" ? "Making…" : "Coming soon"}</span>}
         <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100">
           <span className="flex size-11 items-center justify-center rounded-full bg-black/60 text-white"><Play className="size-5 fill-white" /></span>
         </div>
@@ -31,14 +32,15 @@ function Tile({ c, onOpen }: { c: BrollClip; onOpen: () => void }) {
   );
 }
 
-function Viewer({ c, src, onClose }: { c: BrollClip; src?: { url: string | null; size: number }; onClose: () => void }) {
+function Viewer({ c, driveUrl, onClose }: { c: BrollClip; driveUrl: string; onClose: () => void }) {
+  const { data: src, error } = useBrollPreview(c.available ? c.cid : null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   // Shared with Reel Studio: share sheet on phones (iPhone "Save Video"), file download on a computer.
-  const { state, pct, run } = useSaveVideo(src?.url, c.file, c.title);
+  const { state, pct, run } = useSaveVideo(src?.url, c.file, c.title, c.cid, src?.size);
   const busy = state === "loading";
   const go = () => run().catch(() => toast.error("Download failed. Try again, or use the Drive folder."));
   return (
@@ -46,9 +48,9 @@ function Viewer({ c, src, onClose }: { c: BrollClip; src?: { url: string | null;
       <div className="flex max-h-[100svh] w-full max-w-3xl flex-col gap-4 overflow-y-auto bg-[#0A0A0A] p-4 text-white sm:flex-row sm:rounded-3xl sm:p-5" onClick={e => e.stopPropagation()}>
         <div className="relative mx-auto w-[min(62vw,300px)] shrink-0 sm:w-[280px]">
           {src?.url ? (
-            <video key={c.cid} src={src.url} poster={`/media/broll/${c.cid}.jpg`} className="aspect-[9/16] w-full rounded-2xl bg-black" autoPlay loop muted playsInline controls />
+            <video key={c.cid} src={src.url} className="aspect-[9/16] w-full rounded-2xl bg-black" autoPlay loop muted playsInline controls />
           ) : (
-            <div className="flex aspect-[9/16] w-full items-center justify-center rounded-2xl bg-stone-900 text-sm text-stone-400">Video is uploading…</div>
+            <div className="flex aspect-[9/16] w-full items-center justify-center rounded-2xl bg-stone-900 text-sm text-stone-400">{!c.available ? "This clip hasn't been added yet. Find it in the Drive folder." : error ? "Video is unavailable. Check the Drive folder." : "Loading video…"}</div>
           )}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -68,8 +70,14 @@ function Viewer({ c, src, onClose }: { c: BrollClip; src?: { url: string | null;
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
               {busy ? `Preparing…${pct ? ` ${pct}%` : ""}` : state === "ready" ? "Ready · tap to save" : `Download${src?.size ? ` · ${mb(src.size)}` : ""}`}
             </button>
-            <a href={BROLL_DRIVE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold"><ExternalLink className="size-4" /> Drive</a>
+            <a href={driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold"><ExternalLink className="size-4" /> Drive</a>
           </div>
+          {c.available && (
+            <Link to="/reels" className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold" data-testid="broll-use-in-reel">
+              <Clapperboard className="size-4" /> Use it in a Reel Studio order
+            </Link>
+          )}
+          {c.available && <p className="mt-1 text-[11px] text-stone-400">In Reel Studio, add a "Photo or clip" effect and pick "Choose from B-Roll Library"{c.green ? ". The green is removed for you." : "."}</p>}
           <p className="mt-2 text-[11px] text-stone-500">1080×1920 MP4 · {c.file}</p>
         </div>
       </div>
@@ -78,30 +86,32 @@ function Viewer({ c, src, onClose }: { c: BrollClip; src?: { url: string | null;
 }
 
 export function BrollPage() {
-  const me = useQuery(api.hubMe.me);
-  const rows = useQuery(api.broll.list);
+  const { data, error, reload } = useBrollCatalog();
+  const clips = data?.clips ?? emptyClips;
+  const categories = data?.categories ?? [];
+  const driveUrl = data?.driveUrl;
   const [sp, setSp] = useSearchParams();
   const cat = sp.get("cat") ?? "all";
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const urls: Urls = useMemo(() => Object.fromEntries((rows ?? []).map(r => [r.cid, { url: r.url, size: r.size }])), [rows]);
-  const myName = me?.name ?? "";
-  const agents = useMemo(() => [...new Set(BROLL.filter(c => c.agent).map(c => c.agent as string))].sort(), []);
-  const [agent, setAgent] = useState<string>("");
-  const who = agent || (agents.includes(myName) ? myName : "");
+  // "Your name & end card" are made for each agent from their profile; refresh until they're ready.
+  const making = data?.personal === "making";
+  useEffect(() => {
+    if (!making) return;
+    const t = setInterval(reload, 10_000);
+    return () => clearInterval(t);
+  }, [making, reload]);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return BROLL.filter(c => {
+    return clips.filter(c => {
       if (cat !== "all" && c.cat !== cat) return false;
-      if (c.agent && who && c.agent !== who) return false;
-      if (c.agent && !who && cat !== "personal") return false;
       if (s && !`${c.title} ${c.desc} ${c.use}`.toLowerCase().includes(s)) return false;
       return true;
     });
-  }, [cat, q, who]);
-  const openClip = BROLL.find(c => c.cid === open);
-  const newCount = BROLL.filter(c => c.isNew).length;
+  }, [cat, clips, q]);
+  const openClip = clips.find(c => c.cid === open);
+  const newCount = clips.filter(c => c.isNew).length;
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-5 lg:px-6">
@@ -110,10 +120,10 @@ export function BrollPage() {
         <div className="text-[10px] font-semibold tracking-[0.25em] text-[#D9BC8C]">FOR YOUR REELS</div>
         <h1 className="mt-1 font-serif text-3xl font-bold">B-Roll Library</h1>
         <p className="mt-2 max-w-2xl text-sm text-stone-300">
-          {BROLL.length} branded clips ({newCount} new) to cut to while you talk: title cards, your own name bar and end card, seller and buyer plans, team stats, areas, the Hub app and more. All 1080×1920, ready for Instagram, TikTok and YouTube Shorts.
+          {clips.length} branded clips ({newCount} new) to cut to while you talk: title cards, your own name bar and end card, seller and buyer plans, team stats, areas, the Hub app and more. All 1080×1920, ready for Instagram, TikTok and YouTube Shorts.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a href={BROLL_DRIVE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#D9BC8C] px-4 py-2.5 text-sm font-bold text-black"><Film className="size-4" /> Open the Drive folder</a>
+          {driveUrl && <a href={driveUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-[#D9BC8C] px-4 py-2.5 text-sm font-bold text-black"><Film className="size-4" /> Open the Drive folder</a>}
         </div>
         <ul className="mt-4 grid gap-1.5 text-[13px] text-stone-400 sm:grid-cols-3">
           <li><Sparkles className="mr-1 inline size-3.5 text-[#D9BC8C]" />Cut away for 2–4 seconds when you mention the thing on screen.</li>
@@ -128,7 +138,7 @@ export function BrollPage() {
           <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search: sold, buyer, CMA, open house…" className="h-11 w-full rounded-xl bg-white pl-9 pr-3 text-[15px] ring-1 ring-[#ebe5da] outline-none focus:ring-[#9C7434]" data-testid="broll-search" />
         </div>
         <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
-          {[{ key: "all", label: "All" }, ...BROLL_CATS].map(c => (
+          {[{ key: "all", label: "All" }, ...categories].map(c => (
             <button key={c.key} type="button" onClick={() => setSp(c.key === "all" ? {} : { cat: c.key }, { replace: true })}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm ${cat === c.key ? "bg-[#9C7434] text-white" : "bg-white text-stone-600 ring-1 ring-[#ebe5da]"}`}>
               {c.label}
@@ -137,18 +147,14 @@ export function BrollPage() {
         </div>
       </div>
 
-      {(cat === "personal" || cat === "all") && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 ring-1 ring-[#ebe5da]">
-          <span className="text-sm font-semibold">Your name bar &amp; end card:</span>
-          <select value={who} onChange={e => setAgent(e.target.value)} className="h-9 rounded-lg bg-[#F7F5F1] px-2 text-sm ring-1 ring-[#ebe5da]" data-testid="broll-agent">
-            <option value="">{cat === "personal" ? "Everyone" : "Pick your name"}</option>
-            {agents.map(a => <option key={a} value={a}>{a}</option>)}
-          </select>
-          <span className="text-xs text-stone-500">Not on the list? Use Suggest a fix and we'll make yours.</span>
+      {making && (cat === "personal" || cat === "all") && (
+        <div className="mt-2 flex items-center gap-2 rounded-2xl bg-white p-3 text-sm ring-1 ring-[#ebe5da]" role="status" data-testid="broll-me">
+          <Loader2 className="size-4 animate-spin text-[#9C7434]" />
+          Making your name bar &amp; end card for <b>{data?.name}</b> from your profile. This takes about a minute.
         </div>
       )}
 
-      {BROLL_CATS.filter(g => cat === "all" || g.key === cat).map(g => {
+      {categories.filter(g => cat === "all" || g.key === cat).map(g => {
         const items = list.filter(c => c.cat === g.key);
         if (!items.length) return null;
         return (
@@ -160,8 +166,10 @@ export function BrollPage() {
           </section>
         );
       })}
-      {!list.length && <p className="mt-10 text-center text-sm text-stone-500">No clips match that search.</p>}
-      {openClip && <Viewer c={openClip} src={urls[openClip.cid]} onClose={() => setOpen(null)} />}
+      {error && <button type="button" onClick={reload} className="mt-4 text-sm underline">Could not load clips. Try again</button>}
+      {!data && !error && <p role="status" className="mt-4 text-sm">Loading clips…</p>}
+      {data && !list.length && <p className="mt-10 text-center text-sm text-stone-500">No clips match that search.</p>}
+      {openClip && driveUrl && <Viewer key={openClip.cid} c={openClip} driveUrl={driveUrl} onClose={() => setOpen(null)} />}
     </div>
   );
 }
