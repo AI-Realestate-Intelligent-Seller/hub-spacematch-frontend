@@ -1,4 +1,3 @@
-import { useMutation, useQuery } from "convex/react";
 import QRCode from "qrcode";
 import {
   ArrowRight, Check, CheckCircle2, Copy, Eye, GraduationCap, Home, KeyRound, Loader2, Mail, MessageSquare, MonitorPlay,
@@ -8,9 +7,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { apiErrorMessage } from "@/lib/apiData";
+import { completeWhyTutorial, createWhyLink, setWhyChannel, useWhyOverview, useWhyTeam, type WhyOverview } from "@/lib/whyApi";
 import { SECTION_NAMES, type WhyPath } from "@/lib/whyContent";
-import { WHY_QUIZ } from "../../convex/whyDefs";
-import { api } from "../../convex/_generated/api";
 
 const LIVE_MS = 60_000;
 const base = () =>
@@ -57,20 +56,21 @@ const TUTORIAL = [
   },
 ];
 
-function Tutorial({ slug, onDone }: { slug: string; onDone: () => void }) {
+function Tutorial({ slug, quiz: WHY_QUIZ, onDone }: { slug: string; quiz: WhyOverview["quiz"]; onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<number[]>(WHY_QUIZ.map(() => -1));
   const [wrong, setWrong] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const complete = useMutation(api.whyLinks.completeTutorial);
   const quiz = step === TUTORIAL.length;
   const cur = TUTORIAL[step];
   const submit = async () => {
     setBusy(true);
     try {
-      const r = await complete({ answers });
+      const r = await completeWhyTutorial(answers);
       if (r.ok) { toast.success("You're set. Your link is unlocked."); onDone(); }
       else setWrong(r.wrong);
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
     } finally { setBusy(false); }
   };
   return (
@@ -138,14 +138,9 @@ function Tutorial({ slug, onDone }: { slug: string; onDone: () => void }) {
 
 // ---------- page ----------
 export function WhyToolPage() {
-  const me = useQuery(api.hubMe.me);
-  const tut = useQuery(api.whyLinks.tutorial);
-  const [agentName, setAgentName] = useState<string | undefined>(undefined);
-  const data = useQuery(api.whyLinks.mine, tut?.done ? { agentName } : "skip");
-  const preview = useQuery(api.whyLinks.mine, tut && !tut.done ? { agentName } : "skip");
-  const team = useQuery(api.whyLinks.team, me?.isStaff ? {} : "skip");
-  const create = useMutation(api.whyLinks.create);
-  const setChannel = useMutation(api.whyLinks.setChannel);
+  const [as, setAs] = useState<string | undefined>(undefined);
+  const { data, error, reload } = useWhyOverview(as);
+  const { data: team } = useWhyTeam(!!data?.isStaff);
   const [name, setName] = useState("");
   const [path, setPath] = useState<WhyPath>("sell");
   const [phone, setPhone] = useState("");
@@ -155,8 +150,8 @@ export function WhyToolPage() {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 15_000); return () => clearInterval(t); }, []);
 
-  const agentFirst = (data?.agentName ?? me?.agentName ?? "").split(" ")[0];
-  const slug = data?.slug ?? preview?.slug ?? "";
+  const agentFirst = (data?.agent.name ?? "").split(" ")[0];
+  const slug = data?.agent.slug ?? "";
 
   const message = (url: string) =>
     `Hi ${name.trim() || "there"}, it's ${agentFirst} with SpaceMatch. Here's the page I mentioned. It takes 2 minutes and shows how we'd handle ${path === "buy" ? "your search" : path === "both" ? "your sale and your next purchase" : "your sale"}: ${url}`;
@@ -167,7 +162,7 @@ export function WhyToolPage() {
     // Safari blocks window.open after an await, so open the tab first for "present".
     const tab = channel === "present" ? window.open("about:blank", "_blank") : null;
     try {
-      const r = await create({ agentName, prospectName: name.trim(), path, channel });
+      const r = await createWhyLink({ as, prospectName: name.trim(), path, channel });
       const url = linkUrl(r.slug, r.token);
       if (channel === "text") {
         window.location.href = `sms:${phone.replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(message(url))}`;
@@ -185,25 +180,32 @@ export function WhyToolPage() {
       setName(""); setPhone(""); setEmail("");
     } catch (e) {
       tab?.close();
-      const m = String((e as Error).message ?? e);
-      toast.error(/Uncaught Error: ([^\n]+)/.exec(m)?.[1] ?? "Couldn't create the link");
+      toast.error(apiErrorMessage(e) || "Couldn't create the link");
     } finally { setBusy(false); }
   };
 
   const live = useMemo(() => (data?.links ?? []).filter(l => l.lastSeenAt && Date.now() - l.lastSeenAt < LIVE_MS), [data]);
 
-  if (!me || !tut) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>;
+  if (error && !data) {
+    return (
+      <div className="mx-auto max-w-xl py-10 text-center">
+        <p className="text-[17px] text-stone-700">{apiErrorMessage(error)}</p>
+        <button type="button" onClick={() => void reload()} className="mt-4 rounded-xl bg-[#0A0A0A] px-5 py-3 text-[16px] font-semibold text-white">Try again</button>
+      </div>
+    );
+  }
+  if (!data) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-stone-400" /></div>;
 
-  const picker = me.isStaff && me.agents.length > 0 && (
+  const picker = data.isStaff && data.agents.length > 0 && (
     <label className="block">
       <span className="text-[15px] font-semibold text-stone-700">Send as</span>
-      <select value={agentName ?? data?.agentName ?? preview?.agentName ?? ""} onChange={e => setAgentName(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-[16px]" aria-label="Send as">
-        {me.agents.map(n => <option key={n}>{n}</option>)}
+      <select value={data.agent.email} onChange={e => setAs(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-[16px]" aria-label="Send as">
+        {data.agents.map(a => <option key={a.email} value={a.email}>{a.name}</option>)}
       </select>
     </label>
   );
 
-  if (!tut.done) return <div className="py-2"><Tutorial slug={slug || "michael-kang"} onDone={() => {}} /></div>;
+  if (!data.tutorial.done) return <div className="py-2"><Tutorial slug={slug} quiz={data.quiz} onDone={() => void reload()} /></div>;
 
   const inputCls = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-[17px] outline-none focus:border-[#9C7434] focus:ring-2 focus:ring-[#9C7434]/20";
 
@@ -261,7 +263,7 @@ export function WhyToolPage() {
 
       <section>
         <h2 className="font-display mb-3 text-[24px] font-semibold">Links you've sent</h2>
-        {!data ? <Loader2 className="size-5 animate-spin text-stone-400" /> : data.links.length === 0 ? (
+        {data.links.length === 0 ? (
           <p className="rounded-2xl bg-white p-5 text-[16px] text-stone-600 ring-1 ring-[#ebe5da]">Nothing sent yet. Your next call is the perfect time.</p>
         ) : (
           <ul className="space-y-2" data-testid="why-links">
@@ -285,7 +287,7 @@ export function WhyToolPage() {
                     </div>
                   )}
                   <div className="mt-2 flex gap-3 text-[14px]">
-                    <button type="button" onClick={async () => { await navigator.clipboard.writeText(linkUrl(data.slug, l.token)).catch(() => {}); setChannel({ token: l.token, channel: l.channel }); toast.success("Link copied"); }} className="flex items-center gap-1 font-semibold text-[#9C7434]"><Copy className="size-3.5" /> Copy link</button>
+                    <button type="button" onClick={async () => { await navigator.clipboard.writeText(linkUrl(data.agent.slug, l.token)).catch(() => {}); void setWhyChannel(l.token, l.channel).catch(() => {}); toast.success("Link copied"); }} className="flex items-center gap-1 font-semibold text-[#9C7434]"><Copy className="size-3.5" /> Copy link</button>
                     {l.requestedAt && <Link to="/inbox" className="flex items-center gap-1 font-semibold text-[#9C7434]"><Send className="size-3.5" /> Open in Inbox</Link>}
                   </div>
                 </li>

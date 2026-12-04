@@ -235,10 +235,11 @@ export async function buildMailers(i: BuildInput): Promise<Uint8Array> {
   // Agents added on the Team roster screen: license # and uploaded square JPG headshot (absolute URL).
   const live = AGENTS.find(a => agentSlug(a.name) === slug);
   const info = agents[slug] ?? (live?.added ? { name: live.name, lic: live.lic ?? "" } : undefined);
-  const photoPath = live?.photo ?? (agents[slug] ? `/mailers/agents/${slug}.jpg` : null);
+  const bundledPhoto = agents[slug] ? `/mailers/agents/${slug}.jpg` : null;
+  const photoPath = live?.photo ?? bundledPhoto;
   const [base, photo, ...fontBytes] = await Promise.all([
     load(`/mailers/${i.design}.pdf`),
-    photoPath ? load(photoPath).catch(() => null) : Promise.resolve(null), // opaque JPG: no soft mask in print PDFs
+    photoPath ? load(photoPath).catch(() => bundledPhoto && bundledPhoto !== photoPath ? load(bundledPhoto).catch(() => null) : null) : Promise.resolve(null),
     ...["Playfair-400", "Playfair-400i", "Mada-300", "Mada-400", "Mada-500", "Mada-600"].map(f => load(`/mailers/fonts/${f}.ttf`)),
   ]);
   const doc = await PDFDocument.create();
@@ -246,13 +247,13 @@ export async function buildMailers(i: BuildInput): Promise<Uint8Array> {
   const keys = ["pf", "pf-i", "m300", "m400", "m500", "m600"] as const;
   const fonts = Object.fromEntries(await Promise.all(keys.map(async (k, n) => [k, await doc.embedFont(fontBytes[n], { subset: true })] as const)));
   const pages = await doc.embedPdf(base, [0, 1]);
-  const img = photo ? await doc.embedJpg(photo) : null;
+  const img = photo ? await (photo[0] === 137 ? doc.embedPng(photo) : doc.embedJpg(photo)).catch(() => null) : null;
   const W = pages[0].width, H = pages[0].height;
 
   const first = i.agent.name.split(" ")[0];
   const agentVals: Record<string, string> = {
     name: i.agent.name, first, phone: i.agent.phone, email: i.agent.email,
-    licLine: licLine(i.agent.name, info?.lic ?? ""),
+    licLine: licLine(i.agent.name, live?.lic || info?.lic || ""),
     brokerLine: `${mailBrokerage()} · ${MAIL_OFFICE} · Office ${MAIL_PHONE} · spacematchinc.com`,
   };
   const fill = (tpl: string, h: Household) => {

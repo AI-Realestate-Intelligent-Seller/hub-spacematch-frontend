@@ -139,10 +139,10 @@ export const sellerListsApi = {
 };
 
 /** Public QR landing (/v/<code>): no sign-in. */
-export type MailerLanding = { code: string; propAddr: string; propShort: string; replied: boolean; design: string; agent: { name: string; phone: string; email: string; slug: string } };
+export type MailerLanding = { code: string; propAddr: string; propShort: string; replied: boolean; design: string; askAddress?: boolean; agent: { name: string; phone: string; email: string; slug: string } };
 export const mailerPublicApi = {
   scan: (code: string, repeat: boolean) => apiGet<MailerLanding>(`/public/mailers/${enc(code)}${repeat ? "?repeat=1" : ""}`),
-  reply: (code: string, body: { fullName: string; email: string; phone: string; timeline: string; want: string; notes?: string; website?: string }) =>
+  reply: (code: string, body: { fullName: string; email: string; phone: string; timeline: string; want: string; notes?: string; propAddr?: string; website?: string }) =>
     apiSend<{ ok: boolean }>("POST", `/public/mailers/${enc(code)}/reply`, body, false),
 };
 

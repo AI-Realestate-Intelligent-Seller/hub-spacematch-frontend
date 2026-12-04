@@ -48,7 +48,7 @@ export const unknownFields = (s: string) => [...s.matchAll(/\{([^{}]*)\}/g)].map
 const enc = encodeURIComponent;
 
 export const emailTemplatesApi = {
-  overview: () => apiGet<TemplatesOverview>("/email-templates"),
+  overview: (section?: "library" | "mine" | "review" | "rate") => apiGet<TemplatesOverview>(`/email-templates${section ? `?section=${section}` : ""}`),
   create: (input: TemplateInput) => apiSend<EmailTemplate>("POST", "/email-templates", input),
   update: (id: string, input: TemplateInput) => apiSend<EmailTemplate>("PUT", `/email-templates/${enc(id)}`, input),
   remove: (id: string) => apiSend<{ ok: true }>("DELETE", `/email-templates/${enc(id)}`),

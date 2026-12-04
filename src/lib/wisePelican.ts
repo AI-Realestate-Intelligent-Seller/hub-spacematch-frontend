@@ -5,7 +5,7 @@
 // One QR per mailing → /v/<wpCode>; the landing page asks for the property address.
 import QRCode from "qrcode";
 import { AGENTS, agentSlug } from "@/lib/agents";
-import { MAIL_OFFICE, MAIL_PHONE, type DesignId, type MailerAgent, licLine, mailBrokerage } from "@/lib/mailerBuilder";
+import { DESIGNS, MAIL_OFFICE, MAIL_PHONE, type DesignId, type MailerAgent, licLine, mailBrokerage } from "@/lib/mailerBuilder";
 
 export type WpKind = DesignId | "back";
 
@@ -73,7 +73,8 @@ export async function buildWisePelicanPng(i: WpInput): Promise<Blob> {
   zonesCache ??= fetch("/mailers/wp/zones.json").then(r => r.json());
   agentsCache ??= fetch("/mailers/agents.json").then(r => r.json());
   const slug = agentSlug(i.agent.name);
-  const [zones, agents, base] = await Promise.all([zonesCache, agentsCache, loadImage(`/mailers/wp/${i.kind}.jpg`), loadFonts()]);
+  const [zones, agents, base] = await Promise.all([zonesCache, agentsCache, loadImage(`/mailers/wp/${i.kind}.jpg`).catch(() => null), loadFonts()]);
+  if (!base || !zones[i.kind]) return buildFallback(i, AGENTS.find(a => agentSlug(a.name) === slug)?.lic ?? agents[slug]?.lic ?? "");
   const pg = zones[i.kind];
   // Agents added on the Team roster screen: license # + uploaded headshot.
   const live = AGENTS.find(a => agentSlug(a.name) === slug);
@@ -135,7 +136,49 @@ export async function buildWisePelicanPng(i: WpInput): Promise<Blob> {
       else for (const ch of t) { ctx.fillText(ch, x, y); x += ctx.measureText(ch).width + space; }
     }
   }
+  return pngWithDpi(canvas);
+}
+
+async function pngWithDpi(canvas: HTMLCanvasElement) {
   const blob = await new Promise<Blob | null>(r => canvas.toBlob(r, "image/png"));
   if (!blob) throw new Error("Couldn't create the image");
   return withDpi(blob);
+}
+
+// Some deployments have the original artwork pack. Keep exports available when only the
+// standard postcard artwork is bundled by laying out the same offer, brand and tracked QR.
+async function buildFallback(i: WpInput, license: string) {
+  const back = i.kind === "back";
+  const canvas = document.createElement("canvas");
+  canvas.width = back ? 1200 : 2550;
+  canvas.height = back ? 1500 : 1650;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("This browser can't draw images");
+  const text = (value: string, x: number, y: number, width: number, font: string, color: string) => {
+    ctx.fillStyle = color;
+    ctx.font = font;
+    ctx.fillText(value, x, y, width);
+  };
+  const gold = "#D9BC8C";
+  ctx.fillStyle = "#0A0A0A";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(42, 42, canvas.width - 84, canvas.height - 84);
+  const logo = await loadImage("/logo-white.png");
+  ctx.drawImage(logo, 105, 100, 570, 142);
+  const design = DESIGNS.find(d => d.id === i.kind);
+  const title = back ? "Your SpaceMatch agent" : design?.title ?? "Your private home value";
+  const width = back ? 990 : 2150;
+  text(title, 105, 440, width, `${back ? 83 : 106}px WpPF`, "#FFF");
+  if (design?.offer) text(design.offer, 105, 565, width, "62px WpMada", gold);
+  const qr = await loadImage(await QRCode.toDataURL(`${i.baseUrl}${i.code}`, { width: 400, margin: 4, errorCorrectionLevel: "M" }));
+  ctx.drawImage(qr, 105, back ? 520 : 670, 400, 400);
+  const detailsY = back ? 1030 : 810;
+  const detailsX = back ? 105 : 570;
+  [
+    i.agent.name, `${i.agent.phone}  ·  ${i.agent.email}`, licLine(i.agent.name, license),
+    `${MAIL_OFFICE}  ·  ${MAIL_PHONE}`, mailBrokerage(),
+  ].forEach((line, n) => text(line, detailsX, detailsY + n * (back ? 75 : 100), back ? 990 : 1750, `${n === 0 ? 64 : 42}px WpMada`, n === 0 ? gold : "#FFF"));
+  return pngWithDpi(canvas);
 }

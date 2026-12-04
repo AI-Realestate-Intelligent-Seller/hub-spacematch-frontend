@@ -1,4 +1,4 @@
-import { Loader2, UserRound } from "lucide-react";
+import { ExternalLink, Loader2, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSession } from "@/auth/session";
@@ -40,6 +40,8 @@ export function ProfileCard() {
   useEffect(() => setForm(initial()), [user]);
 
   if (!user) return null;
+  const whySlug = user.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  const showsOnPage = user.role === "agent" || user.role === "admin";
   const dirty = JSON.stringify(form) !== JSON.stringify(initial());
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }));
   const orNull = (v: string) => (v.trim() ? v.trim() : null);
@@ -55,10 +57,10 @@ export function ProfileCard() {
       <CardContent>
         <div className="mb-5 flex flex-wrap items-center gap-4 border-b pb-5">
           <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">
-            {headshot ? <img src={headshot} alt="Your CMA headshot" className="size-full object-cover" onError={() => setHeadshot(null)} /> : <UserRound className="size-8" aria-hidden />}
+            {headshot ? <img src={headshot} alt="Your headshot" className="size-full object-cover" onError={() => setHeadshot(null)} /> : <UserRound className="size-8" aria-hidden />}
           </div>
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="profile-cma-headshot">CMA report headshot</Label>
+            <Label htmlFor="profile-cma-headshot">Headshot</Label>
             <Input id="profile-cma-headshot" type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={async e => {
               const file = e.currentTarget.files?.[0];
               e.currentTarget.value = "";
@@ -72,17 +74,25 @@ export function ProfileCard() {
               try {
                 const { url } = await usersApi.uploadCmaHeadshot(file);
                 setHeadshot(url);
-                toast.success("CMA headshot saved");
+                toast.success("Headshot saved");
               } catch (err) {
                 setPhotoError(authErrorMessage(err, "Could not upload your headshot."));
               } finally {
                 setUploading(false);
               }
             }} />
-            <p className="text-xs text-muted-foreground" role="status">{uploading ? "Uploading headshot…" : "JPEG, PNG or WebP up to 3 MB. Used in your CMA reports."}</p>
+            <p className="text-xs text-muted-foreground" role="status">{uploading ? "Uploading headshot…" : "JPEG, PNG or WebP up to 3 MB. Shown on your Why SpaceMatch page, business card, reel end card and CMA reports."}</p>
             {photoError && <p className="text-sm text-destructive" role="alert">{photoError}</p>}
           </div>
         </div>
+        {showsOnPage && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
+            <span className="text-muted-foreground">Your phone, title, license no., bio and headshot appear on your Why SpaceMatch page.</span>
+            <a href={`/m/${whySlug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-foreground underline">
+              See my page <ExternalLink className="size-3.5" />
+            </a>
+          </div>
+        )}
         <form
           className="space-y-4"
           onSubmit={async e => {
@@ -137,7 +147,7 @@ export function ProfileCard() {
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="profile-bio">Bio</Label>
-              <Textarea id="profile-bio" value={form.bio} onChange={set("bio")} maxLength={2000} rows={4} placeholder="A few lines about you" />
+              <Textarea id="profile-bio" value={form.bio} onChange={set("bio")} maxLength={2000} rows={4} placeholder="A few lines about you. The first paragraph leads the “Meet you” section of your Why SpaceMatch page." />
             </div>
           </div>
           {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}

@@ -1,4 +1,3 @@
-import { formsApi } from "@/lib/formsApi";
 import { hasConvexDeployment } from "@/auth/convexClient";
 import { useCurrentUser, useSession } from "@/auth/session";
 import { useMutation, useQuery } from "convex/react";
@@ -22,7 +21,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "../../convex/_generated/api";
-import { type ReelConfigResult, useReelConfig } from "@/lib/reelStudioApi";
+import { useReelConfig } from "@/lib/reelStudioApi";
 import { useApiData } from "@/lib/apiData";
 import { adOrdersApi } from "@/lib/listingsApi";
 import { sellerListsApi } from "@/lib/sellerListsApi";
@@ -40,11 +39,6 @@ import {
 // 5 areas (Michael 2026-10-29): Today · Clients · Listings · Marketing · Learn.
 // Pages inside an area show as chips under the header with a one-line purpose.
 const NAV = AREAS;
-
-function useInboxBadge() {
-  const c = useApiData("forms:counts", formsApi.counts, { pollMs: 30_000 }).data;
-  return c?.newCount ?? 0;
-}
 
 // Adoption scoreboard: one tiny ping per Hub area per 30 min (no AI, no credits).
 const lastPing = new Map<string, number>();
@@ -66,12 +60,14 @@ function useAdoptionPing(path: string) {
   }, [path, ping]);
 }
 
-function UserMenu({ reelConfig }: { reelConfig: ReelConfigResult["data"] }) {
+function UserMenu() {
+  const [open, setOpen] = useState(false);
+  const { data: reelConfig } = useReelConfig(open);
   const user = useCurrentUser(); // new backend session
-  const me = useQuery(api.hubMe.me);
-  const adPending = useApiData("ad-orders:config", () => adOrdersApi.config(), { pollMs: 120_000 }).data?.pending ?? 0; // new backend
+  const me = useQuery(api.hubMe.me, open && hasConvexDeployment ? {} : "skip");
+  const adPending = useApiData(open ? "ad-orders:config" : null, () => adOrdersApi.config(), { pollMs: 120_000 }).data?.pending ?? 0; // new backend
   const reelConfirm = reelConfig?.toConfirm ?? 0;
-  const listConfirm = useApiData("seller-lists:config:", () => sellerListsApi.config(), { pollMs: 120_000 }).data?.toConfirm ?? 0; // new backend
+  const listConfirm = useApiData(open ? "seller-lists:config:" : null, () => sellerListsApi.config(), { pollMs: 120_000 }).data?.toConfirm ?? 0; // new backend
   const { signOut } = useSession(); // new backend: clears the session cookie
   const [large, setLarge] = useState(() => document.documentElement.classList.contains("text-large"));
   const toggleLarge = () => {
@@ -81,7 +77,7 @@ function UserMenu({ reelConfig }: { reelConfig: ReelConfigResult["data"] }) {
     setLarge(next);
   };
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger aria-label="Account menu" className="size-9 rounded-full border-2 border-[#D9BC8C] bg-[#1c1a17] text-[#D9BC8C] text-sm font-semibold outline-none">
         {me?.initials ||
           user?.name
@@ -161,7 +157,7 @@ function UserMenu({ reelConfig }: { reelConfig: ReelConfigResult["data"] }) {
           <Link to="/feedback"><Lightbulb className="size-4" /> Suggest a fix</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/settings"><Settings className="size-4" /> Settings</Link>
+          <Link to="/profile"><Settings className="size-4" /> Profile & settings</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={e => { e.preventDefault(); toggleLarge(); }}>
           <Type className="size-4" /> Larger text
@@ -236,8 +232,7 @@ function BackBar({ path }: { path: string }) {
 }
 
 export function AppLayout() {
-  const reelConfig = useReelConfig();
-  const badge = useInboxBadge();
+  const [badge, setInboxBadge] = useState(0);
   const path = useLocation().pathname;
   useAdoptionPing(path);
   // My tools on Home: count which tools this phone opens (localStorage only).
@@ -273,7 +268,7 @@ export function AppLayout() {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto"><UserMenu reelConfig={reelConfig.data} /></div>
+          <div className="ml-auto"><UserMenu /></div>
         </div>
       </header>
 
@@ -281,7 +276,7 @@ export function AppLayout() {
 
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-4 lg:px-6 md:pb-12">
         <BackBar path={path} />
-        <Outlet context={reelConfig} />
+        <Outlet context={setInboxBadge} />
       </main>
 
       {/* Phone tab bar — feels like a native app once added to the home screen */}

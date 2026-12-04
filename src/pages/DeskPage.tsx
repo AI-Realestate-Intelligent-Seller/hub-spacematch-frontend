@@ -1,10 +1,12 @@
-import { useAction, useMutation, useQuery } from "convex/react";
-import { CalendarCheck, CalendarClock, ChevronLeft, ClipboardPaste, Headset, Mail, MessageSquare, Phone, Plus, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { NEW_LEADS_EMAILS } from "../../convex/agentsData";
+import { useCurrentUser } from "@/auth/session";
+import { LoadError, Skeleton } from "@/components/hub/FormState";
+import { deskApi, type DeskLead } from "@/lib/deskApi";
+import { useApiData } from "@/lib/apiData";
+import { CalendarCheck, CalendarClock, ChevronLeft, ClipboardPaste, Headset, Mail, MessageSquare, Phone, Plus } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
-import type { Doc } from "../../convex/_generated/dataModel";
 import {
   type Busy,
   CLOSE_REASONS,
@@ -27,12 +29,9 @@ import {
 } from "../../convex/deskDefs";
 import { HoursEditor, RatingChip, StageChip, ago, errMsg, hoursSummary, input, label, typeLabel } from "@/components/hub/DeskBits";
 
-type Lead = Doc<"deskLeads">;
-type Board = NonNullable<ReturnType<typeof useBoard>>;
+type Lead = DeskLead;
+type Board = Awaited<ReturnType<typeof deskApi.board>>;
 type Agent = Board["agents"][number];
-type Avail = { busy: Record<string, Busy[]>; errors: Record<string, string>; checkedAt: number };
-
-const useBoard = () => useQuery(api.desk.board);
 
 const TABS = [
   { id: "vet", label: "To vet" },
@@ -55,27 +54,18 @@ const inTab = (l: Lead, tab: string, now: number) => {
 };
 
 export function DeskPage() {
-  const board = useBoard();
-  const me = useQuery(api.hubMe.me);
+  const me = useCurrentUser();
+  const staff = me?.role === "admin" || me?.role === "ops";
+  const { data: board, error, reload } = useApiData(staff ? "desk:board" : null, deskApi.board, { pollMs: 30_000 });
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "vet";
   const open = params.get("open");
-  const [avail, setAvail] = useState<Avail | null>(null);
-  const [availErr, setAvailErr] = useState("");
-  const fetchAvail = useAction(api.deskActions.availability);
   const now = Date.now();
 
-  const loadAvail = useCallback(() => {
-    setAvailErr("");
-    fetchAvail({ from: Date.now(), days: 8 })
-      .then(setAvail)
-      .catch(e => setAvailErr(errMsg(e)));
-  }, [fetchAvail]);
-
-  if (me && !me.isAdmin && !me.isOps) {
+  if (me && !staff) {
     return <p className="text-[15px] text-stone-700">The Lead Desk is for admins and ops. Your booked appointments are in <Link className="font-semibold text-[#7a5a26] underline" to="/appointments">My appointments</Link>.</p>;
   }
-  if (!board) return null;
+  if (!board) return error ? <LoadError error={error} onRetry={reload} what="the Lead Desk" /> : <Skeleton label="Loading Lead Desk" rows={3} />;
   const set = (k: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
     for (const [a, b] of Object.entries(k)) b === null ? p.delete(a) : p.set(a, b);
@@ -93,7 +83,7 @@ export function DeskPage() {
         <Headset className="size-7 text-[#9C7434]" />
         <h1 className="font-['Playfair_Display'] text-3xl font-bold">Lead Desk</h1>
         <span className="text-[15px] text-stone-600">Vet any lead, book an agent, track what happened.</span>
-        {me?.canNewLeads && <Link to="/new-leads" className="ml-auto rounded-xl bg-white px-4 py-2.5 text-[15px] font-semibold ring-1 ring-[#ebe5da]" data-testid="desk-new-leads">New Leads tracker</Link>}
+        {me?.email && NEW_LEADS_EMAILS.includes(me.email.toLowerCase()) && <Link to="/new-leads" className="ml-auto rounded-xl bg-white px-4 py-2.5 text-[15px] font-semibold ring-1 ring-[#ebe5da]" data-testid="desk-new-leads">New Leads tracker</Link>}
         <button type="button" onClick={() => set({ open: "new" })} className="flex items-center gap-1.5 rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-[15px] font-semibold text-white" data-testid="desk-new">
           <Plus className="size-4" /> New lead
         </button>
@@ -120,7 +110,7 @@ export function DeskPage() {
       ) : selected ? (
         <div>
           <BackLink onClick={() => set({ open: null })} />
-          <LeadDetail key={selected._id} lead={selected} board={board} avail={avail} availErr={availErr} loadAvail={loadAvail} />
+          <LeadDetail key={selected._id} lead={selected} board={board} />
         </div>
       ) : tab === "report" ? (
         <Report rows={board.rows} />
@@ -182,8 +172,8 @@ function LeadList({ rows, tab, onOpen }: { rows: Lead[]; tab: string; onOpen: (i
 
 // ── New / edit lead ───────────────────────────────────────────────────
 function LeadEditor({ lead, onSaved }: { lead?: Lead; onSaved: (id: string) => void }) {
-  const create = useMutation(api.desk.create);
-  const update = useMutation(api.desk.update);
+  const create = deskApi.create;
+  const update = deskApi.update;
   const [f, setF] = useState({
     source: lead?.source ?? "Office call",
     leadType: lead?.leadType ?? "seller",
@@ -276,14 +266,14 @@ function LeadEditor({ lead, onSaved }: { lead?: Lead; onSaved: (id: string) => v
 }
 
 // ── Lead detail ───────────────────────────────────────────────────────
-function LeadDetail({ lead: l, board, avail, availErr, loadAvail }: { lead: Lead; board: Board; avail: Avail | null; availErr: string; loadAvail: () => void }) {
+function LeadDetail({ lead: l, board }: { lead: Lead; board: Board }) {
   const [editing, setEditing] = useState(false);
   const [booking, setBooking] = useState(l.stage === "to_vet" || l.stage === "needs_agent");
-  const close = useMutation(api.desk.close);
-  const reopen = useMutation(api.desk.reopen);
-  const cancel = useMutation(api.desk.cancelBooking);
-  const outcome = useMutation(api.desk.staffOutcome);
-  const remove = useMutation(api.desk.remove);
+  const close = deskApi.close;
+  const reopen = deskApi.reopen;
+  const cancel = deskApi.cancelBooking;
+  const outcome = deskApi.staffOutcome;
+  const remove = deskApi.remove;
   const isOpen = l.stage === "booked" || l.stage === "accepted";
   const ended = isOpen && (l.apptStart ?? 0) + (l.apptMinutes ?? 60) * 60000 < Date.now();
   return (
@@ -324,7 +314,7 @@ function LeadDetail({ lead: l, board, avail, availErr, loadAvail }: { lead: Lead
             <p className="text-[15px]">{fmtWhen(l.apptStart ?? 0)} · {l.apptMinutes} min{l.apptLocation ? ` · ${l.apptLocation}` : ""}</p>
             <ul className="space-y-1 text-[15px] text-stone-700">
               <li>{l.stage === "accepted" ? `✅ ${l.agentName?.split(" ")[0]} accepted ${ago(l.respondedAt ?? 0)}` : l.stage === "booked" ? `⏳ Waiting for ${l.agentName?.split(" ")[0]} (booked ${ago(l.bookedAt)}${l.escalatedAt ? ", alert sent" : ""})` : l.stage === "needs_agent" ? `↩️ ${l.declineReason ?? "Needs a new agent"}` : l.outcome ? `Outcome: ${outcomeLabel(l.outcome)}${l.outcomeNote ? ` · ${l.outcomeNote}` : ""}` : ""}</li>
-              <li>{l.calendarEventId ? <>📅 On {l.agentName?.split(" ")[0]}'s Google Calendar{l.calendarLink ? <> · <a className="font-semibold text-[#7a5a26] underline" href={l.calendarLink} target="_blank" rel="noreferrer">open</a></> : null}</> : l.calendarError ? `📅 Calendar: ${l.calendarError}` : isOpen ? "📅 Adding to Google Calendar…" : null}</li>
+              <li>{l.calendarEventId ? <>📅 On {l.agentName?.split(" ")[0]}'s Google Calendar{l.calendarLink ? <> · <a className="font-semibold text-[#7a5a26] underline" href={l.calendarLink} target="_blank" rel="noreferrer">open</a></> : null}</> : l.calendarError ? `📅 Calendar: ${l.calendarError}` : null}</li>
               <li>{l.loftyLeadId ? <>🏠 In Lofty · <a className="font-semibold text-[#7a5a26] underline" href={`https://crm.lofty.com/admin/home/lead/detail/${l.loftyLeadId}`} target="_blank" rel="noreferrer">open lead</a></> : l.loftyError ? `🏠 Lofty: ${l.loftyError}` : null}</li>
               {l.textClient && <li>💬 Client texts: {Object.keys(l.texts ?? {}).filter(k => k !== "outcomeNudge").map(k => ({ confirm: "confirmation", r24: "24 h reminder", r2: "2 h reminder" })[k] ?? k).join(", ") || (l.stage === "accepted" ? "sending…" : "confirmation goes out when the agent accepts")}{l.textError ? ` · error: ${l.textError}` : ""}</li>}
             </ul>
@@ -364,7 +354,7 @@ function LeadDetail({ lead: l, board, avail, availErr, loadAvail }: { lead: Lead
 
       <div>
         {booking && l.stage !== "done" && l.stage !== "closed" ? (
-          <BookPanel lead={l} board={board} avail={avail} availErr={availErr} loadAvail={loadAvail} onDone={() => setBooking(false)} />
+          <BookPanel lead={l} board={board} onDone={() => setBooking(false)} />
         ) : null}
       </div>
     </div>
@@ -374,8 +364,8 @@ function LeadDetail({ lead: l, board, avail, availErr, loadAvail }: { lead: Lead
 // ── Book an agent ─────────────────────────────────────────────────────
 const words = (s: string) => (s.toLowerCase().match(/\b(\d{5}|[a-z]{4,})\b/g) ?? []).filter(w => !["chicago", "street", "avenue", "north", "south", "east", "west", "road", "drive", "unit"].includes(w));
 
-function BookPanel({ lead: l, board, avail, availErr, loadAvail, onDone }: { lead: Lead; board: Board; avail: Avail | null; availErr: string; loadAvail: () => void; onDone: () => void }) {
-  const book = useMutation(api.desk.book);
+function BookPanel({ lead: l, board, onDone }: { lead: Lead; board: Board; onDone: () => void }) {
+  const book = deskApi.book;
   const defKind = l.leadType === "seller" || l.leadType === "landlord" ? "listing" : "phone";
   const [kind, setKind] = useState(l.apptKind ?? defKind);
   const [minutes, setMinutes] = useState(l.apptMinutes ?? MEETING_KINDS.find(k => k.id === defKind)!.minutes);
@@ -383,14 +373,8 @@ function BookPanel({ lead: l, board, avail, availErr, loadAvail, onDone }: { lea
   const [slot, setSlot] = useState<number | null>(null);
   const [custom, setCustom] = useState("");
   const [location, setLocation] = useState(l.apptLocation ?? l.details.address ?? "");
-  const [textClient, setTextClient] = useState(l.textClient ?? !!l.phone);
   const [onlyMatch, setOnlyMatch] = useState(false);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!avail || Date.now() - avail.checkedAt > 5 * 60000) loadAvail();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const deskBusy = useMemo(() => {
     const m: Record<string, Busy[]> = {};
@@ -407,13 +391,14 @@ function BookPanel({ lead: l, board, avail, availErr, loadAvail, onDone }: { lea
     .map(a => {
       const lang = !!l.language && l.language !== "English" && a.languages.includes(l.language);
       const area = leadWords.some(w => a.areas.toLowerCase().includes(w));
-      const slots = openSlots({ hours: a.hours as Hours, busy: [...(avail?.busy[a.email] ?? []), ...(deskBusy[a.email] ?? [])], from: Date.now(), days: 8, minutes, now: Date.now() });
+      const slots = openSlots({ hours: a.hours as Hours, busy: deskBusy[a.email] ?? [], from: Date.now(), days: 8, minutes, now: Date.now() });
       return { a, lang, area, slots, score: (lang ? 2 : 0) + (area ? 1 : 0) };
     })
     .filter(x => !onlyMatch || x.score > 0)
     .sort((x, y) => y.score - x.score || x.a.lastBookedAt - y.a.lastBookedAt || x.a.name.localeCompare(y.a.name));
   const suggested = ranked.find(x => x.slots.length)?.a.email;
-  const chosen = ranked.find(x => x.a.email === agentEmail) ?? (agentEmail ? { a: board.agents.find(a => a.email === agentEmail)!, slots: [] as number[], lang: false, area: false, score: 0 } : undefined);
+  const selectedAgent = board.agents.find(a => a.email === agentEmail && a.active);
+  const chosen = ranked.find(x => x.a.email === agentEmail) ?? (selectedAgent ? { a: selectedAgent, slots: [] as number[] } : undefined);
   const byDay = new Map<string, number[]>();
   for (const s of chosen?.slots ?? []) byDay.set(fmtDay(s), [...(byDay.get(fmtDay(s)) ?? []), s]);
   const customMs = custom ? new Date(custom).getTime() : NaN; // datetime-local = device time (Chicago for the team)
@@ -422,8 +407,8 @@ function BookPanel({ lead: l, board, avail, availErr, loadAvail, onDone }: { lea
   const submit = () => {
     if (!chosen || !start) return toast.error("Pick an agent and a time");
     setBusy(true);
-    book({ id: l._id, agentEmail: chosen.a.email, apptStart: start, apptMinutes: minutes, apptKind: kind, apptLocation: kind === "listing" || kind === "showing" ? location : undefined, textClient })
-      .then(() => { toast.success(`Booked. ${chosen.a.name.split(" ")[0]} gets a calendar invite, email and push.`); onDone(); })
+    book({ id: l._id, agentEmail: chosen.a.email, apptStart: start, apptMinutes: minutes, apptKind: kind, apptLocation: kind === "listing" || kind === "showing" ? location : undefined })
+      .then(() => { toast.success(`Booked. ${chosen.a.name.split(" ")[0]} can respond from My appointments.`); onDone(); })
       .catch(e => toast.error(errMsg(e)))
       .finally(() => setBusy(false));
   };
@@ -455,9 +440,7 @@ function BookPanel({ lead: l, board, avail, availErr, loadAvail, onDone }: { lea
           {(leadWords.length > 0 || (l.language && l.language !== "English")) && (
             <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={onlyMatch} onChange={e => setOnlyMatch(e.target.checked)} className="accent-[#9C7434]" /> Only area/language matches</label>
           )}
-          <button type="button" onClick={loadAvail} className="ml-auto flex items-center gap-1 text-sm font-semibold text-[#7a5a26]"><RefreshCw className="size-3.5" /> {avail ? `Calendars checked ${ago(avail.checkedAt)}` : "Checking calendars…"}</button>
         </div>
-        {availErr && <p className="mb-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900">Couldn't read Google Calendars ({availErr}). Slots below only use agents' hours and Lead Desk bookings.</p>}
         <div className="max-h-[340px] space-y-1.5 overflow-y-auto pr-1" data-testid="agent-list">
           {ranked.map(({ a, lang, area, slots }) => (
             <button key={a.email} type="button" onClick={() => { setAgentEmail(a.email); setSlot(null); }}
@@ -467,7 +450,6 @@ function BookPanel({ lead: l, board, avail, availErr, loadAvail, onDone }: { lea
                 {a.email === suggested && <span className="rounded-full bg-[#9C7434] px-2 py-0.5 text-xs font-semibold text-white">Suggested</span>}
                 {lang && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-900">{l.language}</span>}
                 {area && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Area match</span>}
-                {avail?.errors[a.email] && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">calendar hidden</span>}
                 <span className="ml-auto text-xs text-stone-500">{a.booked30} booked in 30 d</span>
               </div>
               <div className="mt-0.5 text-sm text-stone-600">
@@ -499,17 +481,10 @@ function BookPanel({ lead: l, board, avail, availErr, loadAvail, onDone }: { lea
         </div>
       )}
 
-      {l.phone && (
-        <label className="flex items-start gap-2 text-[15px]">
-          <input type="checkbox" checked={textClient} onChange={e => setTextClient(e.target.checked)} className="mt-1 size-4 accent-[#9C7434]" data-testid="book-text" />
-          <span>Text the client from (773) 985-7153: a confirmation once the agent accepts, then reminders 24 h and 2 h before.</span>
-        </label>
-      )}
-
       <button type="button" disabled={busy || !chosen || !start} onClick={submit} className="w-full rounded-xl bg-[#9C7434] px-5 py-3 text-[16px] font-semibold text-white disabled:opacity-50" data-testid="book-submit">
         {chosen && start ? `Book ${chosen.a.name.split(" ")[0]} · ${fmtWhen(start)}` : "Pick an agent and a time"}
       </button>
-      <p className="text-sm text-stone-600">Booking sends the agent a Google Calendar invite, an email with Accept / Can't make it, and a push, and adds the lead to Lofty under them. No answer in 30 minutes → Cris, Anthony and Michael get an alert.</p>
+      <p className="text-sm text-stone-600">Booking appears in My appointments and queues an email to the agent. Check personal calendar availability with the agent before booking.</p>
     </div>
   );
 }
@@ -575,7 +550,7 @@ function AgentsTab({ agents }: { agents: Agent[] }) {
   const [edit, setEdit] = useState<string | null>(null);
   return (
     <div className="space-y-3" data-testid="desk-agents">
-      <p className="text-[15px] text-stone-600">Agents set their own hours in <b>My appointments</b>. You can edit them here too. Slots = inside these hours and free on their Google Calendar.</p>
+      <p className="text-[15px] text-stone-600">Agents set their own hours in <b>My appointments</b>. You can edit them here too. Suggested slots use these hours and existing Lead Desk bookings.</p>
       <div className="divide-y divide-[#efe9df] overflow-hidden rounded-2xl bg-white ring-1 ring-[#ebe5da]">
         {agents.map(a => (
           <div key={a.email} className="p-4">
@@ -620,7 +595,7 @@ export function ProfileFields({ hours, setHours, languages, setLanguages, areas,
 }
 
 function ProfileForm({ agent, onDone }: { agent: Agent; onDone: () => void }) {
-  const save = useMutation(api.desk.saveAgentProfile);
+  const save = deskApi.saveAgentProfile;
   const [hours, setHours] = useState<Hours>(agent.hours as Hours);
   const [languages, setLanguages] = useState<string[]>(agent.languages);
   const [areas, setAreas] = useState(agent.areas);
@@ -629,7 +604,7 @@ function ProfileForm({ agent, onDone }: { agent: Agent; onDone: () => void }) {
     <div className="mt-3 space-y-3 rounded-xl bg-[#F7F5F1] p-3">
       <ProfileFields hours={hours} setHours={setHours} languages={languages} setLanguages={setLanguages} areas={areas} setAreas={setAreas} />
       <label className="flex items-center gap-2 text-[15px]"><input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} className="size-4 accent-[#9C7434]" /> Takes Lead Desk appointments</label>
-      <button type="button" onClick={() => save({ email: agent.email, hours: hours as Record<string, number[] | null>, languages, areas, active }).then(() => { toast.success("Saved"); onDone(); }).catch(e => toast.error(errMsg(e)))} className="rounded-lg bg-[#0A0A0A] px-4 py-2 text-sm font-semibold text-white">Save</button>
+      <button type="button" onClick={() => save({ email: agent.email, hours, languages, areas, active }).then(() => { toast.success("Saved"); onDone(); }).catch(e => toast.error(errMsg(e)))} className="rounded-lg bg-[#0A0A0A] px-4 py-2 text-sm font-semibold text-white">Save</button>
     </div>
   );
 }

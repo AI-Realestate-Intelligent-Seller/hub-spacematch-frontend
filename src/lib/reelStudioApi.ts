@@ -300,11 +300,11 @@ export const cardHtml = (
     `/catalog/graphic?${new URLSearchParams({ template, animation, fields: JSON.stringify(fields), ...(style ? { style: JSON.stringify(style) } : {}) })}`,
   ).then(r => r.html);
 
-export const useReelCatalog = () =>
-  useApiData("reel-studio:catalog", () => get<ReelCatalog>("/catalog"));
+export const useReelCatalog = (enabled = true) =>
+  useApiData(enabled ? "reel-studio:catalog" : null, () => get<ReelCatalog>("/catalog"));
 
-export const useReelConfig = () =>
-  useApiData("reel-studio:config", () => get<StudioConfig>("/config"));
+export const useReelConfig = (enabled = true) =>
+  useApiData(enabled ? "reel-studio:config" : null, () => get<StudioConfig>("/config"));
 export type ReelConfigResult = ReturnType<typeof useReelConfig>;
 export const useReels = (as?: string) =>
   useApiData(
@@ -369,8 +369,9 @@ export const useReelAssets = (as?: string, enabled = true) =>
 export const useReelUploads = (
   kind: "media" | "audio" | "image",
   as?: string,
+  enabled = true,
 ) =>
-  useApiData(`reel-studio:uploads:${kind}:${as ?? ""}`, () =>
+  useApiData(enabled ? `reel-studio:uploads:${kind}:${as ?? ""}` : null, () =>
     get<ReelClip[]>(
       `/assets?kind=${kind}${as ? `&as=${encodeURIComponent(as)}` : ""}`,
     ),
@@ -381,8 +382,8 @@ export type MusicTrack = {
   mood: string;
   url: string;
 };
-export const useMusicTracks = () =>
-  useApiData("reel-studio:music", () => get<MusicTrack[]>("/music"));
+export const useMusicTracks = (enabled = true) =>
+  useApiData(enabled ? "reel-studio:music" : null, () => get<MusicTrack[]>("/music"));
 export type Soundtrack =
   | { source: "library"; track: string; volume: number }
   | { source: "upload"; asset: string; volume: number };

@@ -5,7 +5,7 @@ import {
   ArrowDown, ArrowUp, Captions, Play, Receipt, RefreshCw, Send, Sparkles, Upload, Wallet, X, XCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useOutletContext, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import {
   CLIP_ROLES, DEFAULT_OPTIONS, EXTRA_REVISION_PRICE, FORMATS, LENGTHS, PACES, PALETTES,
@@ -351,7 +351,7 @@ function TabLoading({ label }: { label: string }) {
   </div>;
 }
 
-function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: boolean; onPlaced: () => void }) {
+function NewReel({ as, testPayment, onPlaced, studio }: { as?: string; testPayment: boolean; onPlaced: () => void; studio: NonNullable<ReelConfigResult["data"]> }) {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const { data: vids, reload: refreshDrive, error: driveError } = useReelDrive(as, libraryOpen);
   const { data: freeInfo, error: freeError, reload: reloadFree } = useReelFree(as, !testPayment);
@@ -361,10 +361,29 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   const [o, setO] = useState<ReelOptions>({ ...DEFAULT_OPTIONS, music: "none", broll: ["none"] });
   const [picked, setPicked] = useState<Clip[]>([]);
   const [notes, setNotes] = useState("");
-  const [picks, setPicks] = useState<EffectPick[]>([]);
+  // Opened from the B-Roll Library ("/reels?tab=new&broll=<cid>&dur=<sec>"): start with that clip as a
+  // "Photo / clip" effect, then scroll to it so the agent can set when it shows.
+  const [params, setParams] = useSearchParams();
+  const [picks, setPicks] = useState<EffectPick[]>(() => {
+    const cid = params.get("broll");
+    if (!cid || !/^[\w-]{1,60}$/.test(cid)) return [];
+    const dur = Number(params.get("dur"));
+    return [{
+      kind: "media",
+      asset: `broll:${cid}`,
+      placement: cid === "me-namebar" ? { at: "start" } : cid === "me-endcard" ? { at: "end" } : { at: "ai" },
+      seconds: Number.isFinite(dur) && dur > 0 ? Math.min(15, Math.max(1, Math.round(dur * 2) / 2)) : 3,
+      fit: "cover",
+      motion: "none",
+    }];
+  });
+  const [focusPick, setFocusPick] = useState<number | null>(() => (picks.length ? 0 : null));
+  useEffect(() => {
+    if (!params.has("broll")) return;
+    setParams(p => { p.delete("broll"); p.delete("dur"); return p; }, { replace: true });
+  }, [params, setParams]);
   const [soundtrack, setSoundtrack] = useState<Soundtrack | undefined>();
   const { data: catalog } = useReelCatalog();
-  const { data: studio } = useReelConfig();
   const me = useCurrentUser();
   const [listingFacts, setListingFacts] = useState<{ price?: string; address?: string }>({});
   const prefill: Prefill = {
@@ -397,6 +416,13 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
   const ownFrameRef = useRef<string | null>(null);
   const previewCatalog = useMemo(() => (catalog && ownFrame ? { ...catalog, previews: { ...catalog.previews, frame: ownFrame } } : catalog), [catalog, ownFrame]);
   const [flash, setFlash] = useState<string | null>(null);
+  const effectsReady = !!catalog;
+  useEffect(() => {
+    if (focusPick === null || !effectsReady) return;
+    const t = setTimeout(() => document.getElementById("reel-focus-pick")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+    const done = setTimeout(() => setFocusPick(null), 6000);
+    return () => { clearTimeout(t); clearTimeout(done); };
+  }, [focusPick, effectsReady]);
   const set = <K extends keyof ReelOptions>(k: K, val: ReelOptions[K]) => setO(p => ({ ...p, [k]: val }));
   const toggleFormat = (key: string) => setO(p => ({ ...p, formats: p.formats.includes(key) ? p.formats.filter(format => format !== key) : [...p.formats, key] }));
 
@@ -731,7 +757,7 @@ function NewReel({ as, testPayment, onPlaced }: { as?: string; testPayment: bool
             <p className="mt-1.5 text-sm text-stone-500">The end card shows the office line (773) 985-7153, plus the line "SpaceMatch Inc. · a team of Real Broker, LLC".</p>
           </div>
           {catalog && (
-            <EffectsPicker catalog={previewCatalog!} picks={picks} onChange={setPicks} palette={palNow} prefill={prefill}
+            <EffectsPicker catalog={previewCatalog!} picks={picks} onChange={setPicks} palette={palNow} prefill={prefill} focus={focusPick}
               clips={picked.map(c => c.name)} as={as} />
           )}
         </div>
@@ -1018,7 +1044,7 @@ function ReelPreview({ url }: { url: string }) {
 function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; open?: boolean }) {
   const [open, setOpen] = useState(!!open0);
   const [revising, setRevising] = useState(false);
-  const { data: catalog } = useReelCatalog();
+  const { data: catalog, error: catalogError, reload: reloadCatalog } = useReelCatalog(revising);
   const [ans, setAns] = useState("");
   const answer = reelAction("answer");
   const cancel = reelAction("cancel");
@@ -1060,7 +1086,7 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
                 Ask for changes · {o.freeRevisionsLeft > 0 ? `${o.freeRevisionsLeft} free revision${o.freeRevisionsLeft > 1 ? "s" : ""} left` : `${money(EXTRA_REVISION_PRICE)} by Zelle`}
               </div>
               <div className="mt-1.5 flex flex-wrap gap-2">
-                <button type="button" disabled={!catalog} onClick={() => setRevising(true)} className="rounded-lg bg-[#0A0A0A] px-4 py-2 font-semibold text-white disabled:opacity-50" data-testid="open-revision">Ask for changes</button>
+                <button type="button" onClick={() => setRevising(true)} className="rounded-lg bg-[#0A0A0A] px-4 py-2 font-semibold text-white disabled:opacity-50" data-testid="open-revision">Ask for changes</button>
                 {o.status === "delivered" && <button type="button" onClick={() => markDone({ id: o._id }).then(() => toast.success("Marked done")).catch(e => toast.error(errMsg(e)))} className="rounded-lg bg-stone-100 px-4 py-2 font-semibold text-stone-700">Looks great, done</button>}
               </div>
             </div>
@@ -1068,6 +1094,9 @@ function OrderCard({ o, zelleTo, open: open0 }: { o: MyOrder; zelleTo: string; o
         </div>
       )}
       {["cancelled", "failed"].includes(o.status) && o.statusNote && <p className="mt-2 text-sm text-stone-500">{o.statusNote}</p>}
+      {revising && !catalog && (catalogError
+        ? <LoadError error={catalogError} onRetry={() => void reloadCatalog()} what="revision options" />
+        : <TabLoading label="revision options" />)}
       {revising && catalog && (
         <RevisionModal order={o} catalog={catalog} open={revising} onClose={() => setRevising(false)} price={money(EXTRA_REVISION_PRICE)}
           palette={{ bg: "#0A0A0A", accent: "#C9A15A", text: "#FFFFFF", ...(o.options as { renderStyle?: { bg: string; accent: string; text: string } }).renderStyle }} />
@@ -1235,7 +1264,7 @@ function Ledger() {
 // ---------- page ----------
 
 export function ReelStudioPage() {
-  const { data: cfg, error, reload } = useOutletContext<ReelConfigResult>();
+  const { data: cfg, error, reload } = useReelConfig();
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get("tab") ?? "new";
   const testPayment = !!cfg?.canTestPayments && params.get("test") === "1";
@@ -1285,7 +1314,7 @@ export function ReelStudioPage() {
           );
         })}
       </div>
-      {tab === "new" && <NewReel key={`${as ?? "self"}:${testPayment}`} as={testPayment ? undefined : as} testPayment={testPayment} onPlaced={() => { if (testPayment) setAs(undefined); setJustPlaced(true); setTab("mine"); window.scrollTo({ top: 0 }); }} />}
+      {tab === "new" && <NewReel studio={cfg} key={`${as ?? "self"}:${testPayment}`} as={testPayment ? undefined : as} testPayment={testPayment} onPlaced={() => { if (testPayment) setAs(undefined); setJustPlaced(true); setTab("mine"); window.scrollTo({ top: 0 }); }} />}
       {tab === "mine" && <MyReels as={as} firstOpen={justPlaced} zelleTo={cfg.zelleTo} />}
       {tab === "orders" && (cfg.isStaff || cfg.canTestPayments) && <AdminOrders />}
       {tab === "ledger" && <Ledger />}

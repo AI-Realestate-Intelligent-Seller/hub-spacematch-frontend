@@ -9,7 +9,7 @@ import { type AdOrder, adOrdersApi } from "@/lib/listingsApi";
 
 const errMsg = apiErrorMessage;
 type Order = AdOrder;
-const useQueue = () => useApiData("ad-orders:queue", () => adOrdersApi.queue(), { pollMs: 60_000 });
+const useQueue = (enabled = true) => useApiData(enabled ? "ad-orders:queue" : null, () => adOrdersApi.queue(), { pollMs: 60_000 });
 const useConfig = () => useApiData("ad-orders:config", () => adOrdersApi.config());
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 
@@ -127,11 +127,9 @@ function Ledger() {
   );
 }
 
-function Prices() {
-  const { data: cfg, error, reload } = useConfig();
+function Prices({ cfg }: { cfg: NonNullable<ReturnType<typeof useConfig>["data"]> }) {
   const [draft, setDraft] = useState<Record<string, number> | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!cfg) return error ? <LoadError error={error} onRetry={() => void reload()} what="prices" /> : <Skeleton label="Loading prices" rows={2} />;
   const p = cfg.pricing;
   const init: Record<string, number> = { ohSpend: p.openHouse.spend, ohFee: p.openHouse.fee, closingSurcharge: p.closingSurcharge };
   p.tiers.forEach(t => { init[`${t.key}.spend`] = t.spend; init[`${t.key}.fee`] = t.fee; });
@@ -172,9 +170,9 @@ function Prices() {
   );
 }
 
-function AdminView() {
-  const { data: q, error, reload } = useQueue();
+function AdminView({ cfg }: { cfg: NonNullable<ReturnType<typeof useConfig>["data"]> }) {
   const [tab, setTab] = useState<"orders" | "ledger" | "prices">("orders");
+  const { data: q, error, reload } = useQueue(tab === "orders");
   const pending = q?.orders.filter(o => o.status === "requested").length ?? 0;
   return (
     <>
@@ -189,7 +187,7 @@ function AdminView() {
         <ul className="space-y-2">{[...q.orders].sort((a, b) => Number(b.status === "requested") - Number(a.status === "requested")).map(o => <OrderCard key={o._id} o={o as Order} />)}</ul>
       )}
       {tab === "ledger" && <Ledger />}
-      {tab === "prices" && <Prices />}
+      {tab === "prices" && <Prices cfg={cfg} />}
     </>
   );
 }
@@ -233,7 +231,7 @@ export function AdOrdersPage() {
         <h1 className="font-display text-2xl sm:text-3xl">Listing ad orders</h1>
         <p className="text-stone-600">{cfg?.isAdmin ? "Approve agent ad orders, track what each agent owes, and set package prices." : "Your ad orders and what you owe."}</p>
       </div>
-      {cfg === undefined ? (error ? <LoadError error={error} onRetry={() => void reload()} what="ad orders" /> : <Skeleton label="Loading ad orders" rows={2} />) : cfg.isAdmin ? <AdminView /> : <AgentView />}
+      {cfg === undefined ? (error ? <LoadError error={error} onRetry={() => void reload()} what="ad orders" /> : <Skeleton label="Loading ad orders" rows={2} />) : cfg.isAdmin ? <AdminView cfg={cfg} /> : <AgentView />}
     </div>
   );
 }

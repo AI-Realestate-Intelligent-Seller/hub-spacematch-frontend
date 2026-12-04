@@ -1,8 +1,8 @@
 import { hasConvexDeployment } from "@/auth/convexClient";
 import { useMutation, useQuery } from "convex/react";
 import { FileText, Image as ImageIcon, Mail, MessageSquare, Phone, Video } from "lucide-react";
-import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { useOutletContext, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AGENTS } from "@/lib/agents";
@@ -135,17 +135,26 @@ export function InboxPage() {
   const [tab, setTab] = useState<"new" | "contacted" | "done" | "all">("new");
   const [scope, setScope] = useState<"all" | "mine">("all");
   const openId = params.get("open");
-  const legacy = hasConvexDeployment && (params.get("source") === "legacy" || Boolean(openId && !openId.includes("-")));
+  // Old Convex responses only when asked for. Ids alone can't tell: new responses use UUIDs and short codes
+  // (mailer replies), so a link to one that isn't in the new inbox falls back to the old list below.
+  const askedLegacy = hasConvexDeployment && params.get("source") === "legacy";
+  const { data: backend, error, reload } = useApiData(askedLegacy ? null : `forms:inbox:${scope}:${tab}`, () => formsApi.inbox(scope, tab), { pollMs: 15_000 });
+  const setBadge = useOutletContext<((count: number) => void) | null>();
+  const newCount = scope === "all" ? backend?.counts?.new : undefined;
+  useEffect(() => { if (newCount !== undefined) setBadge?.(newCount); }, [newCount, setBadge]);
+  const selectedRow = backend?.rows.find(row => row._id === openId);
+  const detail = useApiData(!askedLegacy && openId && backend && !selectedRow ? `forms:response:${openId}` : null, () => formsApi.response(openId!));
+  const missing = hasConvexDeployment && detail.notFound;
+  const legacy = askedLegacy || missing;
   const legacyData = useQuery(api.forms.inbox, legacy ? { scope } : "skip");
-  const { data: backend, error, reload } = useApiData(legacy ? null : `forms:inbox:${scope}`, () => formsApi.inbox(scope), { pollMs: 15_000 });
-  const data = legacy ? legacyData : backend;
+  const data = askedLegacy ? legacyData : backend;
   const rows: InboxRow[] = data?.rows ?? [];
   const shown = rows.filter(r => tab === "all" || r.status === tab);
   const elevated = Boolean(data?.me.isAdmin || data?.me.isOps);
-  const { data: agents } = useApiData(!legacy && elevated ? "forms:agents" : null, formsApi.agents);
-  const open = backend?.rows.find(row => row._id === openId);
+  const open = selectedRow ?? detail.data;
+  const { data: agents } = useApiData(!askedLegacy && elevated && open ? "forms:agents" : null, formsApi.agents);
   const legacyOpen = legacyData?.rows.find(row => row._id === openId);
-  const selectResponse = (id?: string) => setParams({ ...(legacy ? { source: "legacy" } : {}), ...(id ? { open: id } : {}) });
+  const selectResponse = (id?: string) => setParams({ ...(askedLegacy ? { source: "legacy" } : {}), ...(id ? { open: id } : {}) });
 
   return (
     <div className="space-y-5">
@@ -153,11 +162,11 @@ export function InboxPage() {
         <h1 className="font-['Playfair_Display'] text-3xl font-bold text-[#0A0A0A]">Inbox</h1>
         <p className="text-stone-500 mt-1">Review responses to your shared forms.</p>
       </div>
-      {hasConvexDeployment && <button type="button" className="text-sm font-semibold text-[#9C7434]" onClick={() => setParams(legacy ? {} : { source: "legacy" })}>{legacy ? "Current form responses" : "Legacy responses"}</button>}
+      {hasConvexDeployment && <button type="button" className="text-sm font-semibold text-[#9C7434]" onClick={() => setParams(askedLegacy ? {} : { source: "legacy" })}>{askedLegacy ? "Current form responses" : "Legacy responses"}</button>}
       <div className="flex flex-wrap items-center gap-2">
         {(["new", "contacted", "done", "all"] as const).map(t => (
           <button key={t} type="button" onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 text-sm ring-1 ${tab === t ? "bg-[#0A0A0A] text-white ring-[#0A0A0A]" : "bg-white text-stone-600 ring-stone-200"}`}>
-            {t === "all" ? "All" : STATUS[t].label} <span className="opacity-60">{t === "all" ? rows.length : rows.filter(r => r.status === t).length}</span>
+            {t === "all" ? "All" : STATUS[t].label} <span className="opacity-60">{backend?.counts?.[t] ?? (askedLegacy && legacyData ? (t === "all" ? rows.length : rows.filter(r => r.status === t).length) : "")}</span>
           </button>
         ))}
         {elevated && (
@@ -168,8 +177,8 @@ export function InboxPage() {
         )}
       </div>
       <div className="rounded-2xl bg-white ring-1 ring-[#ebe5da] divide-y divide-stone-100">
-        {error && !legacy && <div role="alert" className="p-5 text-sm text-red-800">{apiErrorMessage(error)} <button type="button" className="underline" onClick={() => void reload()}>Retry</button></div>}
-        {data === undefined && !error && <div className="p-5 text-sm text-stone-500">Loading…</div>}
+        {error && !askedLegacy && <div role="alert" className="p-5 text-sm text-red-800">{apiErrorMessage(error)} <button type="button" className="underline" onClick={() => void reload()}>Retry</button></div>}
+        {data === undefined && !error && <div className="p-5 text-sm text-stone-500" role="status">Loading {tab === "all" ? "all" : STATUS[tab].label.toLowerCase()} responses…</div>}
         {data && shown.length === 0 && (
           <div className="p-6 text-sm text-stone-500">Nothing here yet. Send a form from <b>Forms</b> — answers show up here and in your email.</div>
         )}
@@ -187,8 +196,9 @@ export function InboxPage() {
           </button>
         ))}
       </div>
+      {openId && !askedLegacy && backend && !open && !missing && <p role="status" className="text-sm text-stone-500">{detail.error ? apiErrorMessage(detail.error) : "Loading response…"}</p>}
       {legacy && legacyOpen && <LegacyDetail key={legacyOpen._id} row={legacyOpen} canAssign={elevated} onClose={() => selectResponse()} />}
-      {!legacy && open && <Detail key={open._id} s={open} agents={agents?.items ?? []} onClose={() => selectResponse()}
+      {!askedLegacy && open && <Detail key={open._id} s={open} agents={agents?.items ?? []} onClose={() => selectResponse()}
         update={(status, notes) => formsApi.setStatus(open._id, status, notes)}
         assign={elevated ? id => formsApi.assign(open._id, id) : undefined} />}
     </div>

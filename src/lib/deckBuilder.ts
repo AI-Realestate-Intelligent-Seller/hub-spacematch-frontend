@@ -32,7 +32,7 @@ export const defaultEdition = (): Edition => (realOnly() ? "real" : "cb");
 export type DeckInput = {
   kind: DeckKind;
   edition: Edition;
-  agent: { name: string; email: string; phone: string };
+  agent: { name: string; email: string; phone: string; title?: string };
   seller?: string;
   address?: string;
   date?: string; // YYYY-MM-DD
@@ -55,7 +55,7 @@ export function deckFileName(i: DeckInput) {
 
 async function bytes(url: string) {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`Couldn't load ${url} (${r.status})`);
+  if (!r.ok || r.headers.get("content-type")?.includes("text/html")) throw new Error(`Couldn't load deck asset ${url}`);
   return new Uint8Array(await r.arrayBuffer());
 }
 
@@ -113,7 +113,7 @@ export async function buildDeck(i: DeckInput): Promise<Uint8Array> {
     text(p, "YOUR AGENT", 97.5, 690, 18, { color: ink, opacity: 0.72, spacing: 5.8 });
     p.drawLine({ start: { x: 97.5, y: 676 }, end: { x: 156, y: 676 }, thickness: 2.25, color: bronze });
     text(p, i.agent.name.toUpperCase(), 97.5, 560, 60, { font: light, color: ink, spacing: 3 });
-    text(p, "BROKER  ·  SPACEMATCH INC.", 97.5, 515, 17, { color: bronze, spacing: 4 });
+    text(p, `${(i.agent.title || "Broker").toUpperCase()}  ·  SPACEMATCH INC.`, 97.5, 515, 17, { color: bronze, spacing: 4 });
     text(p, i.agent.phone, 97.5, 420, 30, { font: light, color: ink });
     text(p, i.agent.email, 97.5, 375, 30, { font: light, color: ink });
     text(p, OFFICE, 97.5, 330, 20, { color: ink, opacity: 0.72 });

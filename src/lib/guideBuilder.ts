@@ -13,7 +13,7 @@ export const GUIDES: { kind: GuideKind; title: string; pages: number; when: stri
   { kind: "seller", title: "Home Seller's Guide", pages: 17, when: "Send with the pre-listing package or leave behind", note: "Pricing, prep checklist, the SpaceMatch Listing Standard, 11-step launch, Seller Portal, offers, costs and disclosures." },
 ];
 
-export type GuideInput = { kind: GuideKind; edition: Edition; agent: { name: string; email: string; phone: string }; client?: string };
+export type GuideInput = { kind: GuideKind; edition: Edition; agent: { name: string; email: string; phone: string; title?: string }; client?: string };
 
 export function guideFileName(i: GuideInput) {
   const t = i.kind === "buyer" ? "BuyerGuide" : "SellerGuide";
@@ -94,7 +94,7 @@ export async function buildGuide(i: GuideInput, load: Loader = fetchBytes): Prom
     text(p, "YOUR AGENT", X, 725, 8, { color: gold, spacing: 2.4, font: med });
     p.drawLine({ start: { x: X, y: 716 }, end: { x: X + 30, y: 716 }, thickness: 1.5, color: gold });
     text(p, i.agent.name, X, 650, fit(i.agent.name, 34, light, colW), { color: ink, font: light });
-    text(p, "BROKER  ·  SPACEMATCH INC.", X, 624, 8.5, { color: gold, spacing: 1.8, font: med });
+    text(p, `${(i.agent.title || "Broker").toUpperCase()}  ·  SPACEMATCH INC.`, X, 624, 8.5, { color: gold, spacing: 1.8, font: med });
     const rows: [string, string][] = [["Call or text", i.agent.phone], ["Email", i.agent.email], ["Office", OFFICE_ADDRESS]];
     rows.forEach(([k, v], n) => {
       const y = 570 - n * 52;

@@ -116,6 +116,7 @@ export interface ListingDetail {
   listing: Listing;
   events: ListingEvent[];
   metrics: ListingMetric[];
+  pending?: number;
   openHouse: { _id: string; name: string; at: number; status: string }[];
   thisWeek: string;
   me: { email: string; staff: boolean };
@@ -236,7 +237,8 @@ const enc = encodeURIComponent;
 
 export const listingsApi = {
   list: (scope: "mine" | "all") => get<{ items: ListingSummary[]; me: { email: string; staff: boolean } }>(`/listings?scope=${scope}`),
-  get: (id: string) => get<ListingDetail>(`/listings/${enc(id)}`),
+  get: (id: string, section?: "summary" | "numbers" | "activity") => get<ListingDetail>(`/listings/${enc(id)}${section ? `?section=${section}` : ""}`),
+  deck: (id: string) => get<{ sellerName: string; address: string; agent: { email: string; name: string; phone: string; title: string } }>(`/listings/${enc(id)}/deck`),
   pick: () => get<{ items: PickedListing[] }>("/listings/pick"),
   agents: () => get<{ items: AgentOption[] }>("/listings/agents"),
 

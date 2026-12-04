@@ -15,6 +15,7 @@ export type DriveVideo = { _id: string; name: string; mimeType: string; size?: n
 const asQ = (as?: string) => (as ? `?as=${encodeURIComponent(as)}` : "");
 
 export const driveApi = {
+  personalStatus: () => apiGet<{ configured: boolean; connected: boolean; googleEmail?: string }>("/drive/me"),
   status: (as?: string) => apiGet<DriveStatus>(`/drive/status${asQ(as)}`),
   videos: (as?: string) => apiGet<{ folderUrl: string; files: DriveVideo[] }>(`/drive/videos${asQ(as)}`),
   disconnect: (kind: "owner" | "agent") => apiSend<{ ok: boolean }>("POST", "/drive/disconnect", { kind }),

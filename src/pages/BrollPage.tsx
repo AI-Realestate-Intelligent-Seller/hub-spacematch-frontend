@@ -72,11 +72,11 @@ function Viewer({ c, onClose }: { c: BrollClip; onClose: () => void }) {
             </button>
           </div>
           {c.available && (
-            <Link to="/reels" className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold" data-testid="broll-use-in-reel">
-              <Clapperboard className="size-4" /> Use it in a Reel Studio order
+            <Link to={`/reels?tab=new&broll=${encodeURIComponent(c.cid)}&dur=${c.dur}`} className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-sm font-semibold" data-testid="broll-use-in-reel">
+              <Clapperboard className="size-4" /> Use in a new Reel
             </Link>
           )}
-          {c.available && <p className="mt-1 text-[11px] text-stone-400">In Reel Studio, add a "Photo or clip" effect and pick "Choose from B-Roll Library"{c.green ? ". The green is removed for you." : "."}</p>}
+          {c.available && <p className="mt-1 text-[11px] text-stone-400">Opens Reel Studio with this clip already added; you choose when it shows{c.green ? ". The green is removed for you." : "."}</p>}
           <p className="mt-2 text-[11px] text-stone-500">1080×1920 MP4 · {c.file}</p>
         </div>
       </div>
@@ -110,6 +110,28 @@ export function BrollPage() {
   }, [cat, clips, q]);
   const openClip = clips.find(c => c.cid === open);
   const newCount = clips.filter(c => c.isNew).length;
+
+  // Render the library only once the clips and counts are in, so nothing shows "0 clips" first.
+  if (!data) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pb-24 pt-5 lg:px-6">
+        <Link to="/home" className="inline-flex items-center gap-1 text-sm text-stone-500 hover:text-stone-800"><ArrowLeft className="size-4" /> Home</Link>
+        <div className="grid min-h-[60vh] place-items-center" role="status" data-testid="broll-loading">
+          {error ? (
+            <div className="text-center">
+              <p className="text-sm text-stone-600">Could not load the B-Roll Library.</p>
+              <button type="button" onClick={() => void reload()} className="mt-3 rounded-xl bg-[#0A0A0A] px-4 py-2 text-sm font-semibold text-white">Try again</button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3 text-sm text-stone-500">
+              <Loader2 className="size-7 animate-spin text-[#9C7434]" />
+              Loading the B-Roll Library…
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-5 lg:px-6">
@@ -145,7 +167,7 @@ export function BrollPage() {
       {making && (cat === "personal" || cat === "all") && (
         <div className="mt-2 flex items-center gap-2 rounded-2xl bg-white p-3 text-sm ring-1 ring-[#ebe5da]" role="status" data-testid="broll-me">
           <Loader2 className="size-4 animate-spin text-[#9C7434]" />
-          Making your name bar &amp; end card for <b>{data?.name}</b> from your profile. This takes about a minute.
+          Making your name bar &amp; end card for <b>{data.name}</b> from your profile. This takes about a minute.
         </div>
       )}
 
@@ -161,9 +183,7 @@ export function BrollPage() {
           </section>
         );
       })}
-      {error && <button type="button" onClick={reload} className="mt-4 text-sm underline">Could not load clips. Try again</button>}
-      {!data && !error && <p role="status" className="mt-4 text-sm">Loading clips…</p>}
-      {data && !list.length && <p className="mt-10 text-center text-sm text-stone-500">No clips match that search.</p>}
+      {!list.length && <p className="mt-10 text-center text-sm text-stone-500">No clips match that search.</p>}
       {openClip && <Viewer key={openClip.cid} c={openClip} onClose={() => setOpen(null)} />}
     </div>
   );

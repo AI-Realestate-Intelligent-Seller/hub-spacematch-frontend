@@ -1,34 +1,48 @@
-import { useMutation, useQuery } from "convex/react";
 import {
   ArrowRight, BadgeCheck, CalendarCheck, Check, ChevronLeft, ChevronRight, Home, KeyRound, Loader2, MessageSquare,
   MoveHorizontal, Phone, Play, Quote, Repeat, Sparkles, Star, X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { agentBySlug } from "@/lib/agents";
-import { profileFor } from "@/lib/rosterProfiles";
+import { type AgentProfile, profileBySlug } from "@/lib/agentProfiles";
+import { apiErrorMessage } from "@/lib/apiData";
+import { useWhyPublicPage, type WhyPublicAgent, whyPing, whyRequest } from "@/lib/whyApi";
 import { smsHref, telHref } from "@/lib/hub";
 import {
   BOTH_OPTIONS, BOTH_ROWS, BUY_ROWS, BUY_STEPS, CASES, LAUNCH, OFFICE, PATH_LABEL, REVIEWS, SELL_ROWS, STAGING, STATS,
   TEAM_LINE, type WhyPath, brokerageLine,
 } from "@/lib/whyContent";
-import { api } from "../../convex/_generated/api";
 import { buildDemoData } from "./DemoSellerPage";
 import { SellerPortalView } from "./SellerPortalPage";
 
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 const num = (s: string) => Number(s.replace(/[^\d.]/g, "")) || 0;
 
+/** The story section: the written profile for the original team, kept current with the live roster
+ *  (name, title, license #, headshot); anyone added later gets one built from their roster bio. */
+function whyProfile(slug: string, a: WhyPublicAgent): AgentProfile {
+  const base = profileBySlug(slug);
+  if (base) {
+    return { ...base, name: a.name, title: a.title ? `${a.title} · SpaceMatch Inc.` : base.title, lic: a.lic || base.lic, photo: a.photo ?? base.photo };
+  }
+  const paras = (a.bio ?? "").split(/\n\s*\n|\n/).map(x => x.trim()).filter(Boolean);
+  return {
+    slug, name: a.name, title: `${a.title || "Real Estate Broker"} · SpaceMatch Inc.`, lic: a.lic ?? "",
+    head: `Meet ${a.name.split(" ")[0]}.`,
+    p1: paras[0] ?? `${a.name} is a broker with SpaceMatch Inc., a team of Real Broker, LLC serving Chicagoland.`,
+    p2: paras.slice(1).join(" "), stats: [], cards: [], photo: a.photo ?? null, intro: null, why: null,
+  };
+}
+
 // ---------- tracking ----------
 function useTracker(token: string | null) {
-  const ping = useMutation(api.whyLinks.ping);
   const sent = useRef(new Set<string>());
   const send = useCallback(
     (a: { open?: boolean; section?: string; action?: string; path?: string }) => {
       if (!token) return;
-      ping({ token, ...a }).catch(() => {});
+      whyPing({ token, ...a }).catch(() => {});
     },
-    [token, ping],
+    [token],
   );
   useEffect(() => {
     if (!token) return;
@@ -293,15 +307,16 @@ export function WhyPage() {
   const { slug = "" } = useParams();
   const [params] = useSearchParams();
   const token = params.get("k");
-  const link = useQuery(api.whyLinks.view, token ? { token } : "skip");
-  const agent = agentBySlug(slug);
-  const prof = profileFor(slug);
+  const page = useWhyPublicPage(slug, token);
+  const agent = page.data?.agent;
+  const link = page.data ? (page.data.link ?? null) : undefined;
+  const prof = useMemo(() => (agent ? whyProfile(slug, agent) : undefined), [slug, agent]);
   const first = agent?.name.split(" ")[0] ?? "";
   const urlPath = params.get("for") as WhyPath | null;
   const [path, setPath] = useState<WhyPath | null>(urlPath && ["sell", "buy", "both"].includes(urlPath) ? urlPath : null);
   const [demo, setDemo] = useState(false);
   const [video, setVideo] = useState(false);
-  const { send, action } = useTracker(token && link !== null ? token : null);
+  const { send, action } = useTracker(token && link ? token : null);
   const prospect = link?.prospectName ?? params.get("n") ?? "";
 
   useEffect(() => { if (link && !path) setPath(link.path as WhyPath); }, [link, path]);
@@ -310,10 +325,20 @@ export function WhyPage() {
   }, [agent]);
   useSectionWatch(id => send({ section: id }), [path, send, !!link]);
 
-  if (!agent) {
+  if (!agent && (page.notFound || !slug)) {
     return <div className="grid min-h-svh place-items-center bg-[#F7F5F1] p-6 text-center text-stone-600">This link isn't valid anymore. Please ask your SpaceMatch agent for a new one.</div>;
   }
-  if (token && link === undefined) {
+  if (!agent && page.error) {
+    return (
+      <div className="grid min-h-svh place-items-center bg-[#F7F5F1] p-6 text-center text-stone-600">
+        <div>
+          <p>We couldn't load this page. Please check your connection and try again.</p>
+          <button type="button" onClick={() => void page.reload()} className="mt-4 rounded-xl bg-[#0A0A0A] px-5 py-3 font-semibold text-white">Try again</button>
+        </div>
+      </div>
+    );
+  }
+  if (!agent) {
     return <div className="grid min-h-svh place-items-center bg-[#0A0A0A]"><Loader2 className="size-7 animate-spin text-[#D9BC8C]" /></div>;
   }
   const choose = (p: WhyPath) => { setPath(p); send({ path: p, action: `Picked ${PATH_LABEL[p].toLowerCase()}` }); setTimeout(() => document.getElementById("difference")?.scrollIntoView({ behavior: "smooth" }), 80); };
@@ -590,7 +615,6 @@ function Reviews({ onUse }: { onUse: () => void }) {
 function NextStep({ path, agentSlug, token, first, prospect, tel, sms, onAction }: {
   path: WhyPath; agentSlug: string; token: string | null; first: string; prospect: string; tel?: string; sms?: string; onAction: (a: string) => void;
 }) {
-  const submit = useMutation(api.whyLinks.request);
   const [f, setF] = useState({ fullName: prospect, phone: "", email: "", address: "", timeline: "", note: "", hp: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -609,12 +633,11 @@ function NextStep({ path, agentSlug, token, first, prospect, tel, sms, onAction 
     setErr("");
     setBusy(true);
     try {
-      await submit({ agentSlug, token: token ?? undefined, path, ...f });
+      await whyRequest({ agentSlug, token: token ?? undefined, path, ...f });
       setDone(true);
       onAction("Asked for a plan");
     } catch (x) {
-      const m = String((x as Error).message ?? x);
-      setErr(/Uncaught Error: ([^\n]+)/.exec(m)?.[1] ?? "Something went wrong. Please call or text instead.");
+      setErr(apiErrorMessage(x) || "Something went wrong. Please call or text instead.");
     } finally { setBusy(false); }
   };
   if (done) {

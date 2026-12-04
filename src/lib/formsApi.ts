@@ -29,7 +29,11 @@ export const formsApi = {
   context: (formId: string, link: string) => api<{ address: string | null; agentName: string | null }>(`/forms/${enc(formId)}/context?link=${enc(link)}`),
   submit: (formId: string, input: { submissionId: string; link?: string; agent?: string; answers: Record<string, string>; website?: string }) =>
     send<{ ok: true }>(`/${enc(formId)}/submissions`, "POST", input),
-  inbox: (scope: "all" | "mine" = "all") => api<{ rows: FormSubmission[]; me: { isAdmin: boolean; isOps: boolean } }>(`/forms/inbox?scope=${scope}`),
+  inbox: (scope: "all" | "mine" = "all", status?: FormSubmissionStatus | "all") =>
+    api<{ rows: FormSubmission[]; counts?: Record<FormSubmissionStatus | "all", number>; me: { isAdmin: boolean; isOps: boolean } }>(
+      `/forms/inbox?scope=${scope}${status ? `&status=${status}` : ""}`,
+    ),
+  response: (id: string) => api<FormSubmission>(`/forms/inbox/${enc(id)}`),
   counts: () => api<{ newCount: number; newLeads: FormSubmission[] }>("/forms/counts"),
   setStatus: async (id: string, status: FormSubmissionStatus, notes: string) => {
     await send(`/inbox/${enc(id)}`, "PATCH", { status, notes });

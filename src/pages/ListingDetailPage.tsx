@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ChevronDown, ClipboardPaste, Clapperboard, Copy, ExternalLink, Eye, EyeOff, FileBarChart, Loader2, Mail, MailPlus, MessageSquare, PlugZap, RefreshCw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ClipboardPaste, Clapperboard, Copy, ExternalLink, Eye, EyeOff, FileBarChart, Loader2, Mail, MailPlus, MessageSquare, PlugZap, Presentation, RefreshCw, Send, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -26,7 +26,8 @@ const shiftWeek = (w: string, n: number) => new Date(new Date(`${w}T12:00:00Z`).
 function SellerLink({ l }: { l: Listing }) {
   const url = `${window.location.origin}/s/${l.token}`;
   const [params, setParams] = useSearchParams();
-  const { data: google } = useApiData("google-mail:account", () => backendApi<{ configured: boolean; email: string | null }>("/google-mail"));
+  const [emailOpen, setEmailOpen] = useState(false);
+  const { data: google, error: googleError } = useApiData(emailOpen ? "google-mail:account" : null, () => backendApi<{ configured: boolean; email: string | null }>("/google-mail"));
   const googleUrl = `/api/v1/google-mail/seller/${encodeURIComponent(l._id)}`;
   const googleResult = params.get("googleMail");
   useEffect(() => {
@@ -52,17 +53,16 @@ function SellerLink({ l }: { l: Listing }) {
       <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <button onClick={() => navigator.clipboard.writeText(url).then(() => toast.success("Link copied"))} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#9C7434] py-2.5 font-semibold"><Copy className="size-4" /> Copy</button>
         <a href={`sms:${(l.sellerPhone ?? "").replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(msg)}`} className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5"><MessageSquare className="size-4" /> Text seller</a>
-        {l.sellerEmail && google?.configured ? (
-          <a href={googleUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5"><Mail className="size-4" /> Email seller</a>
-        ) : l.sellerEmail ? (
-          <a href={`mailto:${l.sellerEmail ?? ""}?subject=${encodeURIComponent(`Your listing page · ${l.address.split(",")[0]}`)}&body=${encodeURIComponent(msg)}`} className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5"><Mail className="size-4" /> Email seller</a>
-        ) : (
-          <button type="button" disabled title="Add the seller’s email in Details" className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 opacity-50"><Mail className="size-4" /> Email seller</button>
-        )}
+        <button type="button" onClick={() => setEmailOpen(open => !open)} aria-expanded={emailOpen} disabled={!l.sellerEmail} title={l.sellerEmail ? undefined : "Add the seller’s email in Details"} className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5 disabled:opacity-50"><Mail className="size-4" /> Email seller</button>
         <a href={url} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2.5"><ExternalLink className="size-4" /> Seller view</a>
       </div>
-      {google?.configured && google.email && l.sellerEmail && (
-        <p className="mt-2 text-xs text-white/70">Gmail: {google.email} · <a href={`https://mail.google.com/mail/?authuser=${encodeURIComponent(google.email)}`} target="_blank" rel="noreferrer" className="underline">Open inbox</a> · <button type="button" className="underline" onClick={() => navigator.clipboard.writeText(msg).then(() => toast.success("Message copied")).catch(() => toast.error("Could not copy the message"))}>Copy message</button> · <a href={`${googleUrl}?switch=1`} target="_blank" rel="noreferrer" className="underline">Switch account</a></p>
+      {emailOpen && l.sellerEmail && (
+        <div className="mt-2 flex flex-wrap gap-3 text-sm text-white/80">
+          {!google && !googleError && <span role="status">Loading Gmail options…</span>}
+          {google?.configured && <a href={googleUrl} target="_blank" rel="noreferrer" className="underline">Open in Gmail</a>}
+          <a href={`mailto:${l.sellerEmail}?subject=${encodeURIComponent(`Your listing page · ${l.address.split(",")[0]}`)}&body=${encodeURIComponent(msg)}`} className="underline">Open in email app</a>
+          {google?.configured && google.email && <a href={`${googleUrl}?switch=1`} target="_blank" rel="noreferrer" className="underline">Switch Gmail account</a>}
+        </div>
       )}
       <button onClick={() => confirm("Make a new link? The old one stops working.") && listingsApi.rotateLink(l._id).then(() => toast.success("New link made")).catch(err => toast.error(errMsg(err)))} className="mt-2 flex items-center gap-1 text-xs text-white/50 hover:text-white"><RefreshCw className="size-3" /> Reset link</button>
     </section>
@@ -960,12 +960,23 @@ function Details({ l }: { l: Listing }) {
 
 export function ListingDetailPage() {
   const { id } = useParams();
-  // Refresh every 4 s while "Connect to Zillow" runs (to show each attempt), otherwise every 30 s.
-  const [connecting, setConnecting] = useState(false);
-  const { data, error, notFound, reload } = useListingsData(id ? `listings:get:${id}` : null, () => listingsApi.get(id!), { pollMs: connecting ? 4_000 : 30_000 });
-  const connectState = data?.listing.zillowPage?.connect?.state;
-  useEffect(() => setConnecting(!!connectState && ZILLOW_CONNECTING.includes(connectState)), [connectState]);
   const [tab, setTab] = useState<Tab>("steps");
+  const [planOpen, setPlanOpen] = useState(false);
+  const section = tab === "numbers" || tab === "activity" ? tab : null;
+  const summary = useListingsData(id ? `listings:summary:${id}` : null, () => listingsApi.get(id!, "summary"), {
+    pollMs: section ? undefined : 30_000,
+  });
+  const panel = useListingsData(id && section ? `listings:${section}:${id}` : null, () => listingsApi.get(id!, section!), { pollMs: 30_000 });
+  const { data, error, notFound, reload } = summary;
+  const connectState = summary.data?.listing.zillowPage?.connect?.state;
+  const connecting = tab === "details" && !!connectState && ZILLOW_CONNECTING.includes(connectState);
+  useEffect(() => {
+    if (!connecting) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void reload();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [connecting, reload]);
   // The status picked while it saves (so the dropdown doesn't jump back for a few seconds).
   const [pendingStatus, setPendingStatus] = useState<string | null>(null);
   if (notFound) return (
@@ -990,8 +1001,8 @@ export function ListingDetailPage() {
       <Placeholder className="h-40 rounded-2xl bg-stone-200" />
     </div>
   );
-  const { listing: l, events, metrics, openHouse, thisWeek } = data;
-  const pending = events.filter(e => e.status === "pending").length;
+  const l = panel.data?.listing ?? data.listing;
+  const pending = panel.data?.pending ?? data.pending ?? 0;
   return (
     <div className="space-y-4">
       <Link to="/listings" className="inline-flex items-center gap-1 text-sm text-stone-500"><ArrowLeft className="size-4" /> Listings</Link>
@@ -1022,19 +1033,25 @@ export function ListingDetailPage() {
         </div>
       </div>
       <SellerLink l={l} />
-      <Connected l={l} />
-      <PlanCard listingId={l._id} />
+      <Link to={`/presentations?listing=${encodeURIComponent(l._id)}`} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-black/10"><Presentation className="size-4 text-[#9C7434]" /> Listing decks</Link>
       <div className="flex gap-1 overflow-x-auto rounded-full bg-stone-100 p-1 text-sm [scrollbar-width:none]">
         {TABS.map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{k === "activity" && pending ? `${label} (${pending})` : label}</button>
         ))}
       </div>
-      {tab === "steps" && <Steps l={l} />}
-      {tab === "numbers" && <Numbers l={l} metrics={metrics} thisWeek={thisWeek} myEmail={data.me.email} />}
+      {tab === "steps" && <>
+        <Steps l={l} />
+        <button type="button" aria-expanded={planOpen} onClick={() => setPlanOpen(open => !open)} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-black/10">Neighborhood &amp; marketing plan</button>
+        {planOpen && <PlanCard listingId={l._id} />}
+      </>}
+      {section && !panel.data && (panel.error
+        ? <LoadError error={panel.error} onRetry={() => void panel.reload()} what={tab === "numbers" ? "weekly numbers" : "activity"} />
+        : <Skeleton label={tab === "numbers" ? "Loading weekly numbers" : "Loading activity"} rows={2} />)}
+      {tab === "numbers" && panel.data && <Numbers l={l} metrics={panel.data.metrics} thisWeek={panel.data.thisWeek} myEmail={data.me.email} />}
       {tab === "next" && <NextStepsEditor l={l} />}
       {tab === "ads" && <div className="space-y-4"><ListingAdOrder listingId={l._id} /><AgentAdCampaigns listingId={l._id} /></div>}
-      {tab === "activity" && <Activity l={l} events={events} openHouse={openHouse} />}
-      {tab === "details" && <Details key={l._id} l={l} />}
+      {tab === "activity" && panel.data && <Activity l={l} events={panel.data.events} openHouse={panel.data.openHouse} />}
+      {tab === "details" && <><Connected l={l} /><Details key={l._id} l={l} /></>}
     </div>
   );
 }

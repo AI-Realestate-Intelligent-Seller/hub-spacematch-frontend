@@ -26,6 +26,12 @@ export const TOOLS: Tool[] = [
   { name: "spacematchinc.com", href: "https://spacematchinc.com", note: "Team website", color: "#9C7434", icon: "/tools/spacematch.png", tags: "website" },
 ];
 
+export const PROFILE_APPS = TOOLS.map(tool => tool.name === "Team Drive"
+  ? { ...tool, name: "Google Drive", href: "https://drive.google.com/drive/my-drive", note: "Your personal Google Drive" }
+  : tool);
+export const appSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const profileAppPath = (name: string) => `/profile?app=${appSlug(name)}`;
+
 export type Doc = { name: string; href: string; note: string; tags?: string };
 
 export const DOCS: Doc[] = [

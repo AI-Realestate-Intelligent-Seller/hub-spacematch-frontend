@@ -8,15 +8,14 @@ import { DeskTile } from "@/components/hub/DeskTile";
 import { GetHelpDialog } from "@/components/hub/GetHelpDialog";
 import { GlobalSearch } from "@/components/hub/GlobalSearch";
 import { InstallCard } from "@/components/hub/InstallCard";
-import { ToolSetupCard } from "@/components/hub/ToolSetupCard";
-import { DriveConnectCard } from "@/components/hub/DriveCards";
 import { MOMENTS, myTools } from "@/lib/catalog";
-import { smsHref, TOOLS, telHref, toolHref } from "@/lib/hub";
+import { PROFILE_APPS, profileAppPath, smsHref, telHref } from "@/lib/hub";
 import { AnnouncementsPreview } from "@/pages/AnnouncementsPage";
 import { api } from "../../convex/_generated/api";
 import { useApiData } from "@/lib/apiData";
 import { helpApi } from "@/lib/helpApi";
 import { useToolSetup } from "@/lib/toolSetupApi";
+import { useWhyOverview } from "@/lib/whyApi";
 import { cmaApi } from "@/lib/cmaApi";
 import { useCurrentUser } from "@/auth/session";
 import { AGENTS } from "@/lib/agents";
@@ -183,7 +182,7 @@ function Label({ children, right }: { children: React.ReactNode; right?: React.R
 // 3 steps for new agents; disappears once all three are done (or hidden).
 function StartHere() {
   const { data: tools } = useToolSetup();
-  const tut = useQuery(api.whyLinks.tutorial);
+  const tut = useWhyOverview().data?.tutorial;
   const [hidden, setHidden] = useState(() => localStorage.getItem("hub-start-hidden") === "1");
   const [open, setOpen] = useState<"phone" | "tools" | null>(null);
   const standalone =
@@ -192,9 +191,8 @@ function StartHere() {
   const [phoneDone, setPhoneDone] = useState(
     () => standalone || localStorage.getItem("hub-install-dismissed") === "1",
   );
-  // The Why tutorial is still on Convex (no answer since sign-in moved): show that step as not done meanwhile.
   if (tools === undefined || hidden) return null;
-  const setupTools = TOOLS.filter(t => t.setup);
+  const setupTools = PROFILE_APPS.filter(t => t.setup && t.name !== "Google Drive");
   const toolsDone = setupTools.every(t => tools.includes(t.name));
   const steps = [
     { id: "phone" as const, title: "Put the Hub on your phone", sub: "Opens full-screen like an app", done: phoneDone },
@@ -256,7 +254,7 @@ function StartHere() {
             )}
             {open === s.id && s.id === "tools" && (
               <div className="px-4 pb-4 text-[#0A0A0A]">
-                <ToolSetupCard />
+                <Link to="/profile?app=connections" className="inline-flex rounded-lg bg-white px-3 py-2 text-sm font-semibold">Open app connections</Link>
               </div>
             )}
           </li>
@@ -280,9 +278,9 @@ const StepText = ({ title, sub, done }: { title: string; sub: string; done: bool
 // Change id + copy when something new ships; a new id shows the card again for everyone.
 const NEW_THIS_WEEK = { id: "signature-2026-11", to: "/signature", title: "Make your email signature", sub: "Your photo, cell and social links with the SpaceMatch and Real logos. Copy it into Gmail in 2 minutes" };
 
-const APPS_ORDERED = [...TOOLS.filter(t => t.setup), ...TOOLS.filter(t => !t.setup)];
+const APPS_ORDERED = [...PROFILE_APPS.filter(t => t.setup), ...PROFILE_APPS.filter(t => !t.setup)];
 const APP_LABEL: Record<string, string> = {
-  "Lofty CRM": "Lofty", "reZEN (Real)": "reZEN", "ShowingTime": "Showings", "spacematchinc.com": "Website", "Team Drive": "Drive",
+  "Lofty CRM": "Lofty", "reZEN (Real)": "reZEN", "ShowingTime": "Showings", "spacematchinc.com": "Website", "Google Drive": "Drive",
 };
 
 export function HomePage() {
@@ -635,21 +633,20 @@ export function HomePage() {
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-[18px] font-bold text-[#0A0A0A]">Your apps</h2>
           <button type="button" onClick={() => setAllApps(v => !v)} className="text-[15px] font-semibold text-[#7a5a26] hover:underline">
-            {allApps ? "Show less" : `All apps (${TOOLS.length})`}
+            {allApps ? "Show less" : `All apps (${PROFILE_APPS.length})`}
           </button>
         </div>
         <div className="grid grid-cols-4 gap-x-2 gap-y-4 rounded-2xl bg-white px-3 py-4 ring-1 ring-[#ebe5da] lg:grid-cols-8" data-testid="your-apps">
           {(allApps ? APPS_ORDERED : APPS_ORDERED.slice(0, 8)).map(t => (
-            <a key={t.name} href={toolHref(t)} target="_blank" rel="noreferrer" title={t.note} className="group flex min-w-0 flex-col items-center gap-1.5 text-center">
+            <Link key={t.name} to={profileAppPath(t.name)} title={t.note} className="group flex min-w-0 flex-col items-center gap-1.5 text-center">
               <span className="flex size-12 items-center justify-center rounded-[14px] bg-white shadow-sm ring-1 ring-black/5 transition group-hover:-translate-y-0.5 group-hover:shadow">
                 <img src={t.icon} alt="" className="size-8 object-contain" loading="lazy" />
               </span>
               <span className="w-full truncate text-xs font-medium text-stone-700">{APP_LABEL[t.name] ?? t.name}</span>
-            </a>
+            </Link>
           ))}
         </div>
       </section>
-      <DriveConnectCard />
 
       {helpOpen && <GetHelpDialog onClose={() => setHelpOpen(false)} />}
     </div>

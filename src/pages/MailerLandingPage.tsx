@@ -92,6 +92,10 @@ const sms = (p: string) => `sms:${p.replace(/[^\d+]/g, "")}`;
 
 export function MailerLandingPage() {
   const { code = "" } = useParams();
+  return <MailerLanding key={code} code={code} />;
+}
+
+function MailerLanding({ code }: { code: string }) {
   const [params] = useSearchParams();
   const [data, setData] = useState<Landing | null | undefined>(undefined);
   const [f, setF] = useState({ fullName: "", email: "", phone: "", timeline: "", want: WANTS[0], notes: "", propAddr: "" });
@@ -111,14 +115,15 @@ export function MailerLandingPage() {
       return;
     }
     const key = `mailer-scan-${code.toUpperCase()}`;
-    const repeat = sessionStorage.getItem(key) === "1";
+    let repeat = false;
+    try { repeat = sessionStorage.getItem(key) === "1"; } catch { /* Storage may be disabled in a QR browser. */ }
     mailerPublicApi
       .scan(code, repeat)
       .then(r => {
         const l = r as Landing | null;
         setData(l);
         if (l) setF(x => ({ ...x, want: askFor(l.design).want }));
-        sessionStorage.setItem(key, "1");
+        try { sessionStorage.setItem(key, "1"); } catch { /* The scan still succeeded. */ }
       })
       .catch(() => setData(null));
   }, [code, isSample, params]);
@@ -138,8 +143,7 @@ export function MailerLandingPage() {
     if (isSample) { setDone(true); return; }
     setBusy(true);
     try {
-      const { propAddr: _propAddr, ...rest } = f;
-      await mailerPublicApi.reply(code, { ...rest, website: hp || undefined });
+      await mailerPublicApi.reply(code, { ...f, propAddr: data?.askAddress ? f.propAddr : undefined, website: hp || undefined });
       setDone(true);
       window.scrollTo({ top: 0 });
     } catch (x) {

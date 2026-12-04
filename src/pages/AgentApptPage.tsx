@@ -1,8 +1,8 @@
+import { deskApi } from "@/lib/deskApi";
+import { useApiData } from "@/lib/apiData";
 import { OFFICE_ADDRESS } from "../../convex/officeDefs";
-import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
-import { api } from "../../convex/_generated/api";
 import { OUTCOMES, detailLines, fmtWhen, kindLabel, outcomeLabel } from "../../convex/deskDefs";
 import { errMsg } from "@/components/hub/DeskBits";
 
@@ -10,16 +10,16 @@ import { errMsg } from "@/components/hub/DeskBits";
 export function AgentApptPage() {
   const { token = "" } = useParams();
   const [params] = useSearchParams();
-  const l = useQuery(api.desk.byToken, { token });
-  const respond = useMutation(api.desk.respondByToken);
-  const logOutcome = useMutation(api.desk.outcomeByToken);
+  const { data: l, error } = useApiData(token ? `desk:link:${token}` : null, () => deskApi.byToken(token));
+  const respond = deskApi.respondByToken;
+  const logOutcome = deskApi.outcomeByToken;
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [reason, setReason] = useState("");
   const [declining, setDeclining] = useState(params.get("do") === "decline");
   const autoDone = useRef(false);
 
-  const accept = () => respond({ token, action: "accept" }).then(() => setMsg("Accepted. It's on your Google Calendar. See you there!")).catch(e => setErr(errMsg(e)));
+  const accept = () => respond({ token, action: "accept" }).then(() => setMsg("Accepted. See you there!")).catch(e => setErr(errMsg(e)));
   const outcome = (o: string) => logOutcome({ token, outcome: o }).then(() => setMsg(`Logged: ${outcomeLabel(o)}. Thanks!`)).catch(e => setErr(errMsg(e)));
 
   useEffect(() => {
@@ -31,8 +31,7 @@ export function AgentApptPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [l]);
 
-  if (l === undefined) return null;
-  if (l === null) return <Shell><p className="text-[16px]">This link is no longer valid.</p></Shell>;
+  if (!l) return <Shell><p role="status" className="text-[16px]">{error ? errMsg(error) : "Loading appointment…"}</p></Shell>;
   const ended = (l.apptStart ?? 0) + (l.apptMinutes ?? 60) * 60000 < Date.now();
   const where = l.apptKind === "phone" ? `Call ${l.phone ?? ""}` : l.apptKind === "office" ? OFFICE_ADDRESS : (l.apptLocation ?? l.details.address ?? "");
   return (
@@ -55,7 +54,7 @@ export function AgentApptPage() {
           <button type="button" onClick={() => respond({ token, action: "decline", reason }).then(() => setMsg("Sent back to ops. They'll rebook it.")).catch(e => setErr(errMsg(e)))} className="w-full rounded-xl bg-[#0A0A0A] px-4 py-3 text-[16px] font-semibold text-white" data-testid="a-decline">Send back to ops</button>
         </div>
       )}
-      {!msg && l.stage === "accepted" && !ended && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-[16px] text-emerald-900">You accepted this one. It's on your calendar.</p>}
+      {!msg && l.stage === "accepted" && !ended && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-[16px] text-emerald-900">You accepted this appointment.</p>}
       {!msg && (l.stage === "accepted" || l.stage === "booked") && ended && !l.outcome && (
         <div className="mt-4">
           <div className="mb-2 text-[16px] font-semibold">How did it go?</div>

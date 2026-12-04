@@ -1,12 +1,11 @@
-import { useQuery } from "convex/react";
 import { ArrowRight, GraduationCap, Smartphone } from "lucide-react";
 import { Link } from "react-router";
-import { api } from "../../../convex/_generated/api";
+import { useWhyOverview } from "@/lib/whyApi";
 
 // Home: the agent's "Why SpaceMatch" link (send during a call, watch it live). Full-width so it's the first thing they see.
 export function WhyTile() {
-  const tut = useQuery(api.whyLinks.tutorial);
-  const data = useQuery(api.whyLinks.mine, tut?.done ? {} : "skip");
+  const { data } = useWhyOverview();
+  const tut = data?.tutorial;
   const live = (data?.links ?? []).filter(l => l.lastSeenAt && Date.now() - l.lastSeenAt < 60_000);
   const opened = (data?.links ?? []).filter(l => l.opens > 0).length;
   return (

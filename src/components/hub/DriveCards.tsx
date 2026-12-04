@@ -1,9 +1,8 @@
 // Google Drive "Agent Videos" cards (backend/src/modules/drive):
-//   DriveConnectCard (Home, every agent): my video folder + connect my own Google Drive (optional, to pick videos).
 //   DriveOwnerCard (Settings, admin): connect the SpaceMatch Drive that holds "Agent Videos".
-import { CheckCircle2, ExternalLink, FolderOpen, Loader2, Upload } from "lucide-react";
+import { CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
 import { driveApi } from "@/lib/driveApi";
@@ -22,42 +21,6 @@ export function useDriveConnectResult() {
     else toast.error(params.get("reason") === "scope" ? "Google Drive access wasn't granted. Connect again and tick the Google Drive box." : "Couldn't connect Google Drive. Try again.");
     setParams(p => { p.delete("drive"); p.delete("reason"); return p; }, { replace: true });
   }, [result, params, setParams]);
-}
-
-export function DriveConnectCard() {
-  useDriveConnectResult();
-  const { data: s } = useApiData("drive:status", () => driveApi.status());
-  const [busy, setBusy] = useState(false);
-  if (!s?.configured) return null;
-  return (
-    <section className={card} data-testid="drive-card">
-      <div className="flex items-start gap-3">
-        <img src="/tools/drive.png" alt="" className="size-9 shrink-0 object-contain" />
-        <div className="min-w-0 flex-1">
-          <div className="font-semibold">Google Drive · your videos</div>
-          <p className="text-sm text-stone-600">
-            {s.owner.connected
-              ? "Upload raw clips for your Reels. They go to your own folder in SpaceMatch's “Agent Videos”."
-              : "Video uploads open once the office connects the SpaceMatch Google Drive."}
-          </p>
-          {s.owner.connected && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-              <Link to="/my-videos" className={btn} data-testid="drive-upload-link"><Upload className="size-4" /> Upload videos</Link>
-              {s.me.folderUrl && <a href={s.me.folderUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#9C7434]"><FolderOpen className="size-4" /> Open my folder</a>}
-              {s.me.connected ? (
-                <span className="inline-flex items-center gap-1 text-emerald-700" data-testid="drive-connected"><CheckCircle2 className="size-4" /> {s.me.googleEmail}
-                  <button type="button" disabled={busy} className="ml-1 text-xs text-stone-500 underline" onClick={() => { setBusy(true); driveApi.disconnect("agent").then(() => toast.success("Disconnected")).catch(e => toast.error(apiErrorMessage(e))).finally(() => setBusy(false)); }}>Disconnect</button>
-                </span>
-              ) : (
-                <a href={driveApi.connectUrl("agent", "/")} className="font-semibold text-[#9C7434] underline" data-testid="drive-connect">Connect my Google Drive</a>
-              )}
-            </div>
-          )}
-          {s.owner.connected && !s.me.connected && <p className="mt-1 text-xs text-stone-500">Optional: connect your own Google Drive to add videos that are already there.</p>}
-        </div>
-      </div>
-    </section>
-  );
 }
 
 export function DriveOwnerCard() {

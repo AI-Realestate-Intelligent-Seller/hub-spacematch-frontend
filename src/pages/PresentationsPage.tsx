@@ -1,41 +1,55 @@
 import { BookOpen, Download, Eye, Loader2, Presentation, Share2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AGENTS, agentByEmail } from "@/lib/agents";
-import { useCurrentUser } from "@/auth/session";
+import { useSession } from "@/auth/session";
+import type { HubUser } from "@/lib/authApi";
+import { TEAM_LINE } from "@/lib/hub";
+import { useApiData } from "@/lib/apiData";
+import { listingsApi } from "@/lib/listingsApi";
+import { LoadError, Skeleton } from "@/components/hub/FormState";
 import { DECKS, REAL_START, buildDeck, chicagoToday, deckFileName, defaultEdition, hasAgentPage, prettyDate, realOnly, type DeckKind, type Edition } from "@/lib/deckBuilder";
 import { GUIDES, buildGuide, guideFileName, type GuideKind } from "@/lib/guideBuilder";
 
 const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]";
 
 export function PresentationsPage() {
-  // Who's signed in comes from the new backend's session (the old cma.me no longer answers).
-  const user = useCurrentUser();
-  const me = user === undefined ? undefined : user ? { email: user.email, isStaff: user.role === "admin" || user.role === "ops" } : null;
-  const mine = agentByEmail(me?.email);
-  // Agents are locked to themselves; staff (and logins not on the agent list yet) pick a name.
-  const canPick = !!me && (me.isStaff || !mine);
-  const [agentName, setAgentName] = useState("");
-  const [seller, setSeller] = useState("");
-  const [address, setAddress] = useState("");
+  const { user } = useSession();
+  const [params] = useSearchParams();
+  const listingId = params.get("listing");
+  const listing = useApiData(listingId ? `presentations:listing:${listingId}` : null, () => listingsApi.deck(listingId!));
+  if (!user || (listingId && !listing.data)) {
+    return listing.error
+      ? <LoadError error={listing.error} onRetry={() => void listing.reload()} what="the listing for this deck" />
+      : <Skeleton label="Loading deck details" rows={2} />;
+  }
+  return <PresentationEditor key={`${user.id}:${listingId ?? ""}`} user={user} listing={listing.data} focusGuide={params.get("guide")} />;
+}
+
+function PresentationEditor({ user, listing, focusGuide }: {
+  user: HubUser;
+  listing?: Awaited<ReturnType<typeof listingsApi.deck>>;
+  focusGuide: string | null;
+}) {
+  const canPick = user.role === "admin" || user.role === "ops";
+  const defaultAgent = listing?.agent ?? {
+    email: user.email, name: user.name, phone: user.phone || agentByEmail(user.email)?.phone || TEAM_LINE,
+    title: user.title ?? "",
+  };
+  const [agentEmail, setAgentEmail] = useState(defaultAgent.email);
+  const [seller, setSeller] = useState(listing?.sellerName ?? "");
+  const [address, setAddress] = useState(listing?.address ?? "");
   const [date, setDate] = useState(chicagoToday());
   const [edition, setEdition] = useState<Edition>(defaultEdition());
   const [busy, setBusy] = useState<string | null>(null);
   const [client, setClient] = useState("");
-  const [params] = useSearchParams();
-  const focusGuide = params.get("guide") as GuideKind | null;
   const guidesRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (focusGuide && me) setTimeout(() => guidesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-  }, [focusGuide, me]);
+    if (focusGuide) guidesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusGuide]);
 
-  useEffect(() => {
-    // Yourself if you're on the roster; otherwise the first person on the roster.
-    if (!agentName && me) setAgentName(mine?.name ?? AGENTS[0]?.name ?? "");
-  }, [me, mine, canPick, agentName]);
-
-  const agent = useMemo(() => AGENTS.find(a => a.name === agentName), [agentName]);
+  const agent = (canPick && agentEmail !== defaultAgent.email ? agentByEmail(agentEmail) : defaultAgent) ?? defaultAgent;
   const canShare = typeof navigator !== "undefined" && "canShare" in navigator;
 
   async function run(kind: DeckKind | GuideKind, mode: "download" | "preview" | "share") {
@@ -92,8 +106,6 @@ export function PresentationsPage() {
     </div>
   );
 
-  if (me === undefined) return <div className="p-6 text-sm text-stone-500">Loading…</div>;
-
   return (
     <div className="space-y-6">
       <div>
@@ -108,8 +120,9 @@ export function PresentationsPage() {
           <div className="block text-sm">
             <span className="mb-1 block font-semibold">Branded for</span>
             {canPick ? (
-              <select value={agentName} onChange={e => setAgentName(e.target.value)} className={inputCls}>
-                {AGENTS.map(a => <option key={a.name}>{a.name}</option>)}
+              <select aria-label="Branded for" value={agentEmail} onChange={e => setAgentEmail(e.target.value)} className={inputCls}>
+                {!agentByEmail(defaultAgent.email) && <option value={defaultAgent.email}>{defaultAgent.name}</option>}
+                {AGENTS.map(a => <option key={a.email} value={a.email}>{a.name}</option>)}
               </select>
             ) : (
               <div className={`${inputCls} bg-[#F7F5F1]`}>{agent?.name} · {agent?.phone}</div>

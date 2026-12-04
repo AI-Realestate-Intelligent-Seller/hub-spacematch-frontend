@@ -566,6 +566,7 @@ function PickCard({
   palette,
   clips,
   as,
+  focused = false,
 }: {
   catalog: ReelCatalog;
   pick: EffectPick;
@@ -574,6 +575,7 @@ function PickCard({
   palette: Palette;
   clips: string[];
   as?: string;
+  focused?: boolean;
 }) {
   const [styles, setStyles] = useState(false);
   const [guides, setGuides] = useState(false);
@@ -600,9 +602,15 @@ function PickCard({
             : titleCase(pick.sound);
   return (
     <div
-      className="rounded-2xl bg-[#F7F5F1] p-3 ring-1 ring-stone-200/70"
+      id={focused ? "reel-focus-pick" : undefined}
+      className={`rounded-2xl bg-[#F7F5F1] p-3 transition-shadow duration-700 ${focused ? "ring-2 ring-[#9C7434] shadow-[0_0_0_6px_rgba(201,168,106,0.25)]" : "ring-1 ring-stone-200/70"}`}
       data-testid={`effect-${pick.kind}`}
     >
+      {focused && pick.kind === "media" && pick.asset.startsWith("broll:") && (
+        <p className="mb-2 rounded-lg bg-[#FBF6EC] px-2.5 py-1.5 text-sm text-stone-700" role="status">
+          Added from the B-Roll Library. Now choose <b>where</b> it shows and for how long.
+        </p>
+      )}
       <div className="flex items-center gap-2.5">
         <span className="inline-flex size-8 items-center justify-center rounded-lg bg-stone-900 text-[#E5C98F]">
           <Icon className="size-4" />
@@ -1105,6 +1113,7 @@ export function EffectsPicker({
   clips,
   prefill,
   as,
+  focus = null,
 }: {
   catalog: ReelCatalog;
   picks: EffectPick[];
@@ -1113,6 +1122,8 @@ export function EffectsPicker({
   clips: string[];
   prefill: Prefill;
   as?: string;
+  /** A pick to scroll to and highlight (e.g. a clip just chosen on the B-Roll Library page). */
+  focus?: number | null;
 }) {
   const [gallery, setGallery] = useState(false);
   // Undo: every change keeps the list before it; quick edits in a row (typing) count as one step.
@@ -1182,6 +1193,7 @@ export function EffectsPicker({
         {picks.map((p, i) => (
           <PickCard
             key={i}
+            focused={focus === i}
             catalog={catalog}
             pick={p}
             palette={palette}

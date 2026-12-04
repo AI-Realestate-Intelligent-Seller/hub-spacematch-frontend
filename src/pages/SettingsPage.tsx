@@ -3,7 +3,7 @@ import { authApi, authErrorMessage } from "@/lib/authApi";
 import { useMutation } from "convex/react";
 import { ChevronRight, Loader2, Moon, Palette, Sun, User } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/contexts/ThemeContext";
-import { FubConnectCard } from "@/components/hub/FubConnectCard";
+import { AppConnectionsCard } from "@/components/settings/AppConnectionsCard";
 import { ProfileCard } from "@/components/settings/ProfileCard";
 import { MyVoiceCard } from "@/components/settings/MyVoiceCard";
 import { TeamManagementCard } from "@/components/settings/TeamManagementCard";
@@ -33,6 +33,7 @@ export function SettingsPage() {
   const { signOut } = useSession();
   const deleteAccount = useMutation(api.users.deleteAccount);
   const navigate = useNavigate();
+  const isProfile = useLocation().pathname === "/profile";
   const emailPasswordAvailable = true; // email + password is the new backend's sign-in
 
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
@@ -103,7 +104,7 @@ export function SettingsPage() {
     <div className="space-y-8 max-w-2xl mx-auto">
       <div>
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-          Settings
+          {isProfile ? "Profile" : "Settings"}
         </h1>
         <p className="text-muted-foreground mt-1">Your account and connected tools</p>
       </div>
@@ -129,14 +130,15 @@ export function SettingsPage() {
 
       <ProfileCard />
 
+      <AppConnectionsCard />
+
       <MyVoiceCard />
 
       {user?.role === "admin" && <TeamManagementCard />}
-      {user?.role === "admin" && <DriveOwnerCard />}
+      {!isProfile && user?.role === "admin" && <DriveOwnerCard />}
 
       <StripeCard />
 
-      <FubConnectCard />
 
       <Card>
         <CardHeader className="pb-4">

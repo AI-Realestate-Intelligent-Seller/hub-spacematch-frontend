@@ -9,13 +9,14 @@ import { sellerListsApi } from "@/lib/sellerListsApi";
 const input = "rounded-xl border border-stone-200 bg-white px-3 py-2 text-[15px]";
 
 /** The agent's copy address once it's on file (parents use it to enable their order button). */
-export function useCopyAddress(agentEmail?: string) {
-  const { data, error } = useApiData(`seller-lists:copy-address:${agentEmail ?? ""}`, () => sellerListsApi.copyAddress(agentEmail));
+export function useCopyAddress(agentEmail?: string, enabled = true) {
+  const { data, error } = useApiData(enabled ? `seller-lists:copy-address:${agentEmail ?? ""}` : null, () => sellerListsApi.copyAddress(agentEmail));
   return { loading: data === undefined && !error, address: data?.address ?? null, allowed: !error };
 }
 
-export function AgentCopyAddress({ agentEmail, cardPrice, perDesign }: { agentEmail?: string; cardPrice: number; perDesign?: boolean }) {
-  const { loading, address, allowed } = useCopyAddress(agentEmail);
+export function AgentCopyAddress({ agentEmail, cardPrice, perDesign, state }: { agentEmail?: string; cardPrice: number; perDesign?: boolean; state?: ReturnType<typeof useCopyAddress> }) {
+  const ownState = useCopyAddress(agentEmail, !state);
+  const { loading, address, allowed } = state ?? ownState;
   const [edit, setEdit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ line1: "", line2: "", city: "", state: "IL", zip: "" });

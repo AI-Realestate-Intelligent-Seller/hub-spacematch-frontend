@@ -13,6 +13,7 @@ runTest("Listing plan: auto-build and plan page", async helper => {
   await page.getByText("Seller's live page").waitFor({ timeout: 15000 });
   const id = page.url().split("/listings/")[1];
   console.log("LISTING_ID", id);
+  await page.getByRole("button", { name: "Neighborhood & marketing plan" }).click();
   const card = page.getByTestId("listing-plan-card");
   await card.waitFor();
   await page.getByTestId("plan-building").waitFor({ timeout: 15000 });

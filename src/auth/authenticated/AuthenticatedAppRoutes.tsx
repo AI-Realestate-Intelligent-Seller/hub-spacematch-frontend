@@ -155,6 +155,7 @@ export function AuthenticatedRoutes() {
           <Route path="/requests" element={<RequestsPage />} />
           <Route path="/requests/:id/edit" element={<NewRequestPage />} />
           <Route path="/pay/return" element={<PayReturnPage />} />
+          <Route path="/profile" element={<SettingsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>

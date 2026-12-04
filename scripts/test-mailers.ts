@@ -1,17 +1,13 @@
 import { runTest } from "./auth";
 
 // Seller mailers: tutorial, sample proof, ATN list upload → mailing → print PDF, then the public
-// QR landing page logs a scan and a reply (example.com → never pushed to Lofty), then cleanup.
+// QR landing page logs a scan and a reply (example.com) into Inbox. Run against a test database.
 runTest("Seller mailers", async helper => {
   const { page } = helper;
   page.on("pageerror", e => console.log("PAGEERROR", e.message));
-  await helper.goto("/home");
-  await page.getByText("Seller mailers").first().waitFor({ timeout: 20000 });
-  await page.screenshot({ path: "screenshots/mailers-home-tile.png" });
-  await page.getByText("Seller mailers").first().click();
-  await page.getByTestId("mailer-tutorial").waitFor({ timeout: 15000 });
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: "screenshots/mailers-page.png", fullPage: true });
+  // Start with the test fixture and the self-print path so this test never mails cards.
+  await helper.goto("/mailers?path=print");
+  await page.getByRole("heading", { name: "Seller mailers" }).waitFor({ timeout: 20000 });
 
   // Sample proof (opens a new tab with the PDF blob)
   const popup = page.waitForEvent("popup", { timeout: 30000 });
@@ -22,7 +18,12 @@ runTest("Seller mailers", async helper => {
   await p2.close();
 
   // Upload the ATN-style list
-  await page.getByTestId("mailer-file").setInputFiles("scripts/fixtures/atn_sample.csv");
+  const addresses = ["1641 Alexis Ct", "123 Sample St", "124 Sample St", "125 Sample St", "126 Sample St", "127 Sample St"];
+  const csv = [
+    "Owner First Name,Owner Last Name,Owner2 First Name,Owner2 Last Name,Mailing Address,Mailing City,Mailing State,Mailing Zip,Property Address,City,Zip",
+    ...addresses.map(address => `John,Smith,Mary,Smith,${address},Glenview,IL,60025,${address},Glenview,60025`),
+  ].join("\n");
+  await page.getByTestId("mailer-file").setInputFiles({ name: "atn_sample.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await page.getByTestId("mailer-stats").waitFor({ timeout: 15000 });
   const stats = await page.getByTestId("mailer-stats").innerText();
   console.log("STATS", stats.replace(/\n/g, " | "));
@@ -40,7 +41,7 @@ runTest("Seller mailers", async helper => {
   // My mailings → detail with codes
   await page.getByTestId("mailer-campaign").first().waitFor({ timeout: 15000 });
   await page.getByText("1641 Alexis Ct, Glenview, IL 60025").first().waitFor({ timeout: 15000 });
-  const codeA = (await page.locator("td.font-mono").first().innerText()).trim();
+  const codeA = (await page.locator("tr").filter({ hasText: "1641 Alexis Ct, Glenview, IL 60025" }).locator("td.font-mono").innerText()).trim();
   console.log("CODE", codeA);
   await page.screenshot({ path: "screenshots/mailers-mine.png", fullPage: true });
 
@@ -114,11 +115,22 @@ runTest("Seller mailers", async helper => {
   console.log("ROW", txt.replace(/\n/g, " | "));
   if (!/Replies/.test(txt)) throw new Error("row missing");
   await row.locator("button").first().click();
-  await page.getByText("Replied ✓").first().waitFor({ timeout: 15000 });
+  const household = page.locator("tr").filter({ hasText: codeA });
+  await household.getByText("Replied ✓").waitFor({ timeout: 15000 });
+  // Force the browser's repeat-visit marker on a second household before it has any scans.
+  const otherCode = (await page.locator("td.font-mono").allTextContents()).map(code => code.trim()).find(code => code !== codeA);
+  if (!otherCode) throw new Error("Expected another household code");
+  await page.evaluate(code => sessionStorage.setItem(`mailer-scan-${code}`, "1"), otherCode);
+  await helper.goto(`/v/${otherCode}`);
+  await page.getByText("Just curious").click();
+  await page.locator("#nm").fill("Repeat Marker Test");
+  await page.locator("#em").fill("mailer-repeat-e2e@example.com");
+  await page.getByTestId("mailer-submit").click();
+  await page.getByTestId("mailer-done").waitFor();
+  await helper.goto("/mailers?path=print");
+  await page.getByTestId("tab-mine").click();
+  const updated = page.getByTestId("mailer-campaign").filter({ hasText: "E2E test mailing" }).first();
+  await updated.getByText("2 · 33.3%", { exact: true }).waitFor();
   await page.screenshot({ path: "screenshots/mailers-after-reply.png", fullPage: true });
-  if (!process.env.MAILERS_KEEP) {
-    page.once("dialog", dlg => dlg.accept());
-    await page.getByText("Delete mailing").click();
-    await page.waitForTimeout(2500);
-  }
+  // Tracked drafts are retained so issued QR codes continue to resolve. Run against a test database.
 });

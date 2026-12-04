@@ -1,19 +1,19 @@
-import { useMutation, useQuery } from "convex/react";
+import { LoadError, Skeleton } from "@/components/hub/FormState";
+import { deskApi, type DeskLead } from "@/lib/deskApi";
+import { useApiData } from "@/lib/apiData";
 import { CalendarCheck, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
-import type { Doc } from "../../convex/_generated/dataModel";
 import { type Hours, OUTCOMES, detailLines, fmtWhen, kindLabel, outcomeLabel } from "../../convex/deskDefs";
 import { ProfileFields } from "./DeskPage";
 import { StageChip, errMsg, hoursSummary } from "@/components/hub/DeskBits";
 
-type Lead = Doc<"deskLeads">;
+type Lead = DeskLead;
 
 function ApptCard({ l }: { l: Lead }) {
-  const respond = useMutation(api.desk.respond);
-  const outcome = useMutation(api.desk.myOutcome);
+  const respond = deskApi.respond;
+  const outcome = deskApi.myOutcome;
   const [reason, setReason] = useState("");
   const [declining, setDeclining] = useState(false);
   const ended = (l.apptStart ?? 0) + (l.apptMinutes ?? 60) * 60000 < Date.now();
@@ -38,10 +38,10 @@ function ApptCard({ l }: { l: Lead }) {
           <button type="button" onClick={() => setDeclining(true)} className="flex-1 rounded-xl px-4 py-3 text-[16px] font-semibold ring-1 ring-stone-300">Can't make it</button>
         </div>
       )}
-      {declining && (
+      {declining && l.stage === "booked" && (
         <div className="mt-3 space-y-2">
           <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Why? (e.g. at a closing, suggest Thu 2pm)" className="w-full rounded-lg border border-stone-300 px-3 py-2 text-[15px]" />
-          <button type="button" onClick={() => respond({ id: l._id, action: "decline", reason }).then(() => toast("Sent back to ops to rebook")).catch(e => toast.error(errMsg(e)))} className="rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-[15px] font-semibold text-white">Send back to ops</button>
+          <button type="button" onClick={() => respond({ id: l._id, action: "decline", reason }).then(() => { setDeclining(false); toast("Sent back to ops to rebook"); }).catch(e => toast.error(errMsg(e)))} className="rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-[15px] font-semibold text-white">Send back to ops</button>
         </div>
       )}
       {(l.stage === "accepted" || l.stage === "booked") && ended && (
@@ -58,8 +58,8 @@ function ApptCard({ l }: { l: Lead }) {
 }
 
 export function AppointmentsPage() {
-  const data = useQuery(api.desk.myAppointments);
-  const save = useMutation(api.desk.saveMyProfile);
+  const { data, error, reload } = useApiData("desk:appointments", deskApi.appointments, { pollMs: 30_000 });
+  const save = deskApi.saveMyProfile;
   const [hours, setHours] = useState<Hours | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
   const [areas, setAreas] = useState("");
@@ -71,7 +71,7 @@ export function AppointmentsPage() {
       setAreas(data.profile.areas);
     }
   }, [data, hours]);
-  if (!data) return null;
+  if (!data) return error ? <LoadError error={error} onRetry={reload} what="your appointments" /> : <Skeleton label="Loading appointments" rows={2} />;
   const upcoming = data.rows.filter(r => r.stage === "booked" || r.stage === "accepted");
   const past = data.rows.filter(r => !(r.stage === "booked" || r.stage === "accepted"));
   return (
@@ -81,7 +81,7 @@ export function AppointmentsPage() {
         <h1 className="font-['Playfair_Display'] text-3xl font-bold">My appointments</h1>
         {data.isDesk && <Link to="/desk" className="ml-auto rounded-xl bg-[#0A0A0A] px-4 py-2 text-[15px] font-semibold text-white">Open the Lead Desk</Link>}
       </div>
-      <p className="text-[15px] text-stone-700">Appointments ops booked for you from the Lead Desk. They're also on your Google Calendar. Please accept within 30 minutes.</p>
+      <p className="text-[15px] text-stone-700">Appointments ops booked for you from the Lead Desk. Please accept within 30 minutes.</p>
 
       {data.isAgent && hours && (
         <section className="rounded-2xl bg-white p-4 ring-1 ring-[#ebe5da] md:p-5" data-testid="my-hours">
@@ -92,11 +92,11 @@ export function AppointmentsPage() {
             <button type="button" onClick={() => setEditing(!editing)} className="ml-auto rounded-lg px-3 py-1.5 text-sm font-semibold ring-1 ring-stone-300" data-testid="hours-edit">{editing ? "Close" : "Edit"}</button>
           </div>
           <p className="mt-1 text-[15px] text-stone-700">{hoursSummary(hours)}{data.profile.areas ? ` · ${data.profile.areas}` : ""}</p>
-          <p className="mt-1 text-sm text-stone-600">Ops only sees times inside these hours that are free on your Google Calendar, so block personal time there too.</p>
+          <p className="mt-1 text-sm text-stone-600">These hours are used to suggest times to the Lead Desk.</p>
           {editing && (
             <div className="mt-3 space-y-3">
               <ProfileFields hours={hours} setHours={setHours} languages={languages} setLanguages={setLanguages} areas={areas} setAreas={setAreas} />
-              <button type="button" onClick={() => save({ hours: hours as Record<string, number[] | null>, languages, areas }).then(() => { toast.success("Saved"); setEditing(false); }).catch(e => toast.error(errMsg(e)))} className="rounded-xl bg-[#9C7434] px-5 py-2.5 text-[15px] font-semibold text-white" data-testid="hours-save">Save</button>
+              <button type="button" onClick={() => save({ hours, languages, areas }).then(() => { toast.success("Saved"); setEditing(false); }).catch(e => toast.error(errMsg(e)))} className="rounded-xl bg-[#9C7434] px-5 py-2.5 text-[15px] font-semibold text-white" data-testid="hours-save">Save</button>
             </div>
           )}
         </section>

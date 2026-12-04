@@ -2,6 +2,7 @@
 // Auto-detects columns (owner names, mailing + property address), cleans owner names
 // ("SMITH, JOHN A & MARY B" → "John & Mary Smith"), sends corporate owners to
 // "Current Homeowner" (or skips them), and keeps one card per mailbox.
+import { read, utils } from "xlsx";
 import type { Household } from "./mailerBuilder";
 
 export type Field =
@@ -64,18 +65,36 @@ export function detectColumns(headers: string[]): Partial<Record<Field, string>>
 }
 
 export async function readSheet(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
-  const XLSX = await import("xlsx");
-  const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: "array", raw: false });
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  const grid = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1, defval: "", raw: false, blankrows: false });
-  // Header row = first row with 3+ non-empty cells.
-  const hi = grid.findIndex(r => r.filter(c => String(c).trim()).length >= 3);
-  if (hi < 0) throw new Error("Couldn't find a header row in that file");
+  if (!/\.(csv|xlsx?|txt)$/i.test(file.name)) {
+    throw new Error("Choose a CSV or Excel mailing list (.csv, .xls, or .xlsx).");
+  }
+  if (!file.size) throw new Error("The file is empty.");
+  const buf = await file.arrayBuffer().catch(() => {
+    throw new Error("Your browser couldn't open the local file. Save a copy to Downloads and select it again.");
+  });
+  let workbook: ReturnType<typeof read>;
+  try {
+    workbook = read(buf, { type: "array", raw: false });
+  } catch {
+    throw new Error("This spreadsheet couldn't be opened. Export it as CSV and try again.");
+  }
+  const isAddressHeader = (row: string[]) => {
+    const fields = detectColumns(row.map(String));
+    return Boolean((fields.mailAddr || fields.propAddr) && (fields.mailZip || fields.mailCsz || fields.propZip));
+  };
+  const sheets = workbook.SheetNames.map(name =>
+    utils.sheet_to_json<string[]>(workbook.Sheets[name]!, { header: 1, defval: "", raw: false, blankrows: false }),
+  );
+  const grid = sheets.find(sheet => sheet.some(isAddressHeader))
+    ?? sheets.find(sheet => sheet.some(row => row.filter(value => String(value).trim()).length >= 3));
+  if (!grid) throw new Error("No mailing list was found. Include address, city, and ZIP headers.");
+  const addressHeader = grid.findIndex(isAddressHeader);
+  const hi = addressHeader >= 0 ? addressHeader : grid.findIndex(row => row.filter(value => String(value).trim()).length >= 3);
   const headers = grid[hi].map((h, n) => String(h).trim() || `Column ${n + 1}`);
   const rows = grid.slice(hi + 1)
     .filter(r => r.some(c => String(c).trim()))
     .map(r => Object.fromEntries(headers.map((h, n) => [h, String(r[n] ?? "").trim()])));
+  if (!rows.length) throw new Error("Add at least one household below the column headers.");
   return { headers, rows };
 }
 

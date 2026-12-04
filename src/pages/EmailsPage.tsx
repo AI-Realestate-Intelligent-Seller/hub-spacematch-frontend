@@ -1,3 +1,4 @@
+import { useCurrentUser } from "@/auth/session";
 // Emails (Michael 2026-10-31, from his talk with Angel): done-for-you emails first.
 // Ready-made library per client group · Rent vs own builder · Move-up builder · My templates (optional
 // builder, "Suggest for team" → Michael/Cris approve) · Review tab for admins/office. No AI, no sending
@@ -39,15 +40,19 @@ const LOFTY_READY = true; // 19 SM Smart Plans live in Lofty (tag-triggered) sin
 
 export function EmailsPage() {
   const [params, setParams] = useSearchParams();
-  const { data, error, reload } = useApiData("email-templates", () => emailTemplatesApi.overview(), { pollMs: 120_000 });
   const requestedTab = params.get("tab");
+  const user = useCurrentUser();
+  const staff = user?.role === "admin" || user?.role === "ops";
+  const section = requestedTab === "rent" || requestedTab === "moveup" ? "rate"
+    : requestedTab === "mine" || requestedTab === "review" ? requestedTab : "library";
+  const { data, error, reload } = useApiData(`email-templates:${section}`, () => emailTemplatesApi.overview(section), { pollMs: 120_000 });
   const go = (t: Tab, extra: Record<string, string> = {}) => setParams({ tab: t, ...extra }, { replace: true });
   const tabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }>; show?: boolean }[] = [
     { id: "library", label: "Ready-made", icon: Sparkles },
     { id: "rent", label: "Rent vs own", icon: Home },
     { id: "moveup", label: "Move-up", icon: ArrowRight },
     { id: "mine", label: "My templates", icon: Pencil },
-    { id: "review", label: `Review${data?.review.length ? ` (${data.review.length})` : ""}`, icon: Users, show: !!data?.canReview },
+    { id: "review", label: `Review${data?.review.length ? ` (${data.review.length})` : ""}`, icon: Users, show: staff },
   ];
   const tab = tabs.find(t => t.id === requestedTab)?.id ?? "library";
   const overviewLoading = data === undefined && !error;

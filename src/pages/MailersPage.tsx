@@ -1,32 +1,32 @@
 // Seller mailers: pick a design → upload the ATN Title list → download the agent-branded
 // print PDF (one unique QR per home) → send to print → watch scans and leads come in.
 import { OFFICE_ADDRESS } from "../../convex/officeDefs";
-import { PayByCard } from "@/components/PayByCard";
-import { useMutation, useQuery } from "convex/react";
+import { useCurrentUser } from "@/auth/session";
+import { useApiData, apiErrorMessage } from "@/lib/apiData";
+import { mailersApi, type Campaign } from "@/lib/mailersApi";
 import {
   CheckCircle2, ChevronDown, Download, Eye, FileSpreadsheet, GraduationCap, Loader2, Mail, Printer, QrCode, RotateCw, Send, Trash2, Upload,
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { AGENTS, agentSlug } from "@/lib/agents";
+import { AGENTS, agentByEmail, agentSlug } from "@/lib/agents";
 import {
   DESIGNS, SAMPLE_HOUSEHOLD, SEQUENCE, buildMailers, download, fileSafe, mailingListCsv, wisePelicanCsv, type DesignId, type Household, type MailerAgent,
 } from "@/lib/mailerBuilder";
 import { type WpKind, buildWisePelicanPng } from "@/lib/wisePelican";
 import { FIELD_LABELS, cleanRows, detectColumns, guessLastFirst, readSheet, type Field } from "@/lib/mailerList";
-import { api } from "../../convex/_generated/api";
 import { LOB_CARD_PRICE, LOB_MAIL_LABEL, lobAmount } from "../../convex/lobDefs";
 import { AgentCopyAddress, useCopyAddress } from "@/components/AgentCopyAddress";
-import type { Doc, Id } from "../../convex/_generated/dataModel";
 
 const card = "rounded-2xl bg-white p-4 md:p-5 ring-1 ring-[#ebe5da]";
 const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]";
 const btnDark = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
 const btnLight = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#F7F5F1] px-4 py-2.5 text-sm font-semibold text-[#0A0A0A] ring-1 ring-[#ebe5da] disabled:opacity-50";
 const TUTORIAL_KEY = "hub-mailers-tutorial-seen";
+const availableDesigns = DESIGNS.slice(0, 8); // Designs with bundled print artwork.
 const designTitle = (id: string) => DESIGNS.find(d => d.id === id)?.title ?? id;
-const errMsg = (e: unknown) => String((e as Error).message ?? e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? String((e as Error).message ?? e);
+const errMsg = apiErrorMessage;
 
 function Tutorial({ onClose }: { onClose?: () => void }) {
   const steps: [string, string][] = [
@@ -34,7 +34,7 @@ function Tutorial({ onClose }: { onClose?: () => void }) {
     ["Pick a design", "Choose a seller story, a specific offer or a verified team-sale spotlight. Each card carries your agent branding; sale spotlights also identify the actual listing agent and closing date. Tap “Sample proof” to see the complete front and back before you mail."],
     ["Upload the list", "Drop the file in. The Hub finds the columns, fixes names (SMITH, JOHN & MARY → John & Mary Smith), sends LLCs and banks to “Current Homeowner” or skips them, and removes duplicate mailboxes. Check the preview, then create the mailing."],
     ["Mail it", `Open the mailing and use “Mail it with Lob”: Lob prints and mails every card for $${LOB_CARD_PRICE.toFixed(2)} each once Michael confirms your Zelle. Or use “Wise Pelican options” (a 6×9 version of your design and a ready-to-upload list), or download the print PDF for any printer or the office. Mark it mailed when it drops.`],
-    ["Follow up on scans and replies", "Every card has its own QR code. When a homeowner scans, you see which home scanned. When they ask for a value, it lands in your Hub inbox and Lofty (tag “Mailer”), and you get an email. Call within the hour, and knock on the doors of homes that scanned but didn't reply."],
+    ["Follow up on scans and replies", "Every card has its own QR code. When a homeowner scans, you see which home scanned. When they ask for a value, it lands in your Hub inbox, and you get an email. Call within the hour, and knock on the doors of homes that scanned but didn't reply."],
   ];
   return (
     <section className={`${card} border-l-4 border-[#9C7434]`} data-testid="mailer-tutorial">
@@ -67,7 +67,7 @@ function DesignPicker({ value, onChange, onProof, busy }: { value: DesignId; onC
   const [side, setSide] = useState<Record<string, "front" | "back">>({});
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      {DESIGNS.map(d => {
+      {availableDesigns.map(d => {
         const s = side[d.id] ?? "front";
         const on = value === d.id;
         return (
@@ -133,10 +133,8 @@ function Choices({ path, setPath }: { path: Path | null; setPath: (p: Path) => v
   );
 }
 
-function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path }: { agentName: string; setAgentName: (n: string) => void; canPick: boolean; onCreated: (id: Id<"mailCampaigns">) => void; preload?: { listId: string; group?: string }; path: Path }) {
-  const create = useMutation(api.mailers.create);
-  const addHouseholds = useMutation(api.mailers.addHouseholds);
-  const wisePelicanCode = useMutation(api.mailers.wisePelicanCode);
+function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path }: { agentName: string; setAgentName: (n: string) => void; canPick: boolean; onCreated: (id: string) => void; preload?: { listId: string; group?: string }; path: Path }) {
+  const requestId = useRef<string | null>(null);
   const [design, setDesign] = useState<DesignId>("value");
   const [busy, setBusy] = useState<string | null>(null);
   const [parsed, setParsed] = useState<Parsed | null>(null);
@@ -148,10 +146,11 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
   const [showCols, setShowCols] = useState(false);
   const [name, setName] = useState("");
   const [progress, setProgress] = useState("");
+  const [fileError, setFileError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const agent = AGENTS.find(a => a.name === agentName);
   // One tap from Seller lists: /mailers?list=<order>&group=<design> preloads that group of homes + its suggested design.
-  const listFile = useQuery(api.sellerLists.csvFor, preload ? { id: preload.listId as Id<"sellerListOrders"> } : "skip");
+  const { data: listFile, error: listFileError } = useApiData(preload ? `mailers:csv:${preload.listId}` : null, () => mailersApi.csv(preload!.listId));
   const loadedList = useRef("");
   useEffect(() => {
     if (!preload || !listFile?.url || loadedList.current === `${preload.listId}:${preload.group ?? ""}`) return;
@@ -159,10 +158,12 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
     (async () => {
       setBusy("parse");
       try {
-        const blob = await (await fetch(listFile.url!)).blob();
+        const response = await fetch(listFile.url);
+        if (!response.ok) throw new Error("The CSV download failed.");
+        const blob = await response.blob();
         const { headers, rows } = await readSheet(new File([blob], listFile.name));
-        const g = preload.group && DESIGNS.some(d => d.id === preload.group) ? (preload.group as DesignId) : null;
-        const picked = g ? rows.filter(r => r["Design Id"] === g) : rows;
+        const g = preload.group && availableDesigns.some(d => d.id === preload.group) ? (preload.group as DesignId) : null;
+        const picked = g ? rows.filter(r => (r["Design Id"] ?? r["Suggested postcard"]) === g) : rows;
         const m = detectColumns(headers);
         setMap(m);
         setLastFirst(false);
@@ -199,7 +200,8 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
   }
 
   async function onFile(file?: File) {
-    if (!file) return;
+    if (!file || busy) return;
+    setFileError("");
     setBusy("parse");
     try {
       const { headers, rows } = await readSheet(file);
@@ -210,7 +212,8 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
       setShowCols(!(m.mailAddr || m.propAddr));
       if (!name) setName(file.name.replace(/\.(csv|xlsx?|txt)$/i, "").replace(/[_-]+/g, " ").slice(0, 60));
     } catch (e) {
-      toast.error(`Couldn't read that file: ${errMsg(e)}`);
+      setParsed(null);
+      setFileError(e instanceof Error ? e.message : "The file couldn't be read. Try exporting it as CSV.");
     } finally {
       setBusy(null);
       if (fileRef.current) fileRef.current.value = "";
@@ -221,8 +224,8 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
     if (!agent) return toast.error("Pick the agent first");
     setBusy("wp");
     try {
-      const { id } = await create({ name: name || `${designTitle(design)} · Wise Pelican`, design, agentName: agent.name });
-      await wisePelicanCode({ campaignId: id });
+      const { _id: id } = await mailersApi.create({ requestId: requestId.current ??= crypto.randomUUID(), name: name || `${designTitle(design)} · Wise Pelican`, design, agentEmail: agent.email, homes: [], wisePelican: true });
+      requestId.current = null;
       toast.success("Wise Pelican mailing created. Download your 6×9 front from it.");
       setName("");
       onCreated(id);
@@ -234,28 +237,27 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
     const wantPdf = path === "print";
     setBusy("create");
     try {
-      const { id } = await create({ name: name || `${designTitle(design)}`, design, agentName: agent.name });
-      const all: Household[] = [];
-      let baseUrl = "";
-      const rows = result.households;
-      for (let i = 0; i < rows.length; i += 400) {
-        setProgress(`Saving homes ${Math.min(i + 400, rows.length)} of ${rows.length}…`);
-        const chunk = rows.slice(i, i + 400);
-        const r = await addHouseholds({ campaignId: id, rows: chunk });
-        baseUrl = r.baseUrl;
-        chunk.forEach((h, k) => all.push({ ...h, code: r.codes[k] }));
-      }
+      setProgress("Saving mailing…");
+      const { _id: id, households: all, baseUrl } = await mailersApi.create({
+        requestId: requestId.current ??= crypto.randomUUID(), name: name || designTitle(design), design,
+        agentEmail: agent.email, homes: result.households, wisePelican: path === "wp",
+      });
+      requestId.current = null;
       if (wantPdf) {
-        const pdf = await buildMailers({ design, agent, households: all, baseUrl, onProgress: (d, t) => setProgress(`Building the print PDF: ${d} of ${t} cards…`) });
-        download(pdf, `Mailer_${fileSafe(name || design)}_${fileSafe(agent.name)}_${all.length}_homes.pdf`, "application/pdf");
-        toast.success(`Mailing created: ${all.length} homes. Your print PDF is downloading.`);
+        try {
+          const pdf = await buildMailers({ design, agent, households: all, baseUrl, onProgress: (d, t) => setProgress(`Building the print PDF: ${d} of ${t} cards…`) });
+          download(pdf, `Mailer_${fileSafe(name || design)}_${fileSafe(agent.name)}_${all.length}_homes.pdf`, "application/pdf");
+          toast.success(`Mailing created: ${all.length} homes. Your print PDF is downloading.`);
+        } catch (error) {
+          toast.error(`Mailing saved. Retry Print PDF from My mailings. ${errMsg(error)}`);
+        }
       } else {
         toast.success(path === "wp" ? `Mailing created: ${all.length} homes. Next: download your 6×9 front and the Wise Pelican list.` : `Mailing created: ${all.length} homes. Next: see Lob's free proof, then request the mailing.`);
       }
       setParsed(null); setName(""); setProgress("");
       onCreated(id);
     } catch (e) {
-      toast.error(errMsg(e));
+      toast.error(`Couldn't save the mailing. Your list is loaded and ready to retry. ${errMsg(e)}`);
       setProgress("");
     } finally {
       setBusy(null);
@@ -264,6 +266,7 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
 
   return (
     <div className="space-y-5">
+      {listFileError && <p role="alert" className="text-sm text-red-800">{apiErrorMessage(listFileError)}</p>}
       <section className={card}>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -296,9 +299,10 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
           {busy === "parse" ? <Loader2 className="size-7 animate-spin text-[#9C7434]" /> : <Upload className="size-7 text-[#9C7434]" />}
           <span className="font-semibold">{parsed ? `${parsed.fileName} · ${parsed.rows.length} rows` : "Drop the file here or tap to choose"}</span>
           <span className="text-xs text-stone-500">{parsed ? "Tap to pick a different file" : ".xlsx, .xls or .csv"}</span>
-          <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls,.txt" className="hidden" onChange={e => onFile(e.target.files?.[0])} data-testid="mailer-file" />
+          <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls,.txt" disabled={!!busy} className="hidden" onChange={e => onFile(e.target.files?.[0])} data-testid="mailer-file" />
         </label>
 
+        {fileError && <p role="alert" className="mt-2 text-sm text-red-800">{fileError}</p>}
         {parsed && result && (
           <div className="mt-4 space-y-4">
             <div className="grid grid-cols-2 gap-2 md:grid-cols-5" data-testid="mailer-stats">
@@ -357,7 +361,7 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
         <div className="mt-3 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
           <label className="text-sm">
             <span className="mb-1 block font-semibold">Mailing name</span>
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Glenview farm · card 1" className={inputCls} data-testid="mailer-name" />
+            <input value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="e.g. Glenview farm · card 1" className={inputCls} data-testid="mailer-name" />
           </label>
           <button type="button" disabled={!!busy || !result?.households.length || !!missing} onClick={createMailing} className={`${btnDark} py-3`} data-testid="mailer-create">
             {busy === "create" ? <Loader2 className="size-4 animate-spin" /> : path === "print" ? <Printer className="size-4" /> : <Send className="size-4" />}
@@ -372,7 +376,7 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
   );
 }
 
-function CampaignRow({ c, open, onToggle, showAgent }: { c: Doc<"mailCampaigns">; open: boolean; onToggle: () => void; showAgent: boolean }) {
+function CampaignRow({ c, open, onToggle, showAgent }: { c: Campaign; open: boolean; onToggle: () => void; showAgent: boolean }) {
   const rate = c.households ? Math.round((c.scannedHouseholds / c.households) * 1000) / 10 : 0;
   const lobLabel = c.lobStatus === "requested" ? " · Lob: waiting for payment" : c.lobStatus === "sending" ? " · Lob: mailing…" : c.lobStatus === "failed" ? " · Lob: stopped" : c.lobStatus === "sent" && c.lobMode !== "live" ? " · Lob test run" : "";
   const statusLabel = (c.status === "draft" ? "Ready to print" : c.status === "print_requested" ? "Sent to print" : `Mailed ${c.mailedOn ?? ""}`) + lobLabel;
@@ -412,15 +416,14 @@ const WP_PRICES: [string, string][] = [
   ["Printed and shipped to you (door-knocking)", "from $0.86 each, 100–5,000"],
 ];
 
-type WpCampaign = { id: Id<"mailCampaigns">; name: string; design: DesignId; wpCode?: string; wpScans?: number };
+type WpCampaign = { id: string; name: string; design: DesignId; wpCode?: string | null; wpScans?: number };
 
 function WpDownloads({ campaign, agent }: { campaign: WpCampaign; agent: MailerAgent }) {
-  const getCode = useMutation(api.mailers.wisePelicanCode);
   const [busy, setBusy] = useState<string | null>(null);
   async function get(kind: WpKind) {
     setBusy(kind);
     try {
-      const { code, baseUrl } = await getCode({ campaignId: campaign.id });
+      const { code, baseUrl } = await mailersApi.wisePelican(campaign.id);
       const png = await buildWisePelicanPng({ kind, agent, code, baseUrl });
       const label = kind === "back" ? "back_panel_4x5" : `front_${kind}_8.5x5.5`;
       download(new Uint8Array(await png.arrayBuffer()), `WisePelican_${label}_${fileSafe(agent.name)}_${code}.png`, "image/png");
@@ -430,13 +433,13 @@ function WpDownloads({ campaign, agent }: { campaign: WpCampaign; agent: MailerA
     <div className="rounded-xl bg-white p-3 ring-1 ring-[#ebe5da]" data-testid="mailer-wp-files">
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <div className="flex gap-2">
-          <img src={`/mailers/wp/thumbs/${campaign.design}.jpg`} alt="6×9 front" className="w-[62%] rounded ring-1 ring-[#ebe5da]" />
-          <img src="/mailers/wp/thumbs/back.jpg" alt="Back panel" className="w-[30%] self-start rounded ring-1 ring-[#ebe5da]" />
+          <img src={`/mailers/thumbs/${campaign.design}-front.jpg`} alt="6×9 front" className="w-[62%] rounded ring-1 ring-[#ebe5da]" />
+          <img src={`/mailers/thumbs/${campaign.design}-back.jpg`} alt="Back panel" className="w-[30%] self-start rounded ring-1 ring-[#ebe5da]" />
         </div>
         <div className="flex flex-col gap-2 sm:w-56">
           <button type="button" disabled={!!busy} onClick={() => get(campaign.design)} className={btnDark} data-testid="mailer-wp-front">{busy === campaign.design ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} 6×9 front (PNG)</button>
           <button type="button" disabled={!!busy} onClick={() => get("back")} className={btnLight} data-testid="mailer-wp-back">{busy === "back" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Back panel (PNG)</button>
-          <p className="text-xs text-stone-500">Previews show Michael's sample. Your files carry your name, phone, photo and license, plus this mailing's QR code.</p>
+          <p className="text-xs text-stone-500">Artwork previews. Your downloads include your contact details, license and this mailing’s QR code.</p>
           {campaign.wpCode && <p className="text-xs text-stone-600">QR code <b className="font-mono" data-testid="mailer-wp-code">{campaign.wpCode}</b> · {campaign.wpScans ?? 0} scan{campaign.wpScans === 1 ? "" : "s"}</p>}
         </div>
       </div>
@@ -455,7 +458,7 @@ export function WisePelicanPanel({ households, campaign, agent, onCreateWp, crea
     "Download your 6×9 front and the back panel below. They're branded for you and carry one QR code for this whole mailing. Scans and replies come back to the Hub.",
     "In Wise Pelican: Templates → Upload My Own Design → Front Only → pick a template → Edit Design. Upload the front PNG and drag it onto the front. Scroll to the back and place the back panel on the left, clear of the address and postage area. Skip their Home Value QR.",
     "Upload the list (map Full Name, Address, City, State, Zip Code) and order. Standard mail is fine. For the next card in 3–4 weeks, make a new mailing with the next design and repeat.",
-    "Back here: tap “Mark mailed today” and enter the cost. When a homeowner scans and asks for a value, it lands in your Hub inbox and Lofty (tag “Mailer”), and the Hub matches the address to your list. Call within the hour.",
+    "Back here: tap “Mark mailed today” and enter the cost. When a homeowner scans and asks for a value, it lands in your Hub inbox, and the Hub matches the address to your list. Call within the hour.",
   ];
   return (
     <div className="rounded-xl bg-[#F7F5F1] p-3 ring-1 ring-[#ebe5da]" data-testid="mailer-wp">
@@ -485,16 +488,11 @@ export function WisePelicanPanel({ households, campaign, agent, onCreateWp, crea
 }
 
 // Lob print + mail (Michael 2026-11-01): free test proof → request → Zelle → Michael approves → Lob mails.
-function LobPanel({ c, total }: { c: Doc<"mailCampaigns">; total: number }) {
-  const info = useQuery(api.lob.info);
-  const proof = useMutation(api.lob.proof);
-  const request = useMutation(api.lob.request);
-  const cancel = useMutation(api.lob.cancel);
-  const approve = useMutation(api.lob.approve);
+function LobPanel({ c, total }: { c: Campaign; total: number }) {
+  const { data: info, error } = useApiData(c.orderId ? null : "mailers:lob", mailersApi.lob, { pollMs: 30_000 });
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState(!!c.lobStatus || (c.status === "draft" && !c.wpCode));
-  const copyAddr = useCopyAddress(c.agentEmail);
-  if (!info) return null;
+  const copyAddr = useCopyAddress(c.agentEmail, !c.orderId && open && (c.lobStatus === "proof" || !c.lobStatus));
   if (c.orderId) {
     return (
       <div className="rounded-xl bg-[#FBFAF7] p-3 text-sm ring-1 ring-[#ebe5da]" data-testid="lob-order-note">
@@ -503,6 +501,7 @@ function LobPanel({ c, total }: { c: Doc<"mailCampaigns">; total: number }) {
       </div>
     );
   }
+  if (!info) return error ? <p role="alert">{apiErrorMessage(error)}</p> : null;
   const st = c.lobStatus;
   const amount = c.lobAmount ?? lobAmount(total + 1); // +1 = the agent's own copy
   const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -515,8 +514,8 @@ function LobPanel({ c, total }: { c: Doc<"mailCampaigns">; total: number }) {
   const spin = (k: string, icon: ReactNode) => (busy === k ? <Loader2 className="size-4 animate-spin" /> : icon);
   const confirmBtns = info.canConfirm && (st === "proof" || st === "requested") && (
     <div className="flex flex-wrap gap-2">
-      {st === "requested" && <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Mail ${total} cards with Lob now? This can't be undone.`)) run("ok", () => approve({ campaignId: c._id, payment: "paid" }), "Mailing started"); }} className={btnDark} data-testid="lob-approve">{spin("ok", <CheckCircle2 className="size-4" />)} Payment received, mail it</button>}
-      <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Mail ${total} cards with Lob now, without charging the agent? This can't be undone.`)) run("waive", () => approve({ campaignId: c._id, payment: "waived" }), "Mailing started"); }} className={st === "requested" ? btnLight : btnDark} data-testid="lob-waive">{spin("waive", <Send className="size-4" />)} Mail without charge</button>
+      {st === "requested" && <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Mail ${total} cards with Lob now? This can't be undone.`)) run("ok", () => mailersApi.action(c._id, { action: "approve", payment: "paid" }), "Mailing started"); }} className={btnDark} data-testid="lob-approve">{spin("ok", <CheckCircle2 className="size-4" />)} Payment received, mail it</button>}
+      <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Mail ${total} cards with Lob now, without charging the agent? This can't be undone.`)) run("waive", () => mailersApi.action(c._id, { action: "approve", payment: "waived" }), "Mailing started"); }} className={st === "requested" ? btnLight : btnDark} data-testid="lob-waive">{spin("waive", <Send className="size-4" />)} Mail without charge</button>
     </div>
   );
   return (
@@ -538,10 +537,11 @@ function LobPanel({ c, total }: { c: Doc<"mailCampaigns">; total: number }) {
             ))}
           </div>
           <p className="text-xs text-stone-600">6×11 jumbo postcards with each home's own QR code, {LOB_MAIL_LABEL}. Lob prints the address and postage on the back of each card. Nothing is mailed until Michael confirms.</p>
+          {!info.configured && <p className="text-xs text-stone-600">Lob proofs are unavailable until a test key is configured.</p>}
           {c.lobError && st !== "sending" && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800 ring-1 ring-red-200" data-testid="lob-error">{c.lobError}</div>}
 
           {!st && (
-            <button type="button" disabled={!!busy} onClick={() => run("proof", () => proof({ campaignId: c._id }))} className={btnDark} data-testid="lob-proof">{spin("proof", <Eye className="size-4" />)} Step 1: See Lob's proof (free)</button>
+            <button type="button" disabled={!!busy || !info.configured} onClick={() => run("proof", () => mailersApi.action(c._id, { action: "proof" }))} className={btnDark} data-testid="lob-proof">{spin("proof", <Eye className="size-4" />)} Step 1: See Lob's proof (free)</button>
           )}
           {st === "proofing" && <div className="flex items-center gap-2 text-stone-600" data-testid="lob-proofing"><Loader2 className="size-4 animate-spin" /> Lob is rendering a proof card…</div>}
           {(st === "proof" || st === "requested") && c.lobProofUrl && (
@@ -555,20 +555,19 @@ function LobPanel({ c, total }: { c: Doc<"mailCampaigns">; total: number }) {
               <span className="ml-2 text-xs text-stone-500">The white box on the back is where Lob prints the address and postage.</span>
             </div>
           )}
-          {(st === "proof" || !st) && <AgentCopyAddress agentEmail={c.agentEmail} cardPrice={info.price} />}
+          {(st === "proof" || !st) && <AgentCopyAddress agentEmail={c.agentEmail} cardPrice={info.price} state={copyAddr} />}
           {st === "sent" && (c.copyLobId || c.copyError) && <p className="text-xs text-stone-600" data-testid="lob-copy">{c.copyLobId ? `Your copy: mailed to ${c.copyTo}.` : `Your copy wasn't mailed: ${c.copyError}`}</p>}
           {st === "proof" && (
             <div className="flex flex-wrap gap-2">
-              {!info.canConfirm && <button type="button" disabled={!!busy || !copyAddr.address} onClick={() => run("req", () => request({ campaignId: c._id }), "Request sent to Michael")} className={btnDark} data-testid="lob-request">{spin("req", <Send className="size-4" />)} Step 2: Request mailing ({money(amount)})</button>}
-              <button type="button" disabled={!!busy} onClick={() => run("proof", () => proof({ campaignId: c._id }))} className={btnLight}>{spin("proof", <RotateCw className="size-4" />)} New proof</button>
+              {!info.canConfirm && <button type="button" disabled={!!busy || !copyAddr.address || !info.zelleTo} onClick={() => run("req", () => mailersApi.action(c._id, { action: "request" }), "Request sent to Michael")} className={btnDark} data-testid="lob-request">{spin("req", <Send className="size-4" />)} Step 2: Request mailing ({money(amount)})</button>}
+              <button type="button" disabled={!!busy || !info.configured} onClick={() => run("proof", () => mailersApi.action(c._id, { action: "proof" }))} className={btnLight}>{spin("proof", <RotateCw className="size-4" />)} New proof</button>
             </div>
           )}
           {st === "requested" && (
             <div className="space-y-2 rounded-lg bg-white p-3 ring-1 ring-[#ebe5da]" data-testid="lob-requested">
               <p className="font-semibold">Waiting for payment</p>
               <p className="text-stone-600">Send <b>{money(amount)}</b> by Zelle to <b>{info.zelleTo}</b> with memo <b className="font-mono">{c.lobMemo}</b>. Michael mails the cards as soon as it arrives.</p>
-              {!info.canConfirm && <PayByCard kind="lob" id={c._id} amount={amount} after="Lob starts mailing as soon as the card goes through." />}
-              {!info.canConfirm && <button type="button" disabled={!!busy} onClick={() => run("cancel", () => cancel({ campaignId: c._id }), "Request cancelled")} className="text-xs font-semibold text-red-700">Cancel request</button>}
+              {!info.canConfirm && <button type="button" disabled={!!busy} onClick={() => run("cancel", () => mailersApi.action(c._id, { action: "cancel" }), "Request cancelled")} className="text-xs font-semibold text-red-700">Cancel request</button>}
             </div>
           )}
           {overCap && (st === "proof" || st === "requested") && info.canConfirm && (
@@ -589,7 +588,7 @@ function LobPanel({ c, total }: { c: Doc<"mailCampaigns">; total: number }) {
             </div>
           )}
           {st === "failed" && info.canConfirm && (
-            <button type="button" disabled={!!busy} onClick={() => run("retry", () => approve({ campaignId: c._id, payment: c.lobPayment ?? "paid" }), "Retrying")} className={btnDark} data-testid="lob-retry">{spin("retry", <RotateCw className="size-4" />)} Retry the cards that didn't go</button>
+            <button type="button" disabled={!!busy} onClick={() => run("retry", () => mailersApi.action(c._id, { action: "approve", payment: c.lobPayment ?? "paid" }), "Retrying")} className={btnDark} data-testid="lob-retry">{spin("retry", <RotateCw className="size-4" />)} Retry the cards that didn't go</button>
           )}
         </div>
       )}
@@ -597,18 +596,15 @@ function LobPanel({ c, total }: { c: Doc<"mailCampaigns">; total: number }) {
   );
 }
 
-function CampaignDetail({ id }: { id: Id<"mailCampaigns"> }) {
-  const d = useQuery(api.mailers.detail, { campaignId: id });
-  const requestPrint = useMutation(api.mailers.requestPrint);
-  const setStatus = useMutation(api.mailers.setStatus);
-  const remove = useMutation(api.mailers.remove);
+function CampaignDetail({ id }: { id: string }) {
+  const { data: d, error } = useApiData(`mailers:detail:${id}`, () => mailersApi.detail(id), { pollMs: 4000 });
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "scanned" | "replied" | "warm">("all");
   const [note, setNote] = useState("");
   const [cost, setCost] = useState("");
   const [progress, setProgress] = useState("");
-  useEffect(() => { if (d?.campaign.cost !== undefined) setCost(String(d.campaign.cost)); }, [d?.campaign.cost]);
-  if (!d) return <div className="mt-4 text-sm text-stone-500">Loading…</div>;
+  useEffect(() => { setCost(d?.campaign.cost == null ? "" : String(d.campaign.cost)); }, [d?.campaign.cost]);
+  if (!d) return <div className="mt-4 text-sm text-stone-500">{error ? apiErrorMessage(error) : "Loading…"}</div>;
   const c = d.campaign;
   const agent = AGENTS.find(a => a.email.toLowerCase() === c.agentEmail) ?? AGENTS.find(a => a.name === c.agentName);
   const hs = d.households;
@@ -632,25 +628,25 @@ function CampaignDetail({ id }: { id: Id<"mailCampaigns"> }) {
       <div className="flex flex-wrap gap-2">
         {hs.length > 0 && <button type="button" disabled={!!busy} onClick={pdf} className={btnDark} data-testid="mailer-pdf">{busy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Print PDF</button>}
         {hs.length > 0 && <button type="button" onClick={() => download(mailingListCsv(hs, d.baseUrl), `Mailing_list_${fileSafe(c.name)}.csv`, "text/csv")} className={btnLight}><FileSpreadsheet className="size-4" /> Mailing list (CSV)</button>}
-        {c.status === "draft" && hs.length > 0 && (
-          <button type="button" disabled={!!busy} onClick={() => run("print", () => requestPrint({ campaignId: id, note: note || undefined }), "Sent to the office for printing")} className={btnLight} data-testid="mailer-send-print"><Printer className="size-4" /> Send to print</button>
+        {!c.orderId && c.status === "draft" && hs.length > 0 && (
+          <button type="button" disabled={!!busy} onClick={() => run("print", () => mailersApi.action(id, { action: "print", note: note || undefined }), "Sent to the office for printing")} className={btnLight} data-testid="mailer-send-print"><Printer className="size-4" /> Send to print</button>
         )}
-        {c.status !== "mailed" && (
-          <button type="button" disabled={!!busy} onClick={() => run("mailed", () => setStatus({ campaignId: id, status: "mailed" }), "Marked as mailed")} className={btnLight}><Mail className="size-4" /> Mark mailed today</button>
+        {!c.orderId && c.status !== "mailed" && (
+          <button type="button" disabled={!!busy} onClick={() => run("mailed", () => mailersApi.action(id, { action: "status", status: "mailed" }), "Marked as mailed")} className={btnLight}><Mail className="size-4" /> Mark mailed today</button>
         )}
         {progress && <span className="self-center text-sm text-stone-500">{progress}</span>}
       </div>
       {hs.length > 0 && <LobPanel c={c} total={hs.length} />}
-      <WisePelicanPanel households={hs} agent={agent} defaultOpen={hs.length === 0} campaign={{ id, name: c.name, design: c.design as DesignId, wpCode: c.wpCode, wpScans: c.wpScans }} />
-      {c.status === "draft" && (
+      {!c.orderId && <WisePelicanPanel households={hs} agent={agent} defaultOpen={hs.length === 0} campaign={{ id, name: c.name, design: c.design as DesignId, wpCode: c.wpCode, wpScans: c.wpScans }} />}
+      {!c.orderId && c.status === "draft" && (
         <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note for the office (optional): drop date, budget, printer…" className={inputCls} />
       )}
-      <div className="flex flex-wrap items-end gap-3 text-sm">
+      {!c.orderId && <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="w-40"><span className="mb-1 block text-xs font-semibold text-stone-600">Total cost ($)</span>
           <input inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} className={`${inputCls} py-1.5`} placeholder="e.g. 640" /></label>
-        <button type="button" onClick={() => run("cost", () => setStatus({ campaignId: id, status: c.status, cost: Number(cost) || 0 }), "Cost saved")} className={btnLight}>Save cost</button>
+        <button type="button" onClick={() => run("cost", () => mailersApi.action(id, { action: "status", status: c.status, cost: Number(cost) || 0 }), "Cost saved")} className={btnLight}>Save cost</button>
         <span className="text-xs text-stone-500">Adds cost per reply to the summary.</span>
-      </div>
+      </div>}
 
       <div className="flex flex-wrap gap-2 text-sm">
         {([["all", `All ${hs.length}`], ["scanned", `Scanned ${hs.filter(h => h.scans > 0).length}`], ["warm", `Scanned, no reply ${hs.filter(h => h.scans > 0 && !h.leadAt).length}`], ["replied", `Replied ${hs.filter(h => h.leadAt).length}`]] as const).map(([k, l]) => (
@@ -675,27 +671,29 @@ function CampaignDetail({ id }: { id: Id<"mailCampaigns"> }) {
         </table>
         {shown.length > 500 && <div className="p-2 text-center text-xs text-stone-500">Showing 500 of {shown.length}. Download the CSV for all.</div>}
       </div>
-      {(c.status === "draft" || d.isAdmin) && (
-        <button type="button" onClick={() => { if (confirm(`Delete “${c.name}” and its ${hs.length} codes? Printed QR codes from it will stop working.`)) run("rm", () => remove({ campaignId: id }), "Deleted"); }} className="inline-flex items-center gap-1 text-xs font-semibold text-red-700"><Trash2 className="size-3.5" /> Delete mailing</button>
+      {!c.orderId && c.status === "draft" && !c.scans && !c.leads && (!c.lobStatus || c.lobStatus === "proof") && (
+        <button type="button" onClick={() => { if (confirm(`Delete “${c.name}” and its ${hs.length} codes? Printed QR codes from it will stop working.`)) run("rm", () => mailersApi.remove(id), "Deleted"); }} className="inline-flex items-center gap-1 text-xs font-semibold text-red-700"><Trash2 className="size-3.5" /> Delete mailing</button>
       )}
     </div>
   );
 }
 
 export function MailersPage() {
-  const me = useQuery(api.hubMe.me);
+  const me = useCurrentUser();
+  const isStaff = me?.role === "admin" || me?.role === "ops";
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<"new" | "mine" | "all">(params.get("open") ? "mine" : "new");
   const [agentName, setAgentName] = useState("");
   const [open, setOpen] = useState<string | null>(params.get("open"));
   const [tut, setTut] = useState(() => typeof localStorage !== "undefined" && localStorage.getItem(TUTORIAL_KEY) !== "1");
-  const list = useQuery(api.mailers.list, me ? { scope: tab === "all" ? "all" : "mine" } : "skip");
-  const canPick = !!me && (me.isStaff || !me.agentName);
+  const scope = tab === "all" && isStaff ? "all" : "mine";
+  const { data: list, error: listError, reload } = useApiData(me && tab !== "new" ? `mailers:list:${scope}` : null, () => mailersApi.list(scope), { pollMs: 15000 });
+  const canPick = isStaff;
   const listParam = params.get("list");
   const groupParam = params.get("group") ?? undefined;
   const preload = useMemo(() => (listParam ? { listId: listParam, group: groupParam } : undefined), [listParam, groupParam]);
   const [path, setPath] = useState<Path | null>(() => (params.get("list") ? "own" : (params.get("path") as Path | null)));
-  useEffect(() => { if (!agentName && me) setAgentName(me.agentName ?? "Michael Kang"); }, [me, agentName]);
+  useEffect(() => { if (!agentName && me) setAgentName(agentByEmail(me.email)?.name ?? (isStaff ? AGENTS[0]?.name ?? "" : "")); }, [me?.email, agentName, isStaff]);
   useEffect(() => { if (params.get("open")) { setOpen(params.get("open")); setTab(t => (t === "new" ? "mine" : t)); } }, [params]);
 
   if (me === undefined) return <div className="p-6 text-sm text-stone-500">Loading…</div>;
@@ -707,14 +705,14 @@ export function MailersPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-['Playfair_Display'] text-3xl">Seller mailers</h1>
-          <p className="text-sm text-stone-500">Jumbo postcards branded for you, with a tracked QR code on every card. Replies land in your inbox and Lofty.</p>
+          <p className="text-sm text-stone-500">Jumbo postcards branded for you, with a tracked QR code on every card. Replies land in your inbox.</p>
         </div>
         {!tut && <button type="button" onClick={() => setTut(true)} className={btnLight}><GraduationCap className="size-4" /> How it works</button>}
       </div>
       {tut && <Tutorial onClose={() => { localStorage.setItem(TUTORIAL_KEY, "1"); setTut(false); }} />}
 
       <div className="flex flex-wrap gap-2">
-        {([["new", "New mailing"], ["mine", `My mailings${tab !== "all" && list ? ` (${campaigns.length})` : ""}`], ...(me.isStaff ? [["all", "All agents"]] : [])] as [typeof tab, string][]).map(([k, l]) => (
+        {([["new", "New mailing"], ["mine", `My mailings${tab !== "all" && list ? ` (${campaigns.length})` : ""}`], ...(isStaff ? [["all", "All agents"]] : [])] as [typeof tab, string][]).map(([k, l]) => (
           <button key={k} type="button" onClick={() => { setTab(k); if (params.get("open")) setParams({}); }} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? "bg-[#0A0A0A] text-white" : "bg-white ring-1 ring-[#ebe5da]"}`} data-testid={`tab-${k}`}>{l}</button>
         ))}
       </div>
@@ -722,27 +720,27 @@ export function MailersPage() {
       {tab === "new" ? (
         <div className="space-y-5">
           <Choices path={path} setPath={setPath} />
-          {path && <NewMailing key={path} path={path} agentName={agentName} setAgentName={setAgentName} canPick={canPick} onCreated={id => { setTab("mine"); setOpen(id); }} preload={preload} />}
+          {path && <NewMailing key={path} path={path} agentName={agentName} setAgentName={setAgentName} canPick={canPick} onCreated={id => { setTab("mine"); setOpen(id); setParams({ open: id }); }} preload={preload} />}
         </div>
       ) : (
         <div className="space-y-3">
           {campaigns.length > 0 && (
             <div className="grid grid-cols-3 gap-2">
-              {[["Homes mailed", totals.homes], ["Homes that scanned", totals.scanned], ["Replies", totals.leads]].map(([l, n]) => (
+              {[["Homes in mailings", totals.homes], ["Homes that scanned", totals.scanned], ["Replies", totals.leads]].map(([l, n]) => (
                 <div key={String(l)} className="rounded-xl bg-[#0A0A0A] p-3 text-white"><div className="font-['Playfair_Display'] text-2xl">{String(n)}</div><div className="text-xs text-[#D9BC8C]">{String(l)}</div></div>
               ))}
             </div>
           )}
-          {list === undefined ? <div className="text-sm text-stone-500">Loading…</div> : campaigns.length === 0 ? (
+          {listError && !list ? <p role="alert">{apiErrorMessage(listError)} <button type="button" onClick={reload} className="underline">Retry</button></p> : list === undefined ? <div className="text-sm text-stone-500">Loading…</div> : campaigns.length === 0 ? (
             <div className={`${card} text-center`}>
               <QrCode className="mx-auto size-8 text-[#9C7434]" />
               <p className="mt-2 font-semibold">No mailings yet</p>
               <p className="text-sm text-stone-500">Start with “New mailing”. “Mail it for me” does everything for you.</p>
             </div>
           ) : campaigns.map(c => (
-            <CampaignRow key={c._id} c={c} open={open === c._id} onToggle={() => setOpen(open === c._id ? null : c._id)} showAgent={tab === "all" || me.isStaff} />
+            <CampaignRow key={c._id} c={c} open={open === c._id} onToggle={() => setOpen(open === c._id ? null : c._id)} showAgent={tab === "all" || isStaff} />
           ))}
-          {campaigns.some(c => c.leads > 0) && <p className="flex items-center gap-1 text-xs text-stone-500"><CheckCircle2 className="size-3.5" /> Replies are also in your Hub inbox and in Lofty with the tag “Mailer”.</p>}
+          {campaigns.some(c => c.leads > 0) && <p className="flex items-center gap-1 text-xs text-stone-500"><CheckCircle2 className="size-3.5" /> Replies are also in your Hub inbox.</p>}
         </div>
       )}
     </div>

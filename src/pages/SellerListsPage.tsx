@@ -6,13 +6,14 @@
 // (backend/src/modules/mailers). Not here yet: paying by card (Stripe).
 import { Building2, CheckCircle2, Download, FileSpreadsheet, ListChecks, Loader2, Mail, MapPin, Repeat, RotateCw, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { ListingPicker } from "@/components/hub/ListingPicker";
 import { AgentCopyAddress, useCopyAddress } from "@/components/AgentCopyAddress";
+import { LoadError, Skeleton } from "@/components/hub/FormState";
 import { MailOrderPanel } from "@/components/MailOrderPanel";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
-import { type Building, listBusy, type MailDrop, type SellerListOrder, sellerListsApi } from "@/lib/sellerListsApi";
+import { type Building, listBusy, type MailDrop, type SellerListConfig, type SellerListOrder, sellerListsApi } from "@/lib/sellerListsApi";
 
 const card = "rounded-2xl bg-white p-4 md:p-5 ring-1 ring-[#ebe5da]";
 const btnDark = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
@@ -83,12 +84,11 @@ function ListTracker({ o }: { o: SellerListOrder }) {
   );
 }
 
-function NewList({ as, onPlaced, mode, setMode }: { as?: string; onPlaced: () => void; mode: OrderMode; setMode: (m: OrderMode) => void }) {
-  const { data: cfg } = useApiData(`seller-lists:config:${as ?? ""}`, () => sellerListsApi.config(as));
+function NewList({ as, cfg, onPlaced, mode, setMode }: { as?: string; cfg?: SellerListConfig; onPlaced: () => void; mode: OrderMode; setMode: (m: OrderMode) => void }) {
   const [series, setSeries] = useState(false);
-  const copy = useCopyAddress(as);
   const mailOn = !!cfg?.lob.configured;
   const mail = mode === "mail" && mailOn;
+  const copy = useCopyAddress(as, mail);
   const [zips, setZips] = useState<string[]>([]);
   const [notCovered, setNotCovered] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState("");
@@ -335,7 +335,7 @@ function NewList({ as, onPlaced, mode, setMode }: { as?: string; onPlaced: () =>
             <>This list is <b className="text-[#D9BC8C]">{money(perZip * zipCount)}</b> (${perZip} per ZIP code{byBuilding ? " the buildings are in" : ""}). Pay by Zelle{cfg?.zelleTo ? ` to ${cfg.zelleTo}` : ""} once it's ready.</>
           )}
         </div>
-        {mail && <div className="mt-2"><AgentCopyAddress agentEmail={as} cardPrice={cardPrice} perDesign /></div>}
+        {mail && <div className="mt-2"><AgentCopyAddress agentEmail={as} cardPrice={cardPrice} perDesign state={copy} /></div>}
         {blocked && <div className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Pay list {blocked.code} ({money(blocked.amount)}) in “My lists” first, then order the next one.</div>}
         <button type="button" disabled={busy || !!blocked || outside.length > 0 || (mail && !copy.address) || (byBuilding ? !realBlds.length : !zips.length && !/\d{5}/.test(draft))} onClick={submit} className={`${btnDark} mt-3 w-full py-3`} data-testid="order-list">
           {busy ? <Loader2 className="size-4 animate-spin" /> : <ListChecks className="size-4" />}
@@ -349,7 +349,7 @@ function NewList({ as, onPlaced, mode, setMode }: { as?: string; onPlaced: () =>
   );
 }
 
-function Groups({ s }: { s: NonNullable<SellerListOrder["summary"]> }) {
+function Groups({ s, listId }: { s: NonNullable<SellerListOrder["summary"]>; listId: string }) {
   const groups = GROUP_ORDER.filter(k => s.designs[k]);
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -365,6 +365,7 @@ function Groups({ s }: { s: NonNullable<SellerListOrder["summary"]> }) {
             <div className="mt-1.5 flex gap-3 text-xs font-semibold text-[#9C7434]">
               <a href={`/mailers/thumbs/${k}-front.jpg`} target="_blank" rel="noreferrer">See front</a>
               <a href={`/mailers/thumbs/${k}-back.jpg`} target="_blank" rel="noreferrer">See back</a>
+              <Link to={`/mailers?list=${encodeURIComponent(listId)}&group=${encodeURIComponent(k)}`}>Use this list</Link>
             </div>
           </div>
         </div>
@@ -393,9 +394,8 @@ function PayBox({ o, zelleTo }: { o: SellerListOrder; zelleTo: string }) {
   );
 }
 
-function MyLists({ as }: { as?: string }) {
+function MyLists({ as, cfg }: { as?: string; cfg?: SellerListConfig }) {
   const { data, error } = useApiData(`seller-lists:mine:${as ?? ""}`, () => sellerListsApi.mine(as), { pollMs: 4000, pollWhen: d => !!d?.items.some(o => listBusy(o) || ["building", "proofing", "mailing"].includes(dropOf(o)?.status ?? "")) });
-  const { data: cfg } = useApiData(`seller-lists:config:${as ?? ""}`, () => sellerListsApi.config(as));
   if (data === undefined) return <div className="text-sm text-stone-500">{error ? errMsg(error) : "Loading…"}</div>;
   if (!data.items.length) return <div className={`${card} text-center text-sm text-stone-500`}>Nothing ordered yet. Start in “New order”.</div>;
   return (
@@ -445,7 +445,7 @@ function MyLists({ as }: { as?: string }) {
                     </table>
                   </div>
                 )}
-                {s.total > 0 && <><div className="text-sm font-semibold">Suggested postcard for each group</div><Groups s={s} /></>}
+                {s.total > 0 && <><div className="text-sm font-semibold">Suggested postcard for each group</div><Groups s={s} listId={o._id} /></>}
                 <div className="flex flex-wrap gap-2">
                   {o.files.map(f => f.url && (
                     <a key={f.kind} href={f.url} download={f.name} className={btnLight} data-testid={`download-${f.kind}`}>
@@ -534,10 +534,14 @@ function AdminOrders() {
 }
 
 export function SellerListsPage() {
-  const { data: cfg } = useApiData("seller-lists:config:", () => sellerListsApi.config());
+  const config = useApiData("seller-lists:config:", () => sellerListsApi.config());
+  const cfg = config.data;
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "new";
   const [as, setAs] = useState<string | undefined>(undefined);
+  const actingConfig = useApiData(as && tab !== "orders" ? `seller-lists:config:${as}` : null, () => sellerListsApi.config(as));
+  const activeConfig = as && tab !== "orders" ? actingConfig : config;
+  const tabConfig = activeConfig.data;
   const mode: OrderMode = params.get("mode") === "list" ? "list" : "mail";
   const setMode = (m: OrderMode) => setParams(p => { p.set("mode", m); return p; }, { replace: true });
   const mailing = tab === "new" && mode === "mail" && !!cfg?.lob.configured;
@@ -571,9 +575,13 @@ export function SellerListsPage() {
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`} data-testid={`tab-${k}`}>{label}</button>
         ))}
       </div>
-      {tab === "new" && <NewList as={as} mode={mode} setMode={setMode} onPlaced={() => { setTab("mine"); window.scrollTo({ top: 0 }); }} />}
-      {tab === "mine" && <MyLists as={as} />}
-      {tab === "orders" && cfg?.isStaff && <AdminOrders />}
+      {!tabConfig ? (activeConfig.error
+        ? <LoadError error={activeConfig.error} onRetry={() => void activeConfig.reload()} what="seller list settings" />
+        : <Skeleton label="Loading seller list settings" rows={2} />) : <>
+        {tab === "new" && <NewList as={as} cfg={tabConfig} mode={mode} setMode={setMode} onPlaced={() => { setTab("mine"); window.scrollTo({ top: 0 }); }} />}
+        {tab === "mine" && <MyLists as={as} cfg={tabConfig} />}
+        {tab === "orders" && cfg?.isStaff && <AdminOrders />}
+      </>}
     </div>
   );
 }

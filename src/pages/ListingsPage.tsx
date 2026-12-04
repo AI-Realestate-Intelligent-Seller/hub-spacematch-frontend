@@ -125,7 +125,7 @@ function NewListing({ staff, onClose }: { staff: boolean; onClose: () => void })
 function Unmatched() {
   const inbox = useListingsData("listings:inbox", () => listingsApi.showingInbox(), { pollMs: 60_000 });
   const rows = inbox.data?.items;
-  const data = useListingsData(rows?.length ? "listings:list:all" : null, () => listingsApi.list("all"));
+  const data = useListingsData(rows?.length ? "listings:list:all" : null, () => listingsApi.pick());
   return (
     <section className="mt-8 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
       <h3 className="flex items-center gap-2 font-semibold"><AlertCircle className="size-4 text-amber-700" /> ShowingTime emails that matched no listing</h3>
@@ -180,6 +180,7 @@ export function ListingsPage() {
   const [scope, setScope] = useState<"mine" | "all">("all");
   const { data, error, reload } = useListingsData(`listings:list:${scope}`, () => listingsApi.list(scope), { pollMs: 60_000 });
   const [open, setOpen] = useState(false);
+  const [showUnmatched, setShowUnmatched] = useState(false);
   const { user } = useSession();
   const staff = data?.me.staff ?? (user?.role === "admin" || user?.role === "ops");
   return (
@@ -245,7 +246,8 @@ export function ListingsPage() {
         </div>
       )}
 
-      {staff && <Unmatched />}
+      {staff && <button type="button" aria-expanded={showUnmatched} onClick={() => setShowUnmatched(open => !open)} className="mt-6 text-sm font-semibold text-[#9C7434] underline">Unmatched ShowingTime emails</button>}
+      {staff && showUnmatched && <Unmatched />}
       {open && <NewListing staff={staff} onClose={() => setOpen(false)} />}
     </div>
   );

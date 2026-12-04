@@ -13,6 +13,15 @@ runTest("Listing sync: pick a listing in other tools", async helper => {
   await page.getByText("Seller's live page").waitFor({ timeout: 15000 });
   const id = page.url().split("/listings/")[1];
   console.log("LISTING_ID", id);
+  await page.getByRole("link", { name: "Listing decks" }).click();
+  await page.getByPlaceholder("e.g. Jane & Tom Smith").waitFor();
+  if (await page.getByPlaceholder("e.g. Jane & Tom Smith").inputValue() !== "Casey Synctest") throw new Error("Deck seller was not filled from the listing");
+  if (!(await page.getByPlaceholder("e.g. 1641 Alexis Ct, Glenview").inputValue()).includes("4421 N Paulina")) throw new Error("Deck address was not filled from the listing");
+  const deckDownload = page.waitForEvent("download");
+  await page.getByTestId("dl-pre").click();
+  if (!(await deckDownload).suggestedFilename().includes("4421_N_Paulina")) throw new Error("Deck filename is missing the listing address");
+  await helper.goto(`/listings/${id}`);
+  await page.getByRole("button", { name: "Details" }).click();
   await page.getByTestId("listing-connected").waitFor();
   await page.getByText(/Add the seller's email or phone/).waitFor({ timeout: 5000 });
   await page.screenshot({ path: "screenshots/sync-listing.png", fullPage: true });

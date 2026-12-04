@@ -4,15 +4,22 @@ runTest("Help board + tool setup", async helper => {
   const { page } = helper;
   await page.setViewportSize({ width: 1280, height: 900 });
   await helper.goto("/home");
-  const setup = page.getByTestId("tool-setup");
+  await page.locator('a[href="/profile?app=lofty-crm"]').click();
+  await page.waitForURL("**/profile?app=lofty-crm");
+  const setup = page.getByTestId("app-connections");
   await setup.waitFor({ timeout: 15000 });
-  const before = await setup.locator("span.text-sm.font-semibold").innerText();
-  await setup.getByRole("button", { name: /Tick Lofty CRM|Untick Lofty CRM/ }).click();
-  await page.waitForTimeout(800);
-  const after = await setup.locator("span.text-sm.font-semibold").innerText();
-  if (before === after) throw new Error(`Setup count didn't change (${before})`);
-  await setup.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "screenshots/tool-setup.png", clip: { x: 0, y: Math.max(0, (await setup.boundingBox())!.y - 60), width: 1280, height: 620 } });
+  const lofty = setup.getByRole("switch", { name: "Mark Lofty CRM ready" });
+  await lofty.waitFor();
+  const before = await lofty.getAttribute("aria-checked");
+  const changed = page.locator(`[role="switch"][aria-label="Mark Lofty CRM ready"][aria-checked="${before === "true" ? "false" : "true"}"]`);
+  await lofty.click();
+  await changed.waitFor();
+  await page.reload();
+  await changed.waitFor();
+  await setup.getByRole("switch", { name: "Connect personal Google Drive" }).waitFor();
+  await lofty.click();
+  await page.locator(`[role="switch"][aria-label="Mark Lofty CRM ready"][aria-checked="${before}"]`).waitFor();
+  await helper.goto("/home");
 
   // New urgent request
   await page.getByTestId("request-help-CC").click();
