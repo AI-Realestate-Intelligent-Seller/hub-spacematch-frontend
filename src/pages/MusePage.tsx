@@ -1,8 +1,7 @@
-import { useQuery } from "convex/react";
 import { Check, Copy, Download, ExternalLink, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
+import { useCurrentUser } from "@/auth/session";
 import { copyText, openMuseWith } from "@/components/hub/AskMuseButton";
 import {
   buildPack,
@@ -29,9 +28,9 @@ function StepNum({ n, done }: { n: number; done: boolean }) {
 }
 
 export function MusePage() {
-  const me = useQuery(api.hubMe.me);
-  const name = me?.agentName ?? (me && !me.isShared ? me.name : "") ?? "";
-  const firstName = me?.firstName ?? "";
+  const me = useCurrentUser();
+  const name = me?.name.trim() ?? "";
+  const firstName = name.split(/\s+/)[0] ?? "";
   const version = packVersion();
   const [file, setFile] = useState<File | null>(null);
   const [opened, setOpened] = useState(false);

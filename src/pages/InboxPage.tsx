@@ -154,7 +154,8 @@ export function InboxPage() {
   const open = selectedRow ?? detail.data;
   const { data: agents } = useApiData(!askedLegacy && elevated && open ? "forms:agents" : null, formsApi.agents);
   const legacyOpen = legacyData?.rows.find(row => row._id === openId);
-  const selectResponse = (id?: string) => setParams({ ...(askedLegacy ? { source: "legacy" } : {}), ...(id ? { open: id } : {}) });
+  // Replace, not push: closing a response and pressing Back should leave the inbox, not reopen it.
+  const selectResponse = (id?: string) => setParams({ ...(askedLegacy ? { source: "legacy" } : {}), ...(id ? { open: id } : {}) }, { replace: true });
 
   return (
     <div className="space-y-5">

@@ -1,4 +1,3 @@
-import { useQuery } from "convex/react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,8 +11,8 @@ import {
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { PLAYBOOKS, type PlaybookLink } from "@/lib/playbooks";
+import { useAcademy } from "@/lib/learningApi";
 import { useTrainingToggle } from "@/pages/TrainingPage";
-import { api } from "../../convex/_generated/api";
 import { TRAINING_MODULE_IDS } from "../../convex/trainingDefs";
 import { AskMuseButton } from "@/components/hub/AskMuseButton";
 
@@ -36,7 +35,7 @@ function LinkChip({ l }: { l: PlaybookLink }) {
 }
 
 function MarkDone({ id }: { id: string }) {
-  const mine = useQuery(api.training.mine);
+  const mine = useAcademy().data;
   const toggle = useTrainingToggle();
   const mid = `pb:${id}`;
   if (!TRAINING_MODULE_IDS.includes(mid) || !mine || mine.isShared) return null;

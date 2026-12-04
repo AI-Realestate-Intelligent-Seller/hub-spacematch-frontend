@@ -1,32 +1,33 @@
-import { useAction, useQuery } from "convex/react";
 import { Copy, KeyRound, Loader2, MessageSquare, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
+import { ApiError } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/apiData";
+import { teamApi, useLogins } from "@/lib/teamApi";
 
 const ago = (t: number | null) => {
   if (!t) return "Never signed in";
   const d = Math.floor((Date.now() - t) / 864e5);
   return d <= 0 ? "Signed in today" : d === 1 ? "Signed in yesterday" : `Signed in ${d} days ago`;
 };
-const errMsg = (e: unknown) => String(e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? "Couldn't reset. Try again.";
+const errMsg = apiErrorMessage;
 
 // Admins + ops: create or reset an agent's Hub login and text them a temporary password.
 export function AgentLoginsPage() {
-  const rows = useQuery(api.hubLogins.list);
-  const reset = useAction(api.hubLogins.reset);
+  const { data: rows, error } = useLogins();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [shown, setShown] = useState<{ email: string; name: string; password: string } | null>(null);
 
-  if (rows === undefined) return <div className="py-16 text-center text-stone-500">Loading…</div>;
-  if (rows === null) return <div className="py-16 text-center text-stone-600">Agent logins are for admins and ops.</div>;
+  if (error instanceof ApiError && error.status === 403) return <div className="py-16 text-center text-stone-600">Agent logins are for admins and ops.</div>;
+  if (error && !rows) return <div className="py-16 text-center text-stone-600">{errMsg(error)}</div>;
+  if (!rows) return <div className="py-16 text-center text-stone-500">Loading…</div>;
 
   const list = rows.filter(r => `${r.name} ${r.email}`.toLowerCase().includes(q.toLowerCase()));
   const go = async (email: string, name: string) => {
     setBusy(email);
     try {
-      const r = await reset({ email });
+      const r = await teamApi.resetLogin(email);
       setShown({ email: r.email, name, password: r.password });
       toast.success(r.created ? "Login created" : "Password reset");
     } catch (e) {

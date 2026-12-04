@@ -1,13 +1,13 @@
-import { useMutation, useQuery } from "convex/react";
 import { Check, ExternalLink, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
+import { useCurrentUser } from "@/auth/session";
+import { apiErrorMessage } from "@/lib/apiData";
+import { learningApi, useGrowth, useGrowthTeam } from "@/lib/learningApi";
 import { GROWTH_LEVELS, GROWTH_PLAYBOOK_URL } from "../../convex/growthDefs";
 import { GrowthScoreCard, TeamScores } from "./growth/GrowthScore";
 
-const errMsg = (e: unknown) =>
-  String(e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? "Something went wrong";
+const errMsg = (e: unknown) => apiErrorMessage(e) || "Something went wrong";
 
 // "**bold**" → <b>
 function Rich({ text }: { text: string }) {
@@ -58,9 +58,9 @@ const ago = (t: number | null) => {
       : `active ${d} days ago`;
 };
 
-function TeamProgress() {
-  const team = useQuery(api.growth.team);
-  if (!team) return null;
+function TeamProgress({ enabled }: { enabled: boolean }) {
+  const team = useGrowthTeam(enabled).data;
+  if (!enabled || !team) return null;
   const started = team.filter(r => r.done > 0).length;
   return (
     <section
@@ -103,10 +103,9 @@ function TeamProgress() {
 }
 
 export function GrowthPage() {
-  const me = useQuery(api.hubMe.me);
-  const mine = useQuery(api.growth.mine);
-  const toggle = useMutation(api.growth.toggle);
-  const setLevel = useMutation(api.growth.setLevel);
+  const user = useCurrentUser();
+  const me = user ? { isStaff: user.role === "admin" || user.role === "ops", isShared: false } : undefined;
+  const mine = useGrowth().data;
   const [tab, setTab] = useState<number | null>(null);
   const [viewAgent, setViewAgent] = useState<string | undefined>(undefined);
   // "Playbook step" links on fixes: open that item's level, then scroll to it.
@@ -137,7 +136,7 @@ export function GrowthPage() {
   const levelDone = levelIds.filter(i => done.has(i)).length;
 
   const flip = (id: string) =>
-    toggle({ itemId: id, done: !done.has(id) }).catch(e =>
+    learningApi.toggleGrowth(id, !done.has(id)).catch(e =>
       toast.error(errMsg(e)),
     );
 
@@ -217,7 +216,7 @@ export function GrowthPage() {
               aria-selected={on}
               onClick={() => {
                 setTab(i + 1);
-                if (mine?.startedAt) void setLevel({ level: i + 1 });
+                if (mine?.startedAt) void learningApi.setGrowthLevel(i + 1).catch(() => {});
               }}
               className={`rounded-2xl p-4 text-left ring-1 transition ${on ? "bg-[#0A0A0A] text-white ring-[#0A0A0A]" : "bg-white ring-[#ebe5da] hover:shadow-md"}`}
             >
@@ -292,7 +291,7 @@ export function GrowthPage() {
         </div>
       </section>
 
-      <TeamProgress />
+      <TeamProgress enabled={!!me?.isStaff} />
     </div>
   );
 }

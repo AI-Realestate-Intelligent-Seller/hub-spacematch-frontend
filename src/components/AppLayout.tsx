@@ -1,6 +1,6 @@
 import { hasConvexDeployment } from "@/auth/convexClient";
 import { useCurrentUser, useSession } from "@/auth/session";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import {
   FileBarChart,
   KeyRound,
@@ -26,6 +26,7 @@ import { useApiData } from "@/lib/apiData";
 import { adOrdersApi } from "@/lib/listingsApi";
 import { sellerListsApi } from "@/lib/sellerListsApi";
 import { areaOf } from "../lib/adoptionAreas";
+import { teamApi } from "@/lib/teamApi";
 import { AREAS, areaFor } from "../lib/areas";
 import { recordToolUse } from "../lib/catalog";
 import {
@@ -43,28 +44,29 @@ const NAV = AREAS;
 // Adoption scoreboard: one tiny ping per Hub area per 30 min (no AI, no credits).
 const lastPing = new Map<string, number>();
 function useAdoptionPing(path: string) {
-  const ping = useMutation(api.adoption.ping);
   useEffect(() => {
-    if (!hasConvexDeployment) return;
     const send = () => {
       const area = areaOf(path);
       if (!area || document.visibilityState === "hidden") return;
       const now = Date.now();
       if (now - (lastPing.get(area) ?? 0) < 30 * 60e3) return;
       lastPing.set(area, now);
-      ping({ area }).catch(() => lastPing.delete(area));
+      teamApi.ping(area).catch(() => lastPing.delete(area)); // new backend
     };
     send();
     document.addEventListener("visibilitychange", send);
     return () => document.removeEventListener("visibilitychange", send);
-  }, [path, ping]);
+  }, [path]);
 }
 
 function UserMenu() {
   const [open, setOpen] = useState(false);
   const { data: reelConfig } = useReelConfig(open);
   const user = useCurrentUser(); // new backend session
+  // New Leads still runs on Convex: its link shows only while Convex answers.
   const me = useQuery(api.hubMe.me, open && hasConvexDeployment ? {} : "skip");
+  const isAdmin = user?.role === "admin";
+  const isStaff = isAdmin || user?.role === "ops";
   const adPending = useApiData(open ? "ad-orders:config" : null, () => adOrdersApi.config(), { pollMs: 120_000 }).data?.pending ?? 0; // new backend
   const reelConfirm = reelConfig?.toConfirm ?? 0;
   const listConfirm = useApiData(open ? "seller-lists:config:" : null, () => sellerListsApi.config(), { pollMs: 120_000 }).data?.toConfirm ?? 0; // new backend
@@ -98,7 +100,7 @@ function UserMenu() {
           <Link to="/tools" data-testid="menu-all-tools"><Grid2x2 className="size-4" /> All tools</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {(me?.isAdmin || me?.isOps) && (
+        {isStaff && (
           <DropdownMenuItem asChild>
             <Link to="/desk"><Headset className="size-4" /> Lead Desk</Link>
           </DropdownMenuItem>
@@ -108,22 +110,22 @@ function UserMenu() {
             <Link to="/new-leads"><Inbox className="size-4" /> New Leads</Link>
           </DropdownMenuItem>
         )}
-        {(me?.isAdmin || me?.isOps) && (
+        {isStaff && (
           <DropdownMenuItem asChild>
             <Link to="/team"><UsersRound className="size-4" /> Team roster</Link>
           </DropdownMenuItem>
         )}
-        {(me?.isAdmin || me?.isOps) && (
+        {isStaff && (
           <DropdownMenuItem asChild>
             <Link to="/logins"><KeyRound className="size-4" /> Agent logins</Link>
           </DropdownMenuItem>
         )}
-        {me?.isAdmin && (
+        {isAdmin && (
           <DropdownMenuItem asChild>
             <Link to="/adoption"><BarChart3 className="size-4" /> Adoption scoreboard</Link>
           </DropdownMenuItem>
         )}
-        {(me?.isAdmin || adPending > 0) && (
+        {(isAdmin || adPending > 0) && (
           <DropdownMenuItem asChild>
             <Link to="/ad-orders"><Megaphone className="size-4" /> Ad orders{adPending ? <span className="ml-auto rounded-full bg-[#9C7434] px-2 py-0.5 text-xs font-bold text-white">{adPending}</span> : null}</Link>
           </DropdownMenuItem>
@@ -143,7 +145,7 @@ function UserMenu() {
             <Link to="/seller-lists?tab=orders"><ListChecks className="size-4" /> Seller lists to confirm<span className="ml-auto rounded-full bg-[#9C7434] px-2 py-0.5 text-xs font-bold text-white">{listConfirm}</span></Link>
           </DropdownMenuItem>
         )}
-        {(me?.isAdmin || me?.isOps) && <DropdownMenuSeparator />}
+        {isStaff && <DropdownMenuSeparator />}
         <DropdownMenuItem asChild>
           <Link to="/signature" data-testid="menu-signature"><PenLine className="size-4" /> My email signature</Link>
         </DropdownMenuItem>

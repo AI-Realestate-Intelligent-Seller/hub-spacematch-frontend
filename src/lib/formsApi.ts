@@ -27,8 +27,11 @@ export const formsApi = {
   agents: () => api<{ items: { id: string; name: string }[] }>("/forms/agents"),
   share: (formId: string, input: { listingId?: string; agentId?: string }) => send<{ link: string }>(`/${enc(formId)}/share`, "POST", input),
   context: (formId: string, link: string) => api<{ address: string | null; agentName: string | null }>(`/forms/${enc(formId)}/context?link=${enc(link)}`),
-  submit: (formId: string, input: { submissionId: string; link?: string; agent?: string; answers: Record<string, string>; website?: string }) =>
-    send<{ ok: true }>(`/${enc(formId)}/submissions`, "POST", input),
+  submit: async (formId: string, input: { submissionId: string; link?: string; agent?: string; answers: Record<string, string>; website?: string }) => {
+    const result = await send<{ ok: true }>(`/${enc(formId)}/submissions`, "POST", input);
+    notifyDataChanged();
+    return result;
+  },
   inbox: (scope: "all" | "mine" = "all", status?: FormSubmissionStatus | "all") =>
     api<{ rows: FormSubmission[]; counts?: Record<FormSubmissionStatus | "all", number>; me: { isAdmin: boolean; isOps: boolean } }>(
       `/forms/inbox?scope=${scope}${status ? `&status=${status}` : ""}`,

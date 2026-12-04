@@ -86,6 +86,10 @@ function FieldInput({ f, value, onChange }: { f: Field; value: string; onChange:
 export function PublicFormPage() {
   const { formId = "" } = useParams();
   const [params] = useSearchParams();
+  return <PublicForm key={JSON.stringify([formId, params.get("link"), params.get("a")])} formId={formId} params={params} />;
+}
+
+function PublicForm({ formId, params }: { formId: string; params: URLSearchParams }) {
   const def = formById(formId);
   const agent = agentBySlug(params.get("a"));
   const link = params.get("link");

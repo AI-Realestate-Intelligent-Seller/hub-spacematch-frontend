@@ -1,4 +1,3 @@
-import { useMutation, useQuery } from "convex/react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
@@ -23,7 +22,8 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
+import { apiErrorMessage } from "@/lib/apiData";
+import { learningApi, useAcademy, useAcademyFiles, useAcademyTeam } from "@/lib/learningApi";
 import {
   PASS_MARK,
   TRAINING_TRACKS,
@@ -50,17 +50,14 @@ const SHORT: Record<string, string> = {
   marketing: "Content/AI",
   numbers: "Numbers",
 };
-const errMsg = (x: unknown) =>
-  String((x as Error).message).match(/Uncaught Error: ([^\n]+)/)?.[1] ??
-  "Could not save";
+const errMsg = (x: unknown) => apiErrorMessage(x) || "Could not save";
 type Status = "certified" | "ready" | "in_progress" | "not_started";
 const GOLD = "#9C7434";
 
 export function useTrainingToggle() {
-  const toggle = useMutation(api.training.toggle);
   return async (moduleId: string, done: boolean) => {
     try {
-      await toggle({ moduleId, done });
+      await learningApi.toggleModule(moduleId, done);
       if (done) toast.success("Marked done");
     } catch (x) {
       toast.error(errMsg(x));
@@ -238,7 +235,6 @@ function Quiz({
   canSave: boolean;
   onClose: () => void;
 }) {
-  const submit = useMutation(api.training.submitQuiz);
   const [picks, setPicks] = useState<(number | null)[]>(t.quiz.map(() => null));
   const [result, setResult] = useState<{
     score: number;
@@ -255,10 +251,7 @@ function Quiz({
     }
     setBusy(true);
     try {
-      const r = await submit({
-        trackId: t.id,
-        answers: picks.map(p => p ?? -1),
-      });
+      const r = await learningApi.submitQuiz(t.id, picks.map(p => p ?? -1));
       setResult(r);
       if (r.passed) toast.success(`Passed ${r.score}/${r.total}`);
     } catch (x) {
@@ -384,10 +377,7 @@ function TrackCard({
   onToggle: (id: string) => void;
 }) {
   const [open, setOpen] = useState<"" | "drill" | "quiz">("");
-  const files = useQuery(
-    api.trainingFiles.urls,
-    t.modules.some(m => m.file) ? {} : "skip",
-  );
+  const files = useAcademyFiles(t.modules.some(m => m.file)).data;
   const I = ICONS[t.icon] ?? GraduationCap;
   const n = t.modules.filter(m => done.has(m.id)).length;
   const status = (st?.status ?? "not_started") as Status;
@@ -480,13 +470,12 @@ function TrackCard({
   );
 }
 
-function TeamProgress() {
-  const team = useQuery(api.training.team);
-  const certify = useMutation(api.training.certify);
-  if (!team) return null;
+function TeamProgress({ enabled }: { enabled: boolean }) {
+  const team = useAcademyTeam(enabled).data;
+  if (!enabled || !team) return null;
   const sign = async (email: string, trackId: string, on: boolean) => {
     try {
-      await certify({ email, trackId, on });
+      await learningApi.certify(email, trackId, on);
       toast.success(on ? "Signed off" : "Sign-off removed");
     } catch (x) {
       toast.error(errMsg(x));
@@ -592,7 +581,7 @@ function TeamProgress() {
 }
 
 export function TrainingPage() {
-  const mine = useQuery(api.training.mine);
+  const mine = useAcademy().data;
   const toggle = useTrainingToggle();
   const done = new Set(mine?.done ?? []);
   const total =
@@ -690,7 +679,7 @@ export function TrainingPage() {
           />
         ))}
       </div>
-      <TeamProgress />
+      <TeamProgress enabled={!!mine?.isStaff} />
     </div>
   );
 }

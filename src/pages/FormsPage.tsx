@@ -17,8 +17,9 @@ function ShareDialog({ form, initialListing, onClose }: { form: FormDef; initial
   const canLinkListing = isOpenHouse || form.id === "seller-intake" || form.id === "coop-feedback";
   const { data: listings, error: listingError } = useApiData(canLinkListing ? "forms:listings" : null, listingsApi.pick);
   const { data: agents } = useApiData(isClient ? "forms:agents" : null, formsApi.agents);
-  const [agentId, setAgentId] = useState(user?._id ?? "");
-  const [listingId, setListingId] = useState(initialListing ?? "");
+  const [selectedAgentId, setAgentId] = useState<string>();
+  const agentId = selectedAgentId ?? user?._id ?? "";
+  const [listingId, setListingId] = useState(canLinkListing ? initialListing ?? "" : "");
   const [url, setUrl] = useState("");
   const [qr, setQr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,6 +78,7 @@ function ShareDialog({ form, initialListing, onClose }: { form: FormDef; initial
             Answers go to
             <select value={agentId} disabled={busy} onChange={e => { setAgentId(e.target.value); resetLink(); }} className="mt-1 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5">
               <option value="">Team inbox</option>
+              {user && !agents?.items.some(a => a.id === user._id) && <option value={user._id}>{user.name}</option>}
               {agents?.items.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
             </select>
           </label>
@@ -146,7 +148,7 @@ export function FormsPage() {
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {FORMS.filter(f => f.group === g.id).map((f, i) => (
-              <button key={f.id} type="button" onClick={() => setParams({ open: f.id })} className="group text-left rounded-2xl bg-white p-4 ring-1 ring-[#ebe5da] hover:ring-[#9C7434] hover:shadow-md transition-all">
+              <button key={f.id} type="button" onClick={() => setParams({ open: f.id }, { replace: true })} className="group text-left rounded-2xl bg-white p-4 ring-1 ring-[#ebe5da] hover:ring-[#9C7434] hover:shadow-md transition-all">
                 <div className="flex items-center gap-2">
                   <span className="flex size-6 items-center justify-center rounded-full bg-[#F7F5F1] text-[11px] font-bold text-[#9C7434]">{i + 1}</span>
                   <span className="font-semibold">{f.title}</span>
@@ -159,7 +161,7 @@ export function FormsPage() {
           </div>
         </section>
       ))}
-      {open && <ShareDialog key={open.id} form={open} initialListing={params.get("listing") ?? undefined} onClose={() => setParams({})} />}
+      {open && <ShareDialog key={open.id} form={open} initialListing={params.get("listing") ?? undefined} onClose={() => setParams({}, { replace: true })} />}
     </div>
   );
 }

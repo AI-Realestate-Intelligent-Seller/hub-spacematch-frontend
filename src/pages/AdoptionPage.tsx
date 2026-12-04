@@ -1,7 +1,8 @@
-import { useQuery } from "convex/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { api } from "../../convex/_generated/api";
+import { ApiError } from "@/lib/api";
+import { apiErrorMessage } from "@/lib/apiData";
+import { useScoreboard } from "@/lib/teamApi";
 
 const TZ = "America/Chicago";
 const dayKey = (t: number) =>
@@ -26,10 +27,11 @@ function ago(t: number | null) {
 
 export function AdoptionPage() {
   const [week, setWeek] = useState<number | undefined>(undefined);
-  const data = useQuery(api.adoption.scoreboard, { weekStart: week });
+  const { data, error } = useScoreboard(week);
 
-  if (data === undefined) return <div className="py-16 text-center text-stone-500">Loading scoreboard…</div>;
-  if (data === null) return <div className="py-16 text-center text-stone-600">The adoption scoreboard is for Hub admins.</div>;
+  if (error instanceof ApiError && error.status === 403) return <div className="py-16 text-center text-stone-600">The adoption scoreboard is for Hub admins.</div>;
+  if (error && !data) return <div className="py-16 text-center text-stone-600">{apiErrorMessage(error)}</div>;
+  if (!data) return <div className="py-16 text-center text-stone-500">Loading scoreboard…</div>;
 
   const t = data.totals;
   const days = Array.from({ length: 7 }, (_, i) => data.weekStart + i * 864e5 + 6 * 36e5);

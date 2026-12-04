@@ -1,9 +1,8 @@
-import { useQuery } from "convex/react";
 import { ArrowRight, Grid2x2, MessageCircle } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { type MomentButton, MOMENTS, momentById } from "@/lib/catalog";
-import { api } from "../../convex/_generated/api";
+import { useCurrentUser } from "@/auth/session";
 
 // /do/:id — one page per moment, steps in order, one big button per tool (Michael 2026-11-22).
 function StepButton({ b, first }: { b: MomentButton; first: string }) {
@@ -44,7 +43,8 @@ function StepButton({ b, first }: { b: MomentButton; first: string }) {
 
 export function MomentPage() {
   const { id = "" } = useParams();
-  const me = useQuery(api.hubMe.me);
+  const me = useCurrentUser();
+  const first = me?.name.trim().split(/\s+/)[0] ?? "";
   const m = momentById(id);
   if (!m) return <Navigate to="/tools" replace />;
   let n = 0;
@@ -70,7 +70,7 @@ export function MomentPage() {
                     <p className="text-[17px] font-semibold leading-snug text-[#0A0A0A]">{s.text}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {s.buttons.map(b => (
-                        <StepButton key={b.label + (b.to ?? "")} b={b} first={me?.firstName ?? ""} />
+                        <StepButton key={b.label + (b.to ?? "")} b={b} first={first} />
                       ))}
                     </div>
                   </div>

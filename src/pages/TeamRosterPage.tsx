@@ -1,9 +1,9 @@
-import { useAction, useMutation, useQuery } from "convex/react";
 import { Camera, Check, Copy, FolderOpen, Loader2, MessageSquare, Pencil, RotateCcw, Search, UserMinus, UserPlus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
+import { ApiError } from "@/lib/api";
+import { apiErrorMessage, notifyDataChanged } from "@/lib/apiData";
+import { type RosterAgent, teamApi, useRoster } from "@/lib/teamApi";
 import { agentSlug } from "@/lib/agents";
 import { profileBySlug } from "@/lib/agentProfiles";
 
@@ -14,10 +14,10 @@ const photoOf = (r: { name: string; photo: string }) => r.photo || profileBySlug
 // them in every agent picker, form link, lead routing, Lead Desk, mailers, signature maker and meet-me
 // page, creates their login (temporary password to text) and their Drive video upload folder.
 
-type Row = NonNullable<ReturnType<typeof useQuery<typeof api.roster.list>>>["agents"][number];
-type Form = { email: string; name: string; phone: string; title: string; lic: string; bio: string; photo: string; photoId?: Id<"_storage">; isNew: boolean; added: boolean };
+type Row = RosterAgent;
+type Form = { email: string; name: string; phone: string; title: string; lic: string; bio: string; photo: string; photoBlob?: Blob; isNew: boolean; added: boolean };
 const BLANK: Form = { email: "", name: "", phone: "", title: "", lic: "", bio: "", photo: "", isNew: true, added: true };
-const errMsg = (e: unknown) => String(e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? "Something went wrong. Try again.";
+const errMsg = apiErrorMessage;
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const fmtPhone = (s: string) => {
   const d = s.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
@@ -65,12 +65,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 const inputCls = "h-11 w-full rounded-xl bg-white px-3 text-[16px] ring-1 ring-[#ebe5da] outline-none focus:ring-2 focus:ring-[#9C7434]";
 
 export function TeamRosterPage() {
-  const data = useQuery(api.roster.list);
-  const save = useAction(api.roster.save);
-  const remove = useAction(api.roster.remove);
-  const restore = useAction(api.roster.restore);
-  const retryFolder = useAction(api.roster.retryFolder);
-  const uploadUrl = useMutation(api.roster.uploadUrl);
+  const { data, error } = useRoster();
   const [q, setQ] = useState("");
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -80,8 +75,9 @@ export function TeamRosterPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
-  if (data === undefined) return <div className="py-16 text-center text-stone-500">Loading…</div>;
-  if (data === null) return <div className="py-16 text-center text-stone-600">The team roster is for admins and ops.</div>;
+  if (error instanceof ApiError && error.status === 403) return <div className="py-16 text-center text-stone-600">The team roster is for admins and ops.</div>;
+  if (error && !data) return <div className="py-16 text-center text-stone-600">{errMsg(error)}</div>;
+  if (!data) return <div className="py-16 text-center text-stone-500">Loading…</div>;
 
   const set = <K extends keyof Form>(k: K, val: Form[K]) => setForm(f => (f ? { ...f, [k]: val } : f));
   const open = (f: Form) => {
@@ -96,13 +92,10 @@ export function TeamRosterPage() {
     setUploading(true);
     try {
       const jpg = await squareJpeg(file);
-      const url = await uploadUrl();
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpg });
-      if (!res.ok) throw new Error("Upload failed");
-      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
-      setForm(f => (f ? { ...f, photoId: storageId, photo: URL.createObjectURL(jpg) } : f));
+      if (jpg.size > 3 * 1024 * 1024) throw new Error("That photo is too big. Try a smaller one.");
+      setForm(f => (f ? { ...f, photoBlob: jpg, photo: URL.createObjectURL(jpg) } : f));
     } catch (e) {
-      toast.error(errMsg(e));
+      toast.error(e instanceof Error ? e.message : errMsg(e));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -113,16 +106,24 @@ export function TeamRosterPage() {
     if (!form) return;
     setBusy("form");
     try {
-      const r = await save({
+      const r = await teamApi.save({
         email: form.email,
         name: form.name,
         phone: fmtPhone(form.phone),
         title: form.title,
         lic: form.lic,
         bio: form.added ? form.bio : undefined,
-        photoId: form.photoId,
         isNew: form.isNew,
       });
+      // The headshot goes up once the agent exists (new agents get their account in save()).
+      if (form.photoBlob) {
+        try {
+          await teamApi.photo(form.email.trim().toLowerCase(), form.photoBlob);
+          notifyDataChanged();
+        } catch (e) {
+          toast.error(`Saved, but the headshot didn't upload: ${errMsg(e)}`);
+        }
+      }
       if (form.isNew) setDone({ name: form.name.trim(), email: form.email.trim().toLowerCase(), password: r.password, loginError: r.loginError });
       toast.success(form.isNew ? `${form.name.trim()} added to the team` : "Saved");
       setForm(null);
@@ -137,7 +138,7 @@ export function TeamRosterPage() {
   const doRemove = async (r: Row) => {
     setBusy(r.email);
     try {
-      await remove({ email: r.email });
+      await teamApi.remove(r.email);
       toast.success(`${r.name} removed. They can't sign in anymore.`);
       setConfirm(null);
     } catch (e) {
@@ -149,7 +150,7 @@ export function TeamRosterPage() {
   const doRestore = async (email: string) => {
     setBusy(email);
     try {
-      const r = await restore({ email });
+      const r = await teamApi.restore(email);
       setDone({ name: r.name, email, password: r.password, loginError: r.loginError, restored: true });
       toast.success(`${r.name} is back on the team`);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -162,7 +163,7 @@ export function TeamRosterPage() {
   const doFolder = async (email: string) => {
     setBusy(`folder-${email}`);
     try {
-      const r = await retryFolder({ email });
+      const r = await teamApi.retryFolder(email);
       if (r.error) toast.error(`Drive: ${r.error}`);
       else toast.success("Video folder created");
     } catch (e) {
