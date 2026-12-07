@@ -37,6 +37,10 @@ export type NewLeadRow = {
   };
 };
 export type NewLeadsBoard = { me: { name: string; isAdmin: boolean }; sync?: { at: number; ok: boolean; error?: string; leads?: number }; rows: NewLeadRow[] };
+export type NewLeadsNeedsNow = {
+  items: { _id: string; name: string; phone?: string; source: string; agentName?: string; step: string; createdAt: number }[];
+  more: number;
+} | null;
 export type NewLeadsCount = { today: number; urgent: number; todo: number } | null;
 
 const lead = (id: string) => `/new-leads/${encodeURIComponent(id)}`;
@@ -44,6 +48,8 @@ const lead = (id: string) => `/new-leads/${encodeURIComponent(id)}`;
 export const newLeadsApi = {
   board: () => apiGet<NewLeadsBoard>("/new-leads/board"),
   homeCount: () => apiGet<NewLeadsCount>("/new-leads/home-count"),
+  /** Home "Needs you now" (staff): red leads, newest 5. null for agents. */
+  needsNow: () => apiGet<NewLeadsNeedsNow>("/new-leads/needs-now"),
   syncNow: () => apiSend<{ ran: boolean; error?: string }>("POST", "/new-leads/sync", {}),
   logCall: ({ id, ...b }: { id: string; result: string; note?: string }) => apiSend("POST", `${lead(id)}/call`, b),
   setHandled: ({ id, handled }: { id: string; handled: "done" | "not_lead" | "" }) => apiSend("POST", `${lead(id)}/handled`, { handled }),
@@ -53,4 +59,5 @@ export const newLeadsApi = {
 };
 
 export const useNewLeadsBoard = (enabled = true) => useApiData(enabled ? "new-leads:board" : null, newLeadsApi.board, { pollMs: 60_000 }).data;
+export const useNewLeadsNeedsNow = (enabled = true) => useApiData(enabled ? "new-leads:needs-now" : null, newLeadsApi.needsNow, { pollMs: 60_000 }).data;
 export const useNewLeadsCount = () => useApiData("new-leads:count", newLeadsApi.homeCount, { pollMs: 120_000 }).data;

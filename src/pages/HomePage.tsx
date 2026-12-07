@@ -16,6 +16,7 @@ import { useToolSetup } from "@/lib/toolSetupApi";
 import { useWhyOverview } from "@/lib/whyApi";
 import { cmaApi } from "@/lib/cmaApi";
 import { todayApi, useToday } from "@/lib/todayApi";
+import { useNewLeadsNeedsNow } from "@/lib/newLeadsApi";
 import { useCurrentUser } from "@/auth/session";
 import { AGENTS } from "@/lib/agents";
 import { formatAddress } from "../../convex/address";
@@ -292,8 +293,6 @@ export function HomePage() {
         isStaff: user.role === "admin" || user.role === "ops",
         isShared: false,
         agentName: AGENTS.find(a => a.email.toLowerCase() === user.email.toLowerCase())?.name ?? null,
-        // Staff can view Today as any agent on the roster.
-        agents: user.role === "admin" || user.role === "ops" ? AGENTS.map(a => a.name) : [],
       }
     : undefined;
   const quota = useApiData("cma:quota", () => cmaApi.quota(), { pollMs: 120_000 }).data; // new backend
@@ -304,6 +303,14 @@ export function HomePage() {
   const refresh = todayApi.requestRefresh; // new backend (Lofty, read-only)
   const [viewAs, setViewAs] = useState<string | undefined>(undefined);
   const today = useToday(viewAs);
+  // Staff who aren't agents in Lofty get the whole team's day (rows say whose lead it is).
+  const team = !!today?.team;
+  const pickable = today?.agents ?? [];
+  const [defaultLabel, setDefaultLabel] = useState("You");
+  useEffect(() => {
+    if (!viewAs && today) setDefaultLabel(today.team ? "Everyone (team)" : "You");
+  }, [viewAs, today]);
+  const urgentLeads = useNewLeadsNeedsNow(!!me?.isStaff);
   const [helpOpen, setHelpOpen] = useState(false);
   const [allApps, setAllApps] = useState(false);
   const [mine] = useState(() => myTools());
@@ -318,7 +325,7 @@ export function HomePage() {
   // (Michael 2026-10-18). Server keeps the 10-min cooldown; the manual button stays.
   const lastAuto = useRef(0);
   useEffect(() => {
-    if (!todayAgent || !today) return;
+    if ((!todayAgent && !team) || !today) return;
     const maybe = () => {
       if (document.visibilityState !== "visible") return;
       const stale = Date.now() - (today.updatedAt || 0) > 10 * 60_000;
@@ -333,7 +340,7 @@ export function HomePage() {
       document.removeEventListener("visibilitychange", maybe);
       window.removeEventListener("focus", maybe);
     };
-  }, [todayAgent, today?.updatedAt, today?.refreshing, viewAs]);
+  }, [todayAgent, team, today?.updatedAt, today?.refreshing, viewAs]);
 
   const recent = (requests ?? []).filter(r => Date.now() - r._creationTime < 21 * 86400000);
   const forAgent = recent.filter(r => !todayAgent || !me?.isAdmin || r.agentName === todayAgent);
@@ -348,7 +355,19 @@ export function HomePage() {
   );
   const myOpenHelp = (help?.mine ?? []).filter(r => r.status !== "done").length;
 
+  const whose = (agent?: string) => (agent ? ` · ${agent}` : "");
   const now: Row[] = [
+    ...(urgentLeads?.items ?? []).map(l => ({
+      key: `tl${l._id}`,
+      title: l.name,
+      sub: `${l.step} · ${l.source}${whose(l.agentName)} · ${ago(l.createdAt)}`,
+      to: `/new-leads?open=${l._id}`,
+      phone: l.phone ?? undefined,
+      hot: true,
+    })),
+    ...(urgentLeads?.more
+      ? [{ key: "tl-more", title: `${urgentLeads.more} more new ${urgentLeads.more === 1 ? "lead needs" : "leads need"} a person`, sub: "Open New Leads", to: "/new-leads" }]
+      : []),
     ...(counts?.newLeads ?? []).map(l => ({
       key: l._id,
       title: `${l.contactName}`,
@@ -394,14 +413,14 @@ export function HomePage() {
     ...(d?.appointments ?? []).map(x => ({
       key: `ap${x.id}`,
       title: x.name,
-      sub: `${when(x.at)} · ${x.what}`,
+      sub: `${when(x.at)} · ${x.what}${whose(x.agent)}`,
       href: LOFTY_LEAD(x.leadId),
       phone: x.phone,
     })),
     ...(d?.newLeads ?? []).map(l => ({
       key: `nl${l.leadId}`,
       title: l.name,
-      sub: `New lead${l.source ? ` · ${l.source}` : ""}${l.at ? ` · ${ago(l.at)}` : ""}`,
+      sub: `New lead${l.source ? ` · ${l.source}` : ""}${l.at ? ` · ${ago(l.at)}` : ""}${whose(l.agent)}`,
       href: LOFTY_LEAD(l.leadId),
       phone: l.phone,
       hot: true,
@@ -409,7 +428,7 @@ export function HomePage() {
     ...(d?.followUps ?? []).map(x => ({
       key: `fu${x.id}`,
       title: x.name,
-      sub: `${x.overdue ? "Overdue follow-up" : `Follow-up due ${when(x.at)}`}${x.what && x.what !== x.type ? ` · ${x.what}` : ""}`,
+      sub: `${x.overdue ? "Overdue follow-up" : `Follow-up due ${when(x.at)}`}${x.what && x.what !== x.type ? ` · ${x.what}` : ""}${whose(x.agent)}`,
       href: LOFTY_LEAD(x.leadId),
       phone: x.phone,
       hot: x.overdue,
@@ -417,7 +436,7 @@ export function HomePage() {
     ...(d?.quiet ?? []).map(l => ({
       key: `q${l.leadId}`,
       title: l.name,
-      sub: `Hot lead, no touch in ${daysAgo(l.at)}`,
+      sub: `Hot lead, no touch in ${daysAgo(l.at)}${whose(l.agent)}`,
       href: LOFTY_LEAD(l.leadId),
       phone: l.phone,
     })),
@@ -479,24 +498,30 @@ export function HomePage() {
       <section>
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="font-['Playfair_Display'] text-2xl font-semibold text-[#0A0A0A]">Today</h2>
-          {me?.isStaff && me.agents.length > 0 && (
+          {me?.isStaff && pickable.length > 0 && (
             <select
               aria-label="View Today as"
-              value={viewAs ?? todayAgent ?? ""}
+              data-testid="today-view-as"
+              value={viewAs ?? ""}
               onChange={e => setViewAs(e.target.value || undefined)}
               className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm"
             >
-              {me.agents.map(n => (
+              <option value="">{defaultLabel}</option>
+              {pickable.map(n => (
                 <option key={n} value={n}>{n}</option>
               ))}
             </select>
           )}
-          {todayAgent && (
+          {(todayAgent || team) && (
             <button
               type="button"
               onClick={() =>
                 refresh({ agentName: viewAs })
-                  .then(r => (r.started ? toast("Pulling your day from Lofty…") : toast("Up to date (refreshes every 10 min max)")))
+                  .then(r =>
+                    team
+                      ? toast(r.more ? "Updated the stalest agents. Tap again for the rest." : r.started ? "Team updated from Lofty" : "Everyone is up to date (refreshes every 10 min max)")
+                      : r.started ? toast("Pulling your day from Lofty…") : toast("Up to date (refreshes every 10 min max)"),
+                  )
                   .catch(() => toast.error("Couldn't refresh"))
               }
               className="ml-auto inline-flex items-center gap-1.5 text-sm text-stone-500"
@@ -515,7 +540,7 @@ export function HomePage() {
               {now.map(r => <RowLine key={r.key} r={r} />)}
             </div>
           )}
-          {todayAgent && d && (
+          {(todayAgent || team) && d && (
             <div data-testid="today-calls">
               <Label
                 right={
@@ -530,7 +555,7 @@ export function HomePage() {
               </Label>
               {top.length === 0 ? (
                 <div className="px-4 py-4 text-[15px] text-stone-600">
-                  {doneCount ? `All done. Nice work: ${doneCount} reached today.` : "Nobody waiting on you in Lofty right now."}
+                  {doneCount ? `All done. Nice work: ${doneCount} reached today.` : team ? "Nobody on the team is waiting for a call in Lofty right now." : "Nobody waiting on you in Lofty right now."}
                 </div>
               ) : (
                 top.map(r => <RowLine key={r.key} r={r} onDone={() => { mark(r.key); setLastDone(r.key); }} />)
@@ -542,12 +567,12 @@ export function HomePage() {
               )}
             </div>
           )}
-          {todayAgent && !d && !today?.error && (
+          {(todayAgent || team) && !d && !today?.error && (
             <div className="px-4 py-4 text-[15px] text-stone-600">
-              Your Lofty day loads here. {today?.refreshing ? "Pulling it now…" : "Tap Load from Lofty."}
+              {team ? "The team's Lofty day loads here." : "Your Lofty day loads here."} {today?.refreshing ? "Pulling it now…" : "Tap Load from Lofty."}
             </div>
           )}
-          {!todayAgent && now.length === 0 && (
+          {!todayAgent && !team && now.length === 0 && (
             <div className="px-4 py-4 text-[15px] text-stone-600">Nothing needs you right now.</div>
           )}
           {cmaReady.length > 0 && (
