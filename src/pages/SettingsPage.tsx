@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/contexts/ThemeContext";
 import { AppConnectionsCard } from "@/components/settings/AppConnectionsCard";
+import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { ProfileCard } from "@/components/settings/ProfileCard";
 import { MyVoiceCard } from "@/components/settings/MyVoiceCard";
 import { TeamManagementCard } from "@/components/settings/TeamManagementCard";
@@ -131,6 +132,8 @@ export function SettingsPage() {
       <ProfileCard />
 
       <AppConnectionsCard />
+
+      <NotificationsCard />
 
       <MyVoiceCard />
 

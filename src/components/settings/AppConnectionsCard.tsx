@@ -9,6 +9,7 @@ import { toolSetupApi, useToolSetup } from "@/lib/toolSetupApi";
 import { useDriveConnectResult } from "@/components/hub/DriveCards";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { DotloopConnectionRow } from "./DotloopConnectionRow";
 import { FubConnectionRow } from "./FubConnectionRow";
 
 const driveName = "Google Drive";
@@ -66,6 +67,9 @@ export function AppConnectionsCard() {
           };
           if (app.name === "Follow Up Boss") {
             return <FubConnectionRow key={slug} app={app} register={register} selected={selected === slug} linkClass={linkClass} />;
+          }
+          if (app.name === "dotloop") {
+            return <DotloopConnectionRow key={slug} app={app} register={register} linkClass={linkClass} />;
           }
           const personalDrive = app.name === driveName;
           const checked = personalDrive ? Boolean(drive.data?.connected) : Boolean(setup.data?.includes(app.name));

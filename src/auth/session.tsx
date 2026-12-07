@@ -2,6 +2,7 @@
 // Replaces Convex's useConvexAuth() for the route guards and the sign-in pages.
 import { Loader2 } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { forgetThisDevice } from "@/lib/pushApi";
 import { authApi, type HubUser } from "@/lib/authApi";
 
 /** Where a signed-in user lands: the original Home page. */
@@ -49,6 +50,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     signingOut.current = true;
     setIsSigningOut(true);
     try {
+      await forgetThisDevice(); // this phone stops getting the signed-out person's notifications
       await authApi.signOut();
     } catch {
       // Even if the request fails (offline), end the session on this device.

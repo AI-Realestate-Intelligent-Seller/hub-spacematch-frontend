@@ -1,9 +1,10 @@
 import { Bell, BellOff, ExternalLink, Loader2, Megaphone, Pin, PinOff, Send, Share2, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { EmptyState, FieldError, LoadError, Skeleton, errorBorder } from "@/components/hub/FormState";
 import { announcementsApi } from "@/lib/announcementsApi";
+import { useThisDevicePush } from "@/lib/pushApi";
 import { apiErrorMessage, fieldErrors, useApiData } from "@/lib/apiData";
 import { check, fieldRules, orNull } from "@/lib/formRules";
 import { z } from "zod";
@@ -26,42 +27,6 @@ const ago = (t: number) => {
   const d = Math.round(h / 24);
   return d < 7 ? `${d}d ago` : new Date(t).toLocaleDateString();
 };
-
-const b64ToBytes = (b64: string) => {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, c => c.charCodeAt(0));
-};
-
-function usePush(vapidKey: string | null | undefined) {
-  const subscribe = announcementsApi.subscribe;
-  const unsubscribe = ({ endpoint }: { endpoint: string }) => announcementsApi.unsubscribe(endpoint);
-  const supported = typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-  const [on, setOn] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!supported) return;
-    navigator.serviceWorker.getRegistration().then(r => r?.pushManager.getSubscription()).then(s => setOn(!!s)).catch(() => setOn(false));
-  }, [supported]);
-  const enable = async () => {
-    if (!vapidKey) return toast.error("Notifications aren't set up yet.");
-    const perm = await Notification.requestPermission();
-    if (perm !== "granted") return toast.error("Notifications are blocked. Allow them in your phone settings.");
-    const reg = (await navigator.serviceWorker.getRegistration()) ?? (await navigator.serviceWorker.register("/sw.js"));
-    await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(vapidKey) });
-    const j = sub.toJSON();
-    await subscribe({ endpoint: sub.endpoint, p256dh: j.keys?.p256dh ?? "", auth: j.keys?.auth ?? "" }).catch(e => { toast.error(apiErrorMessage(e)); throw e; });
-    setOn(true);
-    toast.success("Notifications on for this phone.");
-  };
-  const disable = async () => {
-    const reg = await navigator.serviceWorker.getRegistration();
-    const sub = await reg?.pushManager.getSubscription();
-    if (sub) { await unsubscribe({ endpoint: sub.endpoint }); await sub.unsubscribe(); }
-    setOn(false);
-  };
-  return { supported, on, enable, disable };
-}
 
 function Composer({ initial }: { initial: { title: string; body: string } }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -127,7 +92,9 @@ export function AnnouncementsPage() {
   const setPin = ({ id, pinned }: { id: string; pinned: boolean }) => run(id, () => announcementsApi.setPinned(id, pinned), pinned ? "Pinned to the top" : "Unpinned");
   const remove = ({ id }: { id: string }) => run(id, () => announcementsApi.remove(id), "Announcement deleted");
   const [params] = useSearchParams();
-  const push = usePush(data?.vapidKey);
+  const push = useThisDevicePush(data?.vapidKey);
+  const turnOn = () => push.enable().then(() => toast.success("Notifications on for this device.")).catch(e => toast.error(e instanceof Error ? e.message : apiErrorMessage(e)));
+  const turnOff = () => push.disable().catch(() => {});
   const shared = [params.get("text"), params.get("url")].filter(Boolean).join("\n");
   const initial = { title: params.get("title") ?? "", body: shared };
   const isIOS = typeof navigator !== "undefined" && /iphone|ipad/i.test(navigator.userAgent);
@@ -142,8 +109,8 @@ export function AnnouncementsPage() {
         </div>
         {push.supported && push.on !== null && (
           push.on
-            ? <button type="button" onClick={push.disable} className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-[#ebe5da]"><BellOff className="size-4" /> Notifications on</button>
-            : <button type="button" onClick={push.enable} className="inline-flex items-center gap-2 rounded-xl bg-[#0A0A0A] px-3 py-2 text-sm font-semibold text-white"><Bell className="size-4" /> Turn on notifications</button>
+            ? <button type="button" onClick={turnOff} className="inline-flex items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-[#ebe5da]"><BellOff className="size-4" /> Notifications on</button>
+            : <button type="button" onClick={turnOn} className="inline-flex items-center gap-2 rounded-xl bg-[#0A0A0A] px-3 py-2 text-sm font-semibold text-white"><Bell className="size-4" /> Turn on notifications</button>
         )}
       </div>
       {isIOS && !standalone && (
