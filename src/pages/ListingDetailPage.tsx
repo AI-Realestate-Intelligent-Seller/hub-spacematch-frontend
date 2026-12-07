@@ -961,7 +961,6 @@ function Details({ l }: { l: Listing }) {
 export function ListingDetailPage() {
   const { id } = useParams();
   const [tab, setTab] = useState<Tab>("steps");
-  const [planOpen, setPlanOpen] = useState(false);
   const section = tab === "numbers" || tab === "activity" ? tab : null;
   const summary = useListingsData(id ? `listings:summary:${id}` : null, () => listingsApi.get(id!, "summary"), {
     pollMs: section ? undefined : 30_000,
@@ -969,7 +968,7 @@ export function ListingDetailPage() {
   const panel = useListingsData(id && section ? `listings:${section}:${id}` : null, () => listingsApi.get(id!, section!), { pollMs: 30_000 });
   const { data, error, notFound, reload } = summary;
   const connectState = summary.data?.listing.zillowPage?.connect?.state;
-  const connecting = tab === "details" && !!connectState && ZILLOW_CONNECTING.includes(connectState);
+  const connecting = !!connectState && ZILLOW_CONNECTING.includes(connectState);
   useEffect(() => {
     if (!connecting) return;
     const timer = window.setInterval(() => {
@@ -1033,17 +1032,15 @@ export function ListingDetailPage() {
         </div>
       </div>
       <SellerLink l={l} />
+      <Connected l={l} />
+      <PlanCard listingId={l._id} />
       <Link to={`/presentations?listing=${encodeURIComponent(l._id)}`} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-black/10"><Presentation className="size-4 text-[#9C7434]" /> Listing decks</Link>
       <div className="flex gap-1 overflow-x-auto rounded-full bg-stone-100 p-1 text-sm [scrollbar-width:none]">
         {TABS.map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{k === "activity" && pending ? `${label} (${pending})` : label}</button>
         ))}
       </div>
-      {tab === "steps" && <>
-        <Steps l={l} />
-        <button type="button" aria-expanded={planOpen} onClick={() => setPlanOpen(open => !open)} className="rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-black/10">Neighborhood &amp; marketing plan</button>
-        {planOpen && <PlanCard listingId={l._id} />}
-      </>}
+      {tab === "steps" && <Steps l={l} />}
       {section && !panel.data && (panel.error
         ? <LoadError error={panel.error} onRetry={() => void panel.reload()} what={tab === "numbers" ? "weekly numbers" : "activity"} />
         : <Skeleton label={tab === "numbers" ? "Loading weekly numbers" : "Loading activity"} rows={2} />)}
@@ -1051,7 +1048,7 @@ export function ListingDetailPage() {
       {tab === "next" && <NextStepsEditor l={l} />}
       {tab === "ads" && <div className="space-y-4"><ListingAdOrder listingId={l._id} /><AgentAdCampaigns listingId={l._id} /></div>}
       {tab === "activity" && panel.data && <Activity l={l} events={panel.data.events} openHouse={panel.data.openHouse} />}
-      {tab === "details" && <><Connected l={l} /><Details key={l._id} l={l} /></>}
+      {tab === "details" && <Details key={l._id} l={l} />}
     </div>
   );
 }

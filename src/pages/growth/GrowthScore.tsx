@@ -1,6 +1,5 @@
 // Growth Score card (Michael 2026-11-02): the agent's real online presence scored against the
 // playbook's SPACE formula, with the 3 biggest fixes. Staff can open any agent + see the ranking.
-import { useMutation, useQuery } from "convex/react";
 import {
   Check,
   ChevronDown,
@@ -19,7 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { api } from "../../../convex/_generated/api";
+import { apiErrorMessage } from "@/lib/apiData";
+import { growthScoreApi, useGrowthCard, useGrowthTeam } from "@/lib/growthScoreApi";
 import {
   type Fix,
   GBP_MANAGER_EMAIL,
@@ -27,8 +27,7 @@ import {
   type ProfileKey,
 } from "../../../convex/growthScoreDefs";
 
-const errMsg = (e: unknown) =>
-  String(e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? "Something went wrong";
+const errMsg = apiErrorMessage; // new backend errors
 const COLOR = { red: "#c0392b", yellow: "#b7860b", green: "#1e8449" } as const;
 const ago = (t: number | null) => {
   if (!t) return "never";
@@ -114,7 +113,7 @@ export function GoogleConnectDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const invited = useMutation(api.growthScore.gbpInvited);
+  const invited = growthScoreApi.gbpInvited;
   const [noProfile, setNoProfile] = useState(false);
   return (
     <Dialog open={open} onOpenChange={o => !o && onClose()}>
@@ -182,7 +181,7 @@ export function GoogleConnectDialog({
                 type="button"
                 data-testid="gbp-sent"
                 onClick={() =>
-                  invited({})
+                  invited()
                     .then(() => {
                       toast.success(
                         "Thanks! We'll accept it and check your reviews.",
@@ -236,12 +235,12 @@ export function GoogleConnectDialog({
 
 type CardData = NonNullable<ReturnType<typeof useCard>>;
 function useCard(agentEmail?: string) {
-  const c = useQuery(api.growthScore.myCard, agentEmail ? { agentEmail } : {});
+  const c = useGrowthCard(agentEmail);
   return c && !c.none ? c : null;
 }
 
 function ProfilesForm({ c, onDone }: { c: CardData; onDone: () => void }) {
-  const save = useMutation(api.growthScore.saveProfile);
+  const save = growthScoreApi.saveProfile;
   const [niche, setNiche] = useState(c.niche);
   const [ig, setIg] = useState(c.instagram ? `@${c.instagram}` : "");
   const [yt, setYt] = useState(c.youtube);
@@ -417,11 +416,8 @@ function FixCard({
 }
 
 export function GrowthScoreCard({ agentEmail }: { agentEmail?: string }) {
-  const raw = useQuery(
-    api.growthScore.myCard,
-    agentEmail ? { agentEmail } : {},
-  );
-  const recheck = useMutation(api.growthScore.recheck);
+  const raw = useGrowthCard(agentEmail);
+  const recheck = growthScoreApi.recheck;
   const [edit, setEdit] = useState(false);
   const [google, setGoogle] = useState(false);
   useEffect(() => setEdit(false), [agentEmail]);
@@ -622,8 +618,8 @@ export function TeamScores({
   onOpen: (email: string) => void;
   selected?: string;
 }) {
-  const t = useQuery(api.growthScore.team);
-  const set = useMutation(api.growthScore.staffSet);
+  const t = useGrowthTeam();
+  const set = growthScoreApi.staffSet;
   if (!t) return null;
   const scored = t.list.filter(r => r.total !== null);
   const avg = scored.length

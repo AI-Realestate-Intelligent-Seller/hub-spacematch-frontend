@@ -142,7 +142,7 @@ export function GrowthPage() {
 
   return (
     <div className="space-y-6">
-      <header className="-mx-4 -mt-5 bg-[#0A0A0A] px-5 py-8 text-white lg:-mx-6 md:px-10">
+      <header className="rounded-2xl bg-[#0A0A0A] px-5 py-8 text-white md:px-10">
         <div className="text-sm font-semibold text-[#D9BC8C]">
           90-day Growth Playbook
         </div>
@@ -180,7 +180,7 @@ export function GrowthPage() {
         </div>
       )}
 
-      {me?.isStaff && viewAgent && (
+      {me?.isStaff && viewAgent && viewAgent.toLowerCase() !== user?.email.toLowerCase() && (
         <button
           type="button"
           onClick={() => setViewAgent(undefined)}

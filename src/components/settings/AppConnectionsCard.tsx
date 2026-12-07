@@ -9,6 +9,7 @@ import { toolSetupApi, useToolSetup } from "@/lib/toolSetupApi";
 import { useDriveConnectResult } from "@/components/hub/DriveCards";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { FubConnectionRow } from "./FubConnectionRow";
 
 const driveName = "Google Drive";
 const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-[#795a25] underline";
@@ -63,11 +64,13 @@ export function AppConnectionsCard() {
             if (node) rows.current.set(slug, node);
             else rows.current.delete(slug);
           };
-          const pendingConnection = app.name === "Follow Up Boss";
+          if (app.name === "Follow Up Boss") {
+            return <FubConnectionRow key={slug} app={app} register={register} selected={selected === slug} linkClass={linkClass} />;
+          }
           const personalDrive = app.name === driveName;
-          const checked = !pendingConnection && (personalDrive ? Boolean(drive.data?.connected) : Boolean(setup.data?.includes(app.name)));
+          const checked = personalDrive ? Boolean(drive.data?.connected) : Boolean(setup.data?.includes(app.name));
           const source = personalDrive ? drive : setup;
-          const loading = !pendingConnection && source.data === undefined && !source.error;
+          const loading = source.data === undefined && !source.error;
           const description = personalDrive
             ? drive.data?.googleEmail ?? (drive.data && !drive.data.configured ? "Google sign-in is unavailable" : "Connect your personal Google account")
             : app.note;
@@ -76,15 +79,15 @@ export function AppConnectionsCard() {
               <img src={app.icon} alt="" className="size-9 shrink-0 object-contain" />
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold">{app.name}</div>
-                {!pendingConnection && <p className="break-words text-xs text-muted-foreground">{description}</p>}
-                {!pendingConnection && source.error && <button type="button" className={linkClass} onClick={() => void source.reload()}>Retry status</button>}
+                <p className="break-words text-xs text-muted-foreground">{description}</p>
+                {source.error && <button type="button" className={linkClass} onClick={() => void source.reload()}>Retry status</button>}
                 {(!personalDrive || checked) && <a href={toolHref(app)} target="_blank" rel="noreferrer" className={linkClass}>Open {personalDrive ? "My Drive" : app.name}<ExternalLink className="size-3" /></a>}
               </div>
               {loading || saving === app.name ? <Loader2 aria-label={loading ? "Loading status" : "Saving"} className="size-4 animate-spin" /> : (
                 <Switch
                   checked={checked}
-                  disabled={Boolean(pendingConnection || saving || source.error || (personalDrive && !drive.data?.configured && !checked))}
-                  aria-label={personalDrive ? "Connect personal Google Drive" : pendingConnection ? `Connect ${app.name}` : `Mark ${app.name} ready`}
+                  disabled={Boolean(saving || source.error || (personalDrive && !drive.data?.configured && !checked))}
+                  aria-label={personalDrive ? "Connect personal Google Drive" : `Mark ${app.name} ready`}
                   onCheckedChange={value => void toggle(app.name, value)}
                   className="data-[state=checked]:bg-emerald-700"
                 />

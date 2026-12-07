@@ -1,5 +1,4 @@
 import { formsApi } from "@/lib/formsApi";
-import { useMutation, useQuery } from "convex/react";
 import { ArrowRight, Check, Grid2x2, LifeBuoy, MessageSquare, PenLine, Phone, RefreshCw, Smartphone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -11,12 +10,12 @@ import { InstallCard } from "@/components/hub/InstallCard";
 import { MOMENTS, myTools } from "@/lib/catalog";
 import { PROFILE_APPS, profileAppPath, smsHref, telHref } from "@/lib/hub";
 import { AnnouncementsPreview } from "@/pages/AnnouncementsPage";
-import { api } from "../../convex/_generated/api";
 import { useApiData } from "@/lib/apiData";
 import { helpApi } from "@/lib/helpApi";
 import { useToolSetup } from "@/lib/toolSetupApi";
 import { useWhyOverview } from "@/lib/whyApi";
 import { cmaApi } from "@/lib/cmaApi";
+import { todayApi, useToday } from "@/lib/todayApi";
 import { useCurrentUser } from "@/auth/session";
 import { AGENTS } from "@/lib/agents";
 import { formatAddress } from "../../convex/address";
@@ -302,9 +301,9 @@ export function HomePage() {
   const requests = useApiData("cma:list", () => cmaApi.list(), { pollMs: 120_000 }).data; // new backend
   const help = useApiData("help:list", () => helpApi.list(), { pollMs: 60_000 }).data; // new backend
   const decide = ({ id, approve }: { id: string; approve: boolean }) => cmaApi.decideApproval(id, approve);
-  const refresh = useMutation(api.hubToday.requestRefresh);
+  const refresh = todayApi.requestRefresh; // new backend (Lofty, read-only)
   const [viewAs, setViewAs] = useState<string | undefined>(undefined);
-  const today = useQuery(api.hubToday.mine, { agentName: viewAs });
+  const today = useToday(viewAs);
   const [helpOpen, setHelpOpen] = useState(false);
   const [allApps, setAllApps] = useState(false);
   const [mine] = useState(() => myTools());

@@ -3,14 +3,15 @@ import { ArrowRight, CalendarCheck, Headset, Inbox } from "lucide-react";
 import { Link } from "react-router";
 import { api } from "../../../convex/_generated/api";
 import { fmtWhen } from "../../../convex/deskDefs";
+import { useNewLeadsCount } from "@/lib/newLeadsApi";
 
 // Home: Lead Desk tile for admins/ops + "My appointments" card for agents with bookings.
 export function DeskTile() {
   const c = useQuery(api.desk.homeCounts);
-  const nl = useQuery(api.leadTrack.homeCount);
-  if (!c) return null;
-  const d = c.desk;
-  const agentCard = (c.pending > 0 || c.outcomeDue > 0 || c.next) && (
+  const nl = useNewLeadsCount(); // new backend
+  if (!c && !nl) return null; // the New Leads tile shows even before the desk counts move off Convex
+  const d = c?.desk;
+  const agentCard = c && (c.pending > 0 || c.outcomeDue > 0 || c.next) && (
     <Link to="/appointments" data-testid="appt-tile"
       className={`group flex items-center gap-4 rounded-2xl p-4 ring-1 transition-all hover:-translate-y-0.5 hover:shadow-lg md:p-5 ${c.pending ? "bg-emerald-800 text-white ring-emerald-800" : "bg-white ring-[#ebe5da]"}`}>
       <CalendarCheck className={`size-7 shrink-0 ${c.pending ? "text-white" : "text-[#9C7434]"}`} />

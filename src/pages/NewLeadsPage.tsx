@@ -1,9 +1,9 @@
-import { useAction, useMutation, useQuery } from "convex/react";
 import { Bot, CalendarCheck, FileBarChart, ChevronDown, ChevronLeft, ExternalLink, Inbox, MessageSquare, Phone, PhoneIncoming, RefreshCw, Send, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
+import { useCurrentUser } from "@/auth/session";
+import { type NewLeadRow, newLeadsApi, useNewLeadsBoard } from "@/lib/newLeadsApi";
 import { useApiData } from "@/lib/apiData";
 import { cmaApi } from "@/lib/cmaApi";
 import { CALL_RESULTS, type Kind, PLAYBOOKS, TONE, annaTexting, nextStep, quickText } from "../../convex/leadTrackDefs";
@@ -12,9 +12,7 @@ import { ago, errMsg, input, label } from "@/components/hub/DeskBits";
 import { telHref } from "@/lib/hub";
 
 // New Leads (Michael 2026-11-08): every new Lofty lead, what already happened, what to do next.
-type Board = NonNullable<ReturnType<typeof useBoard>>;
-type Row = Board["rows"][number];
-const useBoard = () => useQuery(api.leadTrack.board);
+type Row = NewLeadRow; // new backend (Lofty read-only)
 const LOFTY = (id: string) => `https://crm.lofty.com/admin/home/lead/detail/${id}`;
 
 const TABS = [
@@ -51,18 +49,19 @@ function lastLine(r: Row) {
 }
 
 export function NewLeadsPage() {
-  const board = useBoard();
-  const me = useQuery(api.hubMe.me);
+  const user = useCurrentUser();
+  const allowed = !!user && (user.role === "admin" || user.role === "ops");
+  const board = useNewLeadsBoard(allowed);
   const now = useNow();
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "now";
   const open = params.get("open");
   const [src, setSrc] = useState("");
-  const syncNow = useAction(api.leadTrackActions.syncNow);
+  const syncNow = newLeadsApi.syncNow;
   const [busy, setBusy] = useState(false);
 
   const rows = useMemo(() => (board?.rows ?? []).map(r => ({ r, step: nextStep(r as never, now) })), [board, now]);
-  if (me && !me.canNewLeads) return <p className="text-[15px] text-stone-700">New Leads is for Michael, Cristina, Anthony and the developers.</p>;
+  if (user !== undefined && !allowed) return <p className="text-[15px] text-stone-700">New Leads is for Michael, Cristina, Anthony and the developers.</p>;
   if (!board) return null;
   const set = (k: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
@@ -77,7 +76,7 @@ export function NewLeadsPage() {
   const selected = open ? rows.find(x => x.r._id === open) : undefined;
   const refresh = () => {
     setBusy(true);
-    syncNow({})
+    syncNow()
       .then(r => (r.error ? toast.error(r.error) : toast(r.ran ? "Updated from Lofty" : "Already up to date (updated in the last minute)")))
       .catch(e => toast.error(errMsg(e)))
       .finally(() => setBusy(false));
@@ -179,10 +178,7 @@ function HowItWorks() {
 
 function Detail({ row, step }: { row: Row; step: ReturnType<typeof nextStep> }) {
   const pb = PLAYBOOKS[row.kind as Kind] ?? PLAYBOOKS.other;
-  const sendText = useAction(api.leadTrackActions.sendText);
-  const logCall = useMutation(api.leadTrack.logCall);
-  const setHandled = useMutation(api.leadTrack.setHandled);
-  const toDesk = useMutation(api.leadTrack.toDesk);
+  const { sendText, logCall, setHandled, toDesk } = newLeadsApi;
   const nav = useNavigate();
   const [text, setText] = useState(() => quickText(row.kind as Kind, row.name, row.street));
   const [result, setResult] = useState<string>(CALL_RESULTS[0]);
@@ -268,7 +264,7 @@ function Detail({ row, step }: { row: Row; step: ReturnType<typeof nextStep> }) 
             </select>
             <label className={`${label} mt-2`}>Note (optional)</label>
             <input value={note} onChange={e => setNote(e.target.value)} className={input} placeholder="Selling in spring, wants a CMA" data-testid="nl-note" />
-            <button type="button" onClick={() => logCall({ id: row._id, result, note }).then(() => { toast("Call logged (also noted in Lofty)"); setNote(""); }).catch(e => toast.error(errMsg(e)))}
+            <button type="button" onClick={() => logCall({ id: row._id, result, note }).then(() => { toast("Call logged"); setNote(""); }).catch(e => toast.error(errMsg(e)))}
               className="mt-2 rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-[15px] font-semibold text-white" data-testid="nl-log">Log call</button>
           </div>
         </div>
@@ -323,7 +319,7 @@ const money = (n: number | null) => (n ? `$${Math.round(n).toLocaleString("en-US
 
 /** CMA for this lead: started automatically on a "what's it worth / more info" reply, or by the button. */
 function CmaCard({ row }: { row: Row }) {
-  const orderCma = useMutation(api.leadTrack.orderCma);
+  const orderCma = newLeadsApi.orderCma;
   const me = useApiData("cma:me", () => cmaApi.me()).data; // new backend
   const [busy, setBusy] = useState(false);
   const c = row.cma;

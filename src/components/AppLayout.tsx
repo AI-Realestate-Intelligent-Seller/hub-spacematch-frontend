@@ -105,7 +105,7 @@ function UserMenu() {
             <Link to="/desk"><Headset className="size-4" /> Lead Desk</Link>
           </DropdownMenuItem>
         )}
-        {me?.canNewLeads && (
+        {isStaff && (
           <DropdownMenuItem asChild>
             <Link to="/new-leads"><Inbox className="size-4" /> New Leads</Link>
           </DropdownMenuItem>
