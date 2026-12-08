@@ -21,6 +21,7 @@ import { LoadError } from "@/components/hub/FormState";
 import { apiErrorMessage } from "@/lib/apiData";
 import { ListingPicker, type PickedListing } from "@/components/hub/ListingPicker";
 import { isIOS, useSaveVideo, videoFileName } from "@/lib/saveVideo";
+import { PayByCard } from "@/components/PayByCard";
 
 const errMsg = apiErrorMessage;
 const money = (n: number) => `$${n.toFixed(n % 1 ? 2 : 0)}`;
@@ -908,6 +909,7 @@ function PayCard({ o, zelleTo }: { o: MyOrder; zelleTo: string }) {
       <button type="button" onClick={() => markSent({ id: o._id }).then(() => toast.success("Thanks! Michael will confirm it.")).catch(e => toast.error(errMsg(e)))} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#9C7434] py-3 font-bold text-white" data-testid="sent-zelle">
         <Send className="size-4" /> I sent the Zelle
       </button>
+      <PayByCard kind="reel" id={o._id} amount={p.amount} after="Editing starts as soon as the card goes through." />
       <p className="text-sm text-stone-500">Open your bank app, choose Zelle, and send to the address above with the memo code. Nothing is edited until the payment is confirmed.</p>
     </div>
   );

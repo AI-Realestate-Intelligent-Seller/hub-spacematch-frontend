@@ -1,5 +1,5 @@
 // New Leads tracker on the new backend (backend/src/modules/new-leads). Replaces convex/leadTrack*.ts.
-// Lofty is read-only for now: quick texts and Order CMA answer "not connected yet" until those phases.
+// Lofty is read-only for now: quick texts answer "not connected yet" until the Quo phase. Order CMA reads the address from Lofty.
 import { apiGet, apiSend, useApiData } from "./apiData";
 import type { TrackComm } from "../../convex/leadTrackDefs";
 

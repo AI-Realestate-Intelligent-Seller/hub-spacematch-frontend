@@ -18,6 +18,7 @@ import { type WpKind, buildWisePelicanPng } from "@/lib/wisePelican";
 import { FIELD_LABELS, cleanRows, detectColumns, guessLastFirst, readSheet, type Field } from "@/lib/mailerList";
 import { LOB_CARD_PRICE, LOB_MAIL_LABEL, lobAmount } from "../../convex/lobDefs";
 import { AgentCopyAddress, useCopyAddress } from "@/components/AgentCopyAddress";
+import { PayByCard } from "@/components/PayByCard";
 
 const card = "rounded-2xl bg-white p-4 md:p-5 ring-1 ring-[#ebe5da]";
 const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]";
@@ -567,6 +568,7 @@ function LobPanel({ c, total }: { c: Campaign; total: number }) {
             <div className="space-y-2 rounded-lg bg-white p-3 ring-1 ring-[#ebe5da]" data-testid="lob-requested">
               <p className="font-semibold">Waiting for payment</p>
               <p className="text-stone-600">Send <b>{money(amount)}</b> by Zelle to <b>{info.zelleTo}</b> with memo <b className="font-mono">{c.lobMemo}</b>. Michael mails the cards as soon as it arrives.</p>
+              {!info.canConfirm && <PayByCard kind="lob" id={c._id} amount={amount} after="Lob starts mailing as soon as the card goes through." />}
               {!info.canConfirm && <button type="button" disabled={!!busy} onClick={() => run("cancel", () => mailersApi.action(c._id, { action: "cancel" }), "Request cancelled")} className="text-xs font-semibold text-red-700">Cancel request</button>}
             </div>
           )}

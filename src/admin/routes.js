@@ -19,6 +19,7 @@ export const routes = {
   sellerLists: '/admin-panel/seller-lists',
   reelStudio: '/admin-panel/reel-studio',
   mailers: '/admin-panel/mailers',
+  cardPayments: '/admin-panel/card-payments',
   emailTemplates: '/admin-panel/email-templates',
   vendors: '/admin-panel/vendors',
   buildings: '/admin-panel/commission-buildings',

@@ -3,7 +3,7 @@
 //   2. Connect Google Drive (optional): their Agent Videos folder is created when they connect.
 //   3. Home + the Hub tour (HubTour), until they finish or skip it.
 // People already on the Hub were marked done by migration 0031, so they never see this.
-import { Camera, Check, FolderPlus, Loader2 } from "lucide-react";
+import { Camera, Check, FolderPlus, Loader2, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -115,11 +115,12 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
     setError("");
     if (form.name.trim().split(/\s+/).length < 2) return setError("Add your first and last name.");
     if (form.phone.replace(/\D/g, "").length < 10) return setError("Add your cell number (10 digits).");
+    if (form.licenseNo.trim().length < 3) return setError("Add your license number.");
     setSaving(true);
     try {
       if (photo) await usersApi.uploadCmaHeadshot(photo);
       await usersApi.completeOnboarding({
-        name: form.name, phone: form.phone, title: form.title || null, licenseNo: form.licenseNo || null, bio: form.bio || null,
+        name: form.name, phone: form.phone, title: form.title || null, licenseNo: form.licenseNo.trim(), bio: form.bio || null,
       });
       navigate(SIGNED_IN_HOME, { replace: true });
       await onDone();
@@ -135,13 +136,22 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F4ECDE] text-[#9C7434] ring-2 ring-[#D9BC8C]"
-          aria-label="Add a headshot"
+          className="group relative size-16 shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C7434] focus-visible:ring-offset-2"
+          aria-label={preview ? "Change your headshot" : "Add a headshot"}
+          title={preview ? "Change photo" : "Add photo"}
         >
-          {preview ? <img src={preview} alt="" className="size-full object-cover" /> : <Camera className="size-6" />}
+          <span className="flex size-full items-center justify-center overflow-hidden rounded-full bg-[#F4ECDE] text-[#9C7434] ring-2 ring-[#D9BC8C] transition group-hover:ring-[#9C7434]">
+            {preview ? <img src={preview} alt="" className="size-full object-cover" /> : <Camera className="size-6" />}
+          </span>
+          <span className="absolute -bottom-0.5 -right-0.5 flex size-6 items-center justify-center rounded-full bg-[#9C7434] text-white shadow ring-2 ring-background transition group-hover:scale-110">
+            <Pencil className="size-3" aria-hidden />
+          </span>
         </button>
         <div className="text-sm">
           <div className="font-semibold">Headshot <span className="font-normal text-muted-foreground">(optional)</span></div>
+          <button type="button" onClick={() => fileRef.current?.click()} className="font-medium text-[#9C7434] underline-offset-2 hover:underline">
+            {preview ? "Change photo" : "Add photo"}
+          </button>
           <div className="text-muted-foreground">JPEG, PNG or WebP, up to 3 MB.</div>
         </div>
         <input
@@ -173,8 +183,8 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
           <Input id="ob-title" value={form.title} onChange={set("title")} maxLength={120} placeholder="Real Estate Broker" className="h-11" />
         </div>
         <div className="space-y-1.5 sm:col-span-2">
-          <Label htmlFor="ob-lic">License number <span className="font-normal text-muted-foreground">(optional)</span></Label>
-          <Input id="ob-lic" value={form.licenseNo} onChange={set("licenseNo")} maxLength={60} className="h-11" />
+          <Label htmlFor="ob-lic">License number</Label>
+          <Input id="ob-lic" value={form.licenseNo} onChange={set("licenseNo")} maxLength={60} minLength={3} required placeholder="e.g. 475.123456" className="h-11" />
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="ob-bio">Short bio <span className="font-normal text-muted-foreground">(optional)</span></Label>

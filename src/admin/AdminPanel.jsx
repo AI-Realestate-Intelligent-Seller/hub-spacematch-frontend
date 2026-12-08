@@ -27,6 +27,7 @@ const AdOrdersPage = lazy(() => import('./pages/AdOrdersPage'));
 const SellerListsPage = lazy(() => import('./pages/SellerListsPage'));
 const ReelStudioPage = lazy(() => import('./pages/ReelStudioPage'));
 const MailersPage = lazy(() => import('./pages/MailersPage'));
+const CardPaymentsPage = lazy(() => import('./pages/CardPaymentsPage'));
 const EmailTemplatesPage = lazy(() => import('./pages/EmailTemplatesPage'));
 const VendorsPage = lazy(() => import('./pages/VendorsPage'));
 const CommissionBuildingsPage = lazy(() => import('./pages/CommissionBuildingsPage'));
@@ -63,6 +64,7 @@ export default function AdminPanel() {
             <Route path={at(routes.sellerLists)} element={<SellerListsPage />} />
             <Route path={at(routes.reelStudio)} element={<ReelStudioPage />} />
             <Route path={at(routes.mailers)} element={<MailersPage />} />
+            <Route path={at(routes.cardPayments)} element={<CardPaymentsPage />} />
             <Route path={at(routes.emailTemplates)} element={<EmailTemplatesPage />} />
             <Route path={at(routes.vendors)} element={<VendorsPage />} />
             <Route path={at(routes.buildings)} element={<CommissionBuildingsPage />} />

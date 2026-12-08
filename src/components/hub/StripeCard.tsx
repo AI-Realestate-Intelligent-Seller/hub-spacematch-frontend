@@ -1,19 +1,18 @@
 // Settings → Card payments (Stripe). Michael only (PAYMENT_CONFIRMERS). He pastes his Stripe key once and
 // picks who pays the card fee; agents then see "Pay by card" next to Zelle. The key is checked with
 // Stripe before it's saved and is never shown again (only its last 4 characters).
-import { useAction, useMutation, useQuery } from "convex/react";
 import { CheckCircle2, CreditCard, Loader2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { api } from "../../../convex/_generated/api";
-import type { FeeMode } from "../../../convex/cardDefs";
+import { apiErrorMessage } from "@/lib/apiData";
+import { cardPayApi, type FeeMode, useCardInfo } from "@/lib/cardPayApi";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const errMsg = (e: unknown) => String((e as Error)?.message ?? e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? "Something went wrong. Try again.";
+const errMsg = (e: unknown) => apiErrorMessage(e) || "Something went wrong. Try again.";
 
 function FeeChoice({ value, onChange, pct, disabled }: { value: FeeMode | ""; onChange: (m: FeeMode) => void; pct: number; disabled?: boolean }) {
   const opts: [FeeMode, string, string][] = [
@@ -34,10 +33,7 @@ function FeeChoice({ value, onChange, pct, disabled }: { value: FeeMode | ""; on
 }
 
 export function StripeCard() {
-  const info = useQuery(api.cardPay.info);
-  const connect = useAction(api.cardPay.connect);
-  const setFee = useMutation(api.cardPay.setFee);
-  const disconnect = useMutation(api.cardPay.disconnect);
+  const info = useCardInfo();
   const [key, setKey] = useState("");
   const [fee, setFeeLocal] = useState<FeeMode | "">("");
   const [busy, setBusy] = useState(false);
@@ -54,8 +50,8 @@ export function StripeCard() {
     if (!feeMode) return setError("Pick who pays the card fee first.");
     setBusy(true);
     try {
-      const r = await connect({ apiKey: key, feeMode });
-      toast.success(r.mode === "live" ? "Stripe connected. Agents now see Pay by card." : "Test key saved. Agents won't see Pay by card until you paste the live key.");
+      const r = await cardPayApi.connect(key, feeMode);
+      toast.success(r.mode === "live" ? "Stripe connected. Agents now see Pay by card." : "Test key saved. Use Stripe's test cards; no real money moves.");
       setKey("");
       setEditing(false);
     } catch (err) {
@@ -81,17 +77,18 @@ export function StripeCard() {
             <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
               {a.hiddenTestKey ? <TriangleAlert className="size-4 text-amber-600" /> : <CheckCircle2 className="size-4 text-emerald-600" />}
               {a.hiddenTestKey ? "Test key saved (not live)" : "On. Agents see Pay by card."}
-              <span className="text-xs font-normal text-muted-foreground">key {a.keyHint} · saved by {a.savedBy}, {when(a.savedAt)}</span>
+              <span className="text-xs font-normal text-muted-foreground">key {a.keyHint} · {a.source === "env" ? "from the server settings" : `saved by ${a.savedBy}, ${when(a.savedAt)}`} · {a.webhook ? "webhook on" : "no webhook (confirms on return)"}</span>
             </div>
+            {a.testKey && !a.hiddenTestKey && <p className="text-xs text-amber-700">Test key: no real money moves. Pay with Stripe's test card 4242 4242 4242 4242, any future date, any CVC.</p>}
             {a.hiddenTestKey && <p className="text-xs text-amber-700">This is a Stripe test key, so no real money would move. Pay by card stays hidden from agents until you paste the live key (starts with rk_live_ or sk_live_).</p>}
             <div>
               <div className="mb-1.5 text-sm font-medium">Who pays the card fee?</div>
-              <FeeChoice value={a.feeMode as FeeMode} pct={a.feePct} onChange={m => { if (m !== a.feeMode) setFee({ feeMode: m }).then(() => toast.success("Saved")).catch(e => toast.error(errMsg(e))); }} />
+              <FeeChoice value={a.feeMode as FeeMode} pct={a.feePct} onChange={m => { if (m !== a.feeMode) cardPayApi.setFee(m).then(() => toast.success("Saved")).catch(e => toast.error(errMsg(e))); }} />
             </div>
             {!editing && (
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Change key</Button>
-                <Button size="sm" variant="ghost" data-testid="stripe-off" onClick={() => { if (window.confirm("Turn off Pay by card? Agents go back to Zelle only.")) disconnect({}).then(() => toast.success("Pay by card is off")).catch(e => toast.error(errMsg(e))); }}>Turn off</Button>
+                <Button size="sm" variant="ghost" data-testid="stripe-off" onClick={() => { if (window.confirm("Turn off Pay by card? Agents go back to Zelle only.")) cardPayApi.disconnect().then(() => toast.success("Pay by card is off")).catch(e => toast.error(errMsg(e))); }}>Turn off</Button>
               </div>
             )}
           </div>
@@ -128,7 +125,7 @@ export function StripeCard() {
             <div className="mb-1.5 text-sm font-medium">Latest card payments</div>
             <ul className="divide-y rounded-lg border text-sm">
               {a.payments.map(p => (
-                <li key={p.id} className="p-2.5">
+                <li key={p._id} className="p-2.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="font-medium">{p.agentName} · {p.code}</span>
                     <span>{money(p.total)}{p.fee > 0 ? ` (incl. ${money(p.fee)} fee)` : ""} · {when(p.at)}</span>

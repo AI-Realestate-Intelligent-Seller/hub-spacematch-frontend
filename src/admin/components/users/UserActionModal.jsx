@@ -1,6 +1,6 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { closeModal, completeModal } from '../../store/modalSlice';
-import { useUpdateUserMutation } from '../../services/adminApi';
+import { useDeleteUserMutation, useUpdateUserMutation } from '../../services/adminApi';
 import { roleLabels } from '../../utils/users';
 import Modal from '../common/Modal';
 import { Spinner } from '../common/LoadingState';
@@ -20,15 +20,25 @@ const actions = {
   },
   restore: {
     title: 'Restore account access?',
-    describe: (name) => name + ' will be able to sign in again with their existing role.',
+    describe: (name, target) => name + ' will be able to sign in again with their existing role.'
+      + (target?.deletion ? ' Their deletion request is cancelled.' : ''),
     label: 'Restore access',
     success: (name) => 'Restored access for ' + name + '.',
+  },
+  delete: {
+    title: 'Delete this account permanently?',
+    describe: (name) => name + '’s login, profile, headshot, notification settings and personal connections (Follow Up Boss, dotloop, own Drive, past clients) are deleted. This can’t be undone. Team records they worked on (listings, CMAs, leads, orders) stay.',
+    label: 'Delete permanently',
+    success: (name) => 'Deleted ' + name + '’s account.',
   },
 };
 
 function UserActionForm({ target }) {
   const dispatch = useDispatch();
-  const [updateUser, { isLoading, error }] = useUpdateUserMutation();
+  const [updateUser, update] = useUpdateUserMutation();
+  const [deleteUser, removal] = useDeleteUserMutation();
+  const isDelete = target.action === 'delete';
+  const { isLoading, error } = isDelete ? removal : update;
   const action = actions[target.action];
   const isRoleChange = target.action === 'role';
   const close = () => dispatch(closeModal());
@@ -36,6 +46,12 @@ function UserActionForm({ target }) {
   async function submit(event) {
     event.preventDefault();
     if (isLoading) return;
+    if (isDelete) {
+      const confirmEmail = String(new FormData(event.currentTarget).get('confirmEmail') || '');
+      const done = await deleteUser({ id: target.id, confirmEmail });
+      if ('data' in done) dispatch(completeModal(action.success(target.name)));
+      return;
+    }
     const patch = isRoleChange
       ? { role: new FormData(event.currentTarget).get('role') }
       : { status: target.action === 'remove' ? 'removed' : 'active' };
@@ -50,7 +66,7 @@ function UserActionForm({ target }) {
   }
 
   return (
-    <Modal title={action.title} description={action.describe(target.name)} busy={isLoading} onClose={close}>
+    <Modal title={action.title} description={action.describe(target.name, target)} busy={isLoading} onClose={close}>
       <form onSubmit={submit}>
         {isRoleChange && (
           <label>Role
@@ -59,10 +75,15 @@ function UserActionForm({ target }) {
             </select>
           </label>
         )}
+        {isDelete && (
+          <label>Type <b>{target.email}</b> to confirm
+            <input name="confirmEmail" type="email" autoComplete="off" required disabled={isLoading} />
+          </label>
+        )}
         {error && <p className="error" role="alert">{error.message}</p>}
         <div className="dialog-actions">
           <button type="button" autoFocus disabled={isLoading} onClick={close}>Cancel</button>
-          <button type="submit" disabled={isLoading} className={target.action === 'remove' ? 'danger' : 'primary'}>
+          <button type="submit" disabled={isLoading} className={target.action === 'remove' || isDelete ? 'danger' : 'primary'}>
             {isLoading && <Spinner />}
             {isLoading ? 'Saving…' : action.label}
           </button>

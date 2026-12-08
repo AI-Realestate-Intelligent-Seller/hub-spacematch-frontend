@@ -100,6 +100,10 @@ export const adminApi = createApi({
       query: () => ({ url: managementRequests.help }),
       providesTags: ['Help'],
     }),
+    getHelpWhatsapp: builder.query({
+      query: () => ({ url: managementRequests.helpWhatsapp }),
+      providesTags: ['Help'],
+    }),
     getRoster: builder.query({
       query: () => ({ url: managementRequests.roster }),
       providesTags: ['Roster'],
@@ -112,11 +116,18 @@ export const adminApi = createApi({
       query: ({ id, patch }) => ({ url: apiRequests.user(id), method: 'PATCH', data: patch }),
       invalidatesTags: (_user, error) => error ? [] : ['Users', 'Roster', 'Logins'],
     }),
+    deleteUser: builder.mutation({
+      query: ({ id, confirmEmail }) => ({ url: apiRequests.user(id), method: 'DELETE', data: { confirmEmail } }),
+      invalidatesTags: (_r, error) => error ? [] : ['Users', 'Roster', 'Logins'],
+    }),
+    startViewAs: builder.mutation({
+      query: (id) => ({ url: apiRequests.user(id) + '/view-as', method: 'POST' }),
+    }),
   }),
 });
 
 export const {
   useGetLoginDomainsQuery, useUpdateLoginDomainsMutation, useGetFormsInboxQuery, useGetFormAgentsQuery, useGetCmaRequestsQuery, useGetListingsQuery, useGetListingDetailQuery, useGetListingAgentsQuery, useGetShowingInboxQuery,
-  useGetNewLeadsQuery, useGetDeskQuery, useGetUsersQuery, useUpdateUserMutation, useGetInvitationsQuery,
-  useGetAnnouncementsQuery, useGetFeedbackQuery, useGetAdoptionQuery, useGetLoginsQuery, useGetRosterQuery, useGetHelpRequestsQuery,
+  useGetNewLeadsQuery, useGetDeskQuery, useGetUsersQuery, useUpdateUserMutation, useDeleteUserMutation, useStartViewAsMutation, useGetInvitationsQuery,
+  useGetAnnouncementsQuery, useGetFeedbackQuery, useGetAdoptionQuery, useGetLoginsQuery, useGetRosterQuery, useGetHelpRequestsQuery, useGetHelpWhatsappQuery,
 } = adminApi;

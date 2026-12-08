@@ -8,6 +8,8 @@ type DeskAgent = Profile & { name: string; email: string; lastBookedAt: number; 
 type Board = { me: { name: string; email: string; isAdmin: boolean }; rows: DeskLead[]; agents: DeskAgent[] };
 type LeadInput = Pick<DeskLead, "source" | "leadType" | "name" | "phone" | "email" | "language" | "rating" | "notes" | "rawText" | "details">;
 type PublicAppointment = Pick<DeskLead, "name" | "phone" | "email" | "leadType" | "source" | "language" | "rating" | "details" | "notes" | "stage" | "agentName" | "apptStart" | "apptMinutes" | "apptKind" | "apptLocation" | "outcome" | "bookedByName">;
+export type HomeCounts = { isDesk: boolean; pending: number; outcomeDue: number; next: { name: string; at: number } | null;
+  desk: { toVet: number; rebook: number; waiting: number; followup: number } | null };
 const enc = encodeURIComponent;
 const post = (path: string, data: unknown) => apiSend<{ ok: true }>("POST", path, data);
 const lead = (id: string) => `/desk/leads/${enc(id)}`;
@@ -16,6 +18,7 @@ const publicAppt = (token: string) => `/public/appointments/${enc(token)}`;
 
 export const deskApi = {
   board: () => apiGet<Board>("/desk/board"),
+  homeCounts: () => apiGet<HomeCounts>("/desk/home-counts"),
   appointments: () => apiGet<{ isAgent: boolean; isDesk: boolean; profile: Profile; rows: DeskLead[] }>("/desk/appointments"),
   saveMyProfile: (data: { hours: Hours; languages: string[]; areas: string }) => apiSend("PUT", "/desk/profile", data),
   saveAgentProfile: ({ email, ...data }: { email: string; hours: Hours; languages: string[]; areas: string; active: boolean }) =>

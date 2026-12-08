@@ -13,11 +13,11 @@ export default function UsersPage() {
   const { data, error, isFetching, refetch } = useGetUsersQuery();
   const query = params.get('q') || '';
   const role = Object.hasOwn(roleLabels, params.get('role')) ? params.get('role') : '';
-  const status = ['active', 'removed'].includes(params.get('status')) ? params.get('status') : '';
+  const status = ['active', 'removed', 'deletion'].includes(params.get('status')) ? params.get('status') : '';
   const search = query.trim().toLowerCase();
   const users = data?.items.filter((user) => (
     (!role || user.role === role) &&
-    (!status || user.status === status) &&
+    (!status || (status === 'deletion' ? !!user.deletionRequestedAt : user.status === status)) &&
     (!search || [user.name, user.email].some((value) => value?.toLowerCase().includes(search)))
   ));
 
@@ -31,7 +31,13 @@ export default function UsersPage() {
   return (
     <>
       <header className="page-header">
-        <div><h1>Users</h1><p className="muted">Manage account roles and workspace access.</p></div>
+        <div><h1>Users</h1><p className="muted">Manage account roles and workspace access.</p>
+          {data?.items.some((u) => u.deletionRequestedAt) && !status && (
+            <p><button type="button" className="link" onClick={() => filter('status', 'deletion')}>
+              {data.items.filter((u) => u.deletionRequestedAt).length} account deletion request(s) waiting
+            </button></p>
+          )}
+        </div>
         <button type="button" onClick={refetch} disabled={isFetching}>
           {isFetching ? <Spinner /> : <RefreshCw size={16} aria-hidden="true" />}
           {isFetching ? (data ? 'Refreshing…' : 'Loading…') : 'Refresh'}
@@ -56,6 +62,7 @@ export default function UsersPage() {
               <option value="">All statuses</option>
               <option value="active">Active</option>
               <option value="removed">Removed</option>
+              <option value="deletion">Deletion requested</option>
             </select>
           </label>
         </div>

@@ -1,6 +1,6 @@
 // The admin sidebar: a few groups, each with its pages shown as sub-tabs above the page.
 import {
-  Activity, BadgeDollarSign, Gauge, GraduationCap, BadgePercent, Store, Building2, ClipboardCheck, Clapperboard, ContactRound, FileSpreadsheet, Headset, Inbox,
+  Activity, BadgeDollarSign, CreditCard, Gauge, GraduationCap, BadgePercent, Store, Building2, ClipboardCheck, Clapperboard, ContactRound, FileSpreadsheet, Headset, Inbox,
   BellRing, KeyRound, LayoutDashboard, Mails, LifeBuoy, ListChecks, Mailbox, MailPlus, Megaphone, MessageSquareText, Settings,
   UsersRound, Wallet,
 } from 'lucide-react';
@@ -36,6 +36,7 @@ export const navGroups = [
       { to: routes.sellerLists, label: 'Seller lists', Icon: FileSpreadsheet },
       { to: routes.reelStudio, label: 'Reel Studio', Icon: Clapperboard },
       { to: routes.mailers, label: 'Mailers', Icon: Mailbox },
+      { to: routes.cardPayments, label: 'Card payments', Icon: CreditCard },
     ],
   },
   {

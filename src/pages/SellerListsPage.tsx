@@ -14,6 +14,7 @@ import { LoadError, Skeleton } from "@/components/hub/FormState";
 import { MailOrderPanel } from "@/components/MailOrderPanel";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
 import { type Building, listBusy, type MailDrop, type SellerListConfig, type SellerListOrder, sellerListsApi } from "@/lib/sellerListsApi";
+import { PayByCard } from "@/components/PayByCard";
 
 const card = "rounded-2xl bg-white p-4 md:p-5 ring-1 ring-[#ebe5da]";
 const btnDark = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
@@ -388,6 +389,7 @@ function PayBox({ o, zelleTo }: { o: SellerListOrder; zelleTo: string }) {
           <div>Zelle <b className="text-[#D9BC8C]">{money(p.amount)}</b>{zelleTo ? <> to <b>{zelleTo}</b></> : null} with memo <b className="text-[#D9BC8C]">{p.code}</b>.</div>
           {p.note && <div className="text-amber-200">{p.note}</div>}
           <button type="button" className="rounded-lg bg-[#D9BC8C] px-3 py-1.5 font-semibold text-[#0A0A0A]" onClick={() => sellerListsApi.markSent(o._id).then(() => toast.success("Thanks! We'll confirm it.")).catch(e => toast.error(errMsg(e)))} data-testid="i-sent-it">I sent it</button>
+          <PayByCard kind="list" id={o._id} amount={p.amount} dark after="It's marked paid as soon as the card goes through." />
         </div>
       )}
     </div>

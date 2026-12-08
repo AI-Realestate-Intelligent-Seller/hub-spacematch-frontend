@@ -1,6 +1,4 @@
-import { hasConvexDeployment } from "@/auth/convexClient";
 import { useCurrentUser, useSession } from "@/auth/session";
-import { useQuery } from "convex/react";
 import {
   FileBarChart,
   KeyRound,
@@ -22,7 +20,6 @@ import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
-import { api } from "../../convex/_generated/api";
 import { useReelConfig } from "@/lib/reelStudioApi";
 import { useApiData } from "@/lib/apiData";
 import { adOrdersApi } from "@/lib/listingsApi";
@@ -65,8 +62,6 @@ function UserMenu() {
   const [open, setOpen] = useState(false);
   const { data: reelConfig } = useReelConfig(open);
   const user = useCurrentUser(); // new backend session
-  // New Leads still runs on Convex: its link shows only while Convex answers.
-  const me = useQuery(api.hubMe.me, open && hasConvexDeployment ? {} : "skip");
   const isAdmin = user?.role === "admin";
   const isStaff = isAdmin || user?.role === "ops";
   const adPending = useApiData(open ? "ad-orders:config" : null, () => adOrdersApi.config(), { pollMs: 120_000 }).data?.pending ?? 0; // new backend
@@ -83,8 +78,7 @@ function UserMenu() {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger aria-label="Account menu" data-tour="account" className="size-9 rounded-full border-2 border-[#D9BC8C] bg-[#1c1a17] text-[#D9BC8C] text-sm font-semibold outline-none">
-        {me?.initials ||
-          user?.name
+        {user?.name
             ?.split(/\s+/)
             .filter(Boolean)
             .slice(0, 2)
@@ -94,7 +88,7 @@ function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <div className="px-2 py-1.5 text-sm">
-          <div className="font-medium truncate">{me?.name ?? user?.name}</div>
+          <div className="font-medium truncate">{user?.name}</div>
           <div className="text-xs text-muted-foreground truncate">{user?.email}</div>
         </div>
         <DropdownMenuSeparator />

@@ -29,6 +29,8 @@ export const managementRequests = {
   help,
   helpStatus: (id) => helpRequest(id) + '/status',
   helpAssignee: (id) => helpRequest(id) + '/assignee',
+  helpWhatsapp: help + '/whatsapp',
+  helpWhatsappFor: (email) => help + '/whatsapp/' + encodeURIComponent(email),
   roster,
   rosterPhoto: (email) => rosterMember(email) + '/photo',
   rosterRemove: (email) => rosterMember(email) + '/remove',

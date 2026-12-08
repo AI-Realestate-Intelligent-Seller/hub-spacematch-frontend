@@ -1,10 +1,9 @@
 // Where Stripe sends an agent after the card page. The Hub asks Stripe whether this payment went
-// through (cardPay.returned) and shows the answer; the order itself is settled on the server.
-import { useAction } from "convex/react";
+// through (GET /card-payments/return) and shows the answer; the order itself is settled on the server.
 import { CheckCircle2, Clock, Loader2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { api } from "../../convex/_generated/api";
+import { cardPayApi } from "@/lib/cardPayApi";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 type Result = { status: string; code: string; label: string; amount: number; fee: number; total: number; backPath: string; kind: string; note: string } | null;
@@ -18,7 +17,6 @@ const NEXT: Record<string, string> = {
 export function PayReturnPage() {
   const [params] = useSearchParams();
   const sessionId = params.get("s") ?? "";
-  const returned = useAction(api.cardPay.returned);
   const [r, setR] = useState<Result | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const tries = useRef(0);
@@ -26,11 +24,11 @@ export function PayReturnPage() {
   const ask = useCallback(async () => {
     setFailed(false);
     try {
-      setR(await returned({ sessionId }));
+      setR(await cardPayApi.returned(sessionId));
     } catch {
       setFailed(true);
     }
-  }, [returned, sessionId]);
+  }, [sessionId]);
 
   useEffect(() => { if (sessionId) void ask(); else setR(null); }, [ask, sessionId]);
   // Stripe can take a few seconds to mark a card payment paid: ask again a few times on our own.

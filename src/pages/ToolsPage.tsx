@@ -1,16 +1,17 @@
-import { useQuery } from "convex/react";
 import { ChevronRight, ExternalLink, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { CATALOG, canSee } from "@/lib/catalog";
 import { TOOLS, toolHref } from "@/lib/hub";
-import { api } from "../../convex/_generated/api";
+import { useCurrentUser } from "@/auth/session";
 
 // /tools — "All tools", grouped (Michael 2026-11-22: "is there a all tools button and tools categorized?").
 const norm = (s: string) => s.toLowerCase();
 
 export function ToolsPage() {
-  const me = useQuery(api.hubMe.me);
+  const user = useCurrentUser(); // new backend session
+  // Same rules as the backend: New Leads is admins + ops (new-leads.service canNewLeads).
+  const me = user && { isAdmin: user.role === "admin", isOps: user.role === "ops", canNewLeads: user.role === "admin" || user.role === "ops" };
   const [q, setQ] = useState("");
   const words = norm(q).split(/\s+/).filter(Boolean);
   const hit = (text: string) => words.every(w => norm(text).includes(w));
@@ -21,7 +22,7 @@ export function ToolsPage() {
         ...g,
         tools: g.tools.filter(t => canSee(t, me) && hit(`${t.name} ${t.what} ${t.keys ?? ""} ${g.title}`)),
       })).filter(g => g.tools.length > 0),
-    [me, q],
+    [user?.role, q],
   );
   const apps = TOOLS.filter(t => hit(`${t.name} ${t.note} ${t.tags ?? ""} outside apps`));
   const total = groups.reduce((n, g) => n + g.tools.length, 0) + apps.length;

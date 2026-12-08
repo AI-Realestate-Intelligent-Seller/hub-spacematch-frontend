@@ -1,15 +1,15 @@
-import { useQuery } from "convex/react";
 import { ArrowRight, CalendarCheck, Headset, Inbox } from "lucide-react";
 import { Link } from "react-router";
-import { api } from "../../../convex/_generated/api";
 import { fmtWhen } from "../../../convex/deskDefs";
 import { useNewLeadsCount } from "@/lib/newLeadsApi";
+import { useApiData } from "@/lib/apiData";
+import { deskApi } from "@/lib/deskApi";
 
 // Home: Lead Desk tile for admins/ops + "My appointments" card for agents with bookings.
 export function DeskTile() {
-  const c = useQuery(api.desk.homeCounts);
+  const c = useApiData("desk:home-counts", deskApi.homeCounts, { pollMs: 120_000 }).data; // new backend
   const nl = useNewLeadsCount(); // new backend
-  if (!c && !nl) return null; // the New Leads tile shows even before the desk counts move off Convex
+  if (!c && !nl) return null;
   const d = c?.desk;
   const agentCard = c && (c.pending > 0 || c.outcomeDue > 0 || c.next) && (
     <Link to="/appointments" data-testid="appt-tile"

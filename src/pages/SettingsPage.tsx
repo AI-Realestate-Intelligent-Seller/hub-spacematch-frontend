@@ -1,6 +1,5 @@
 import { useCurrentUser, useSession } from "@/auth/session";
 import { authApi, authErrorMessage } from "@/lib/authApi";
-import { useMutation } from "convex/react";
 import { ChevronRight, Loader2, Moon, Palette, Sun, User } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -25,14 +24,14 @@ import { ProfileCard } from "@/components/settings/ProfileCard";
 import { MyVoiceCard } from "@/components/settings/MyVoiceCard";
 import { TeamManagementCard } from "@/components/settings/TeamManagementCard";
 import { StripeCard } from "@/components/hub/StripeCard";
-import { api } from "../../convex/_generated/api";
+import { toast } from "sonner";
 import { DriveOwnerCard } from "@/components/hub/DriveCards";
 
 export function SettingsPage() {
   const user = useCurrentUser(); // new backend session
   const { theme, toggleTheme, switchable } = useTheme();
   const { signOut } = useSession();
-  const deleteAccount = useMutation(api.users.deleteAccount);
+  const [deleteReason, setDeleteReason] = useState("");
   const navigate = useNavigate();
   const isProfile = useLocation().pathname === "/profile";
   const emailPasswordAvailable = true; // email + password is the new backend's sign-in
@@ -92,11 +91,12 @@ export function SettingsPage() {
     setError("");
 
     try {
-      await deleteAccount();
+      await authApi.requestDeletion(deleteReason);
+      toast.success("Request sent. Your access is closed and an admin will finish deleting your account.");
       await signOut();
       navigate("/");
-    } catch {
-      setError("Could not delete account. Please try again.");
+    } catch (e) {
+      setError(authErrorMessage(e, "Could not send your request. Please try again."));
       setLoading(false);
     }
   };
@@ -206,7 +206,7 @@ export function SettingsPage() {
               <ChevronRight className="size-4 text-muted-foreground" />
             </button>
           )}
-          <button
+          {user?.role !== "admin" && <button
             onClick={() => setDeleteAccountOpen(true)}
             className="w-full flex items-center justify-between rounded-lg border border-destructive/20 p-4 transition-colors hover:bg-destructive/5 text-left"
           >
@@ -215,11 +215,11 @@ export function SettingsPage() {
                 Delete account
               </p>
               <p className="text-sm text-muted-foreground">
-                Permanently delete your account
+                Ask to delete your account
               </p>
             </div>
             <ChevronRight className="size-4 text-destructive" />
-          </button>
+          </button>}
         </CardContent>
       </Card>
 
@@ -324,16 +324,16 @@ export function SettingsPage() {
       <Dialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Account</DialogTitle>
+            <DialogTitle>Delete your account?</DialogTitle>
             <DialogDescription>
-              This action cannot be undone. This will permanently delete your
-              account and remove all your data.
+              You'll be signed out and won't be able to sign in again. A SpaceMatch admin then deletes your
+              account for good (or restores it if you change your mind; just ask them).
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <p className="text-sm text-muted-foreground">
-              Are you sure you want to delete your account?
-            </p>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="delete-reason">Why are you leaving? (optional)</Label>
+            <textarea id="delete-reason" value={deleteReason} onChange={e => setDeleteReason(e.target.value)} maxLength={500}
+              className="min-h-[80px] w-full rounded-lg border border-input bg-background p-3 text-sm" />
           </div>
           {error && (
             <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
@@ -353,7 +353,7 @@ export function SettingsPage() {
               disabled={loading}
             >
               {loading && <Loader2 className="size-4 animate-spin" />}
-              Delete Account
+              Delete my account
             </Button>
           </DialogFooter>
         </DialogContent>

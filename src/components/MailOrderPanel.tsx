@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
 import { type SellerListOrder, sellerListsApi } from "@/lib/sellerListsApi";
+import { PayByCard } from "@/components/PayByCard";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (t: number | string) => new Date(typeof t === "string" && /^\d{4}-\d{2}-\d{2}$/.test(t) ? `${t}T12:00:00` : t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -159,6 +160,7 @@ export function MailOrderPanel({ o, zelleTo, canConfirm }: { o: SellerListOrder;
                       <button type="button" disabled={!!busy} className="rounded-lg bg-[#D9BC8C] px-3 py-1.5 font-semibold text-[#0A0A0A]" onClick={() => run("sent", () => sellerListsApi.markSent(o._id), "Thanks! Once the payment is confirmed, Lob mails your cards.")} data-testid="mail-i-sent-it">I sent it</button>
                       {d.n === 1 && <button type="button" disabled={!!busy} className="text-xs text-stone-300 underline" data-testid="mail-cancel" onClick={() => { if (window.confirm(d.listAmount ? `Don't mail these cards? You'll only pay ${money(d.listAmount)} for the list.` : "Don't mail these cards?")) void run("cancel", () => sellerListsApi.cancelMailing(o._id), "Mailing cancelled"); }}>Don't mail these</button>}
                     </div>
+                    <PayByCard kind="list" id={o._id} amount={p.amount} dark after="Lob starts mailing as soon as the card goes through." />
                   </div>
                 ) : null}
               </div>

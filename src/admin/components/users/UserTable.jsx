@@ -1,4 +1,6 @@
-import { Pencil, UserMinus, UserRoundCheck } from 'lucide-react';
+import { Eye, Pencil, Trash2, UserMinus, UserRoundCheck } from 'lucide-react';
+import { useState } from 'react';
+import { useStartViewAsMutation } from '../../services/adminApi';
 import { useDispatch } from 'react-redux';
 import { openModal } from '../../store/modalSlice';
 import { formatLastSignIn, initials, roleLabels } from '../../utils/users';
@@ -6,13 +8,32 @@ import ActionMenu from '../common/ActionMenu';
 
 export default function UserTable({ users, currentUserId }) {
   const dispatch = useDispatch();
+  const [startViewAs] = useStartViewAsMutation();
+  const [viewError, setViewError] = useState('');
 
   function showAction(action, user, close) {
     close();
-    dispatch(openModal({ action, id: user.id, name: user.name || user.email, role: user.role }));
+    dispatch(openModal({ action, id: user.id, name: user.name || user.email, role: user.role, email: user.email, deletion: !!user.deletionRequestedAt }));
+  }
+
+  // Read-only look at the account in a new tab; the token lives only in that tab (closing it ends the view).
+  async function viewAs(user, close) {
+    close();
+    setViewError('');
+    const tab = window.open('', '_blank');
+    const result = await startViewAs(user.id);
+    if ('data' in result && tab) {
+      tab.opener = null;
+      tab.location.href = '/view-as#' + result.data.token;
+    } else {
+      tab?.close();
+      setViewError(result.error?.message || 'Your browser blocked the new tab. Allow pop-ups for this site and try again.');
+    }
   }
 
   return (
+    <>
+    {viewError && <div className="refresh-error" role="alert">{viewError}</div>}
     <div className="table-scroll" role="region" aria-label="User accounts" tabIndex={0}>
       <table>
         <thead>
@@ -34,7 +55,16 @@ export default function UserTable({ users, currentUserId }) {
                 </div>
               </th>
               <td>{roleLabels[user.role] || user.role}</td>
-              <td><span className={'status ' + user.status}>{user.status === 'active' ? 'Active' : 'Removed'}</span></td>
+              <td>
+                {user.deletionRequestedAt ? (
+                  <>
+                    <span className="status removed">Deletion requested</span>
+                    <span className="muted" style={{ display: 'block', fontSize: 12 }}>
+                      {formatLastSignIn(user.deletionRequestedAt)}{user.deletionReason ? ' · “' + user.deletionReason + '”' : ''}
+                    </span>
+                  </>
+                ) : <span className={'status ' + user.status}>{user.status === 'active' ? 'Active' : 'Removed'}</span>}
+              </td>
               <td>{formatLastSignIn(user.lastLoginAt)}</td>
               <td className="actions-column">
                 {user.id === currentUserId ? <span className="muted">Your account</span> : (
@@ -53,6 +83,16 @@ export default function UserTable({ users, currentUserId }) {
                             <UserRoundCheck size={15} aria-hidden="true" /> Restore access
                           </button>
                         )}
+                        {user.deletionRequestedAt && user.role !== 'admin' && (
+                          <button type="button" onClick={() => viewAs(user, close)}>
+                            <Eye size={15} aria-hidden="true" /> View as user (read-only)
+                          </button>
+                        )}
+                        {user.status === 'removed' && user.role !== 'admin' && (
+                          <button className="danger-text" type="button" onClick={() => showAction('delete', user, close)}>
+                            <Trash2 size={15} aria-hidden="true" /> Delete permanently
+                          </button>
+                        )}
                       </>
                     )}
                   </ActionMenu>
@@ -63,5 +103,6 @@ export default function UserTable({ users, currentUserId }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }

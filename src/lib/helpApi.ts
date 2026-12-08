@@ -36,6 +36,9 @@ const enc = encodeURIComponent;
 
 export const helpApi = {
   list: () => apiGet<HelpOverview>("/help-requests"),
+  /** WhatsApp numbers for the support team: { email: digits }. */
+  whatsapp: () => apiGet<Record<string, string>>("/help-requests/whatsapp"),
+  setWhatsapp: (email: string, phone: string) => apiSend<Record<string, string>>("PUT", `/help-requests/whatsapp/${enc(email)}`, { phone }),
   create: (input: { toEmail: string; topic: string; details: string; urgency: string }) => apiSend<HelpRequest>("POST", "/help-requests", input),
   setStatus: (id: string, status: HelpStatus, reply?: string | null) =>
     apiSend<HelpRequest>("PATCH", `/help-requests/${enc(id)}/status`, reply ? { status, reply } : { status }),

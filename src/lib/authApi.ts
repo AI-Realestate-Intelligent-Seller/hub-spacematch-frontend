@@ -34,6 +34,7 @@ export interface HubUser {
   name: string;
   role: Role;
   status: "active" | "removed";
+  deletionRequestedAt?: string | null;
   emailVerified: boolean;
   phone: string | null;
   title: string | null;
@@ -72,6 +73,8 @@ export const authApi = {
     post("/auth/email-otp/reset-password", { email: norm(email), otp: otp.trim(), password }),
 
   me: () => api<HubUser>("/users/me"),
+  /** Settings → Delete account: revokes access now; an admin finishes it (or restores the account). */
+  requestDeletion: (reason?: string) => post<{ ok: true }>("/users/me/delete-request", reason?.trim() ? { reason: reason.trim() } : {}),
 };
 
 export interface ProfilePatch {

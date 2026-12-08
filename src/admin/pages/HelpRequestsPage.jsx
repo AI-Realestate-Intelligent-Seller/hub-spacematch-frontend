@@ -1,10 +1,10 @@
-import { ClipboardCheck, UserRoundCog } from 'lucide-react';
+import { ClipboardCheck, MessageCircle, UserRoundCog } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router';
 import DataTable, { Badge, Cell } from '../components/common/DataTable';
 import ManagementDialog from '../components/common/ManagementDialog';
 import ManagementList from '../components/common/ManagementList';
-import { useGetHelpRequestsQuery } from '../services/adminApi';
+import { useGetHelpRequestsQuery, useGetHelpWhatsappQuery } from '../services/adminApi';
 import { managementRequests } from '../services/apiRequests';
 import { openModal } from '../store/modalSlice';
 import { formatLastSignIn } from '../utils/users';
@@ -14,6 +14,22 @@ const statuses = { new: 'New', in_progress: 'In progress', waiting: 'Waiting on 
 const statusTone = { new: 'warn', in_progress: 'info', waiting: 'neutral', done: 'ok' };
 const urgencies = { now: 'Urgent', today: 'Today', week: 'This week' };
 const actions = {
+  whatsapp: {
+    title: 'WhatsApp numbers', label: 'Save number', success: 'WhatsApp number saved.',
+    describe: () => 'Agents see a WA button next to this person in “Get help”. Leave the number empty to remove it.',
+    fields: ({ support, numbers }) => (
+      <>
+        <label>Support person<select autoFocus name="email" required defaultValue="">
+          <option value="">Select a support team member</option>
+          {support.map(({ email, name }) => <option key={email} value={email}>{name}{numbers[email] ? ' · +' + numbers[email] : ''}</option>)}
+        </select></label>
+        <label>WhatsApp number (with country code)<input name="phone" type="tel" maxLength={30} placeholder="+1 312 555 0100" /></label>
+      </>
+    ),
+    request: (_target, form) => ({
+      url: managementRequests.helpWhatsappFor(form.get('email')), method: 'PUT', data: { phone: form.get('phone').trim() },
+    }),
+  },
   status: {
     title: 'Update help request', label: 'Save status', success: 'Help request updated.',
     describe: ({ topic }) => 'Update “' + topic + '” and optionally leave a note for the agent.',
@@ -48,6 +64,7 @@ const actions = {
 export default function HelpRequestsPage() {
   const dispatch = useDispatch();
   const query = useGetHelpRequestsQuery();
+  const numbers = useGetHelpWhatsappQuery().data ?? {};
   const [params, setParams] = useSearchParams();
   const selected = Object.fromEntries(params);
 
@@ -66,7 +83,8 @@ export default function HelpRequestsPage() {
 
   return (
     <>
-      <ManagementList title="Help requests" description="Review the team support queue and assign follow-up." label="help requests" query={query}>
+      <ManagementList title="Help requests" description="Review the team support queue and assign follow-up." label="help requests" query={query}
+        primaryAction={query.data && <button type="button" onClick={() => dispatch(openModal({ scope, action: 'whatsapp', support: query.data.support, numbers }))}><MessageCircle size={17} /> WhatsApp numbers</button>}>
         {({ toMe, support }) => {
           const agents = [...new Map(toMe.map(({ fromEmail, fromName }) => [fromEmail, fromName]))].sort((a, b) => a[1].localeCompare(b[1]));
           const rows = toMe.filter((row) => (

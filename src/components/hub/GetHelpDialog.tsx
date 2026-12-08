@@ -1,17 +1,17 @@
-import { useQuery } from "convex/react";
 import { ArrowRight, MessageSquare, Phone } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { type Person, smsHref, TEAM, telHref } from "@/lib/hub";
-import { api } from "../../../convex/_generated/api";
+import { useApiData } from "@/lib/apiData";
+import { helpApi } from "@/lib/helpApi";
 import { RequestHelpDialog } from "./RequestHelpDialog";
 
 // One "Get help" picker (Michael 2026-10-29): pick what you need, we route it to the right person.
 // Replaces the five support-team cards that used to sit on Home.
 export function GetHelpDialog({ onClose }: { onClose: () => void }) {
   const [person, setPerson] = useState<Person | null>(null);
-  const wa = useQuery(api.help.whatsapp) ?? {};
+  const wa = useApiData("help:whatsapp", helpApi.whatsapp).data ?? {}; // new backend
   if (person) return <RequestHelpDialog person={person} onClose={onClose} />;
   return (
     <Dialog open onOpenChange={o => !o && onClose()}>

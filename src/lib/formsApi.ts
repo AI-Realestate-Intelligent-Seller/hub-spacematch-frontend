@@ -16,6 +16,7 @@ export interface FormSubmission {
   propertyAddress: string | null;
   answers: Record<string, string>;
   isLead: boolean;
+  escalatedAt?: string | number | null; // lead not contacted within 1 hour → escalated
   status: FormSubmissionStatus;
   notes: string | null;
 }

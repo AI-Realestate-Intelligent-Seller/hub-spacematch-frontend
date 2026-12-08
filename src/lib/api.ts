@@ -3,6 +3,8 @@
 // Requests are same-origin by default so auth cookies work. Vite proxies them locally
 // and vercel.json proxies them on Vercel. Set VITE_API_URL to override the API origin.
 
+import { isViewingAs, viewAsHeaders } from "./viewAs";
+
 const API_BASE = `${import.meta.env.VITE_API_URL?.trim().replace(/\/$/, "") ?? ""}/api/v1`;
 
 /** The error shape every backend error uses. */
@@ -23,12 +25,18 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}, read?: (response: Response) => Promise<T>): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  // Admin "View as" tab: read-only (the API refuses changes too).
+  if (isViewingAs() && method !== "GET" && method !== "HEAD") {
+    throw new ApiError(403, "view_only", "You're viewing this account (view only). Nothing can be changed.");
+  }
   const res = await fetch(`${API_BASE}${path.startsWith("/") ? path : `/${path}`}`, {
     ...init,
     credentials: "include", // auth cookies, once authentication is in place
     headers: {
       Accept: "application/json",
       ...(init.body ? { "Content-Type": "application/json" } : {}),
+      ...viewAsHeaders(),
       ...init.headers,
     },
   });

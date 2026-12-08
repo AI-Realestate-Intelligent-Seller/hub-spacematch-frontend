@@ -1,26 +1,24 @@
 // "Pay by card" next to Zelle (Michael 2026-11-10). Shows only once Michael has connected Stripe in
 // Settings. Opens Stripe's own payment page for this order's exact amount; the Hub confirms the payment
 // with Stripe when the agent comes back (/pay/return), so nobody has to tap Received.
-import { useAction, useQuery } from "convex/react";
 import { CreditCard, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { api } from "../../convex/_generated/api";
-import { cardFee, cardTotal, type CardKind } from "../../convex/cardDefs";
+import { apiErrorMessage } from "@/lib/apiData";
+import { cardFee, cardPayApi, cardTotal, type CardKind, useCardInfo } from "@/lib/cardPayApi";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const errMsg = (e: unknown) => String((e as Error)?.message ?? e).match(/Uncaught Error: ([^\n]+)/)?.[1] ?? "The card page couldn't open. Try again.";
+const errMsg = (e: unknown) => apiErrorMessage(e) || "The card page couldn't open. Try again.";
 
 export function PayByCard({ kind, id, amount, dark, after }: { kind: CardKind; id: string; amount: number; dark?: boolean; after: string }) {
-  const info = useQuery(api.cardPay.info);
-  const start = useAction(api.cardPay.start);
+  const info = useCardInfo();
   const [busy, setBusy] = useState(false);
   if (!info?.enabled) return null;
   const fee = cardFee(amount, info.feePct);
   const go = async () => {
     setBusy(true);
     try {
-      const { url } = await start({ kind, id });
+      const { url } = await cardPayApi.start(kind, id);
       window.location.assign(url);
     } catch (e) {
       toast.error(errMsg(e));

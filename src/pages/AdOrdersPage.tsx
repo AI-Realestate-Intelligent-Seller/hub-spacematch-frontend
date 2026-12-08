@@ -6,6 +6,7 @@ import { PAY_STATUS, StatusTag, money } from "../components/hub/AdOrder";
 import { EmptyState, FieldError, LoadError, Skeleton } from "@/components/hub/FormState";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
 import { type AdOrder, adOrdersApi } from "@/lib/listingsApi";
+import { PayByCard } from "@/components/PayByCard";
 
 const errMsg = apiErrorMessage;
 type Order = AdOrder;
@@ -213,7 +214,10 @@ function AgentView() {
               </div>
               <div className="text-[15px] text-stone-600">{o.tierName}{o.openHouse ? " + open house" : ""} · {money(o.total)} · {o.payment === "ahead" ? "pay ahead" : "at closing"} · {PAY_STATUS[o.paymentStatus]}</div>
               {o.payment === "ahead" && o.paymentStatus === "unpaid" && ["approved", "live", "done"].includes(o.status) && (
-                <p className="mt-2 text-[15px] text-stone-600">Please send {money(o.total)} by Zelle or check. An admin marks it paid.</p>
+                <div className="mt-2 space-y-2">
+                  <p className="text-[15px] text-stone-600">Please send {money(o.total)} by Zelle or check. An admin marks it paid.</p>
+                  <PayByCard kind="ad" id={o._id} amount={o.total} after="It's marked paid as soon as the card goes through." />
+                </div>
               )}
             </li>
           ))}
