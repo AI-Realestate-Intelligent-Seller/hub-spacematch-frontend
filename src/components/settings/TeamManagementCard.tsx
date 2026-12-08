@@ -11,11 +11,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   ALLOWED_EMAIL_DOMAIN,
   authErrorMessage,
+  domainsLabel,
   type HubUser,
   type Invitation,
   isAllowedSignupEmail,
   ROLE_LABEL,
   type Role,
+  useLoginDomains,
   usersApi,
 } from "@/lib/authApi";
 
@@ -44,6 +46,7 @@ export function TeamManagementCard() {
   const { user: me } = useSession();
   const [users, setUsers] = useState<HubUser[] | null>(null);
   const [invites, setInvites] = useState<Invitation[]>([]);
+  const domains = useLoginDomains(); // Settings › Login domains
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState<string | null>(null); // id/email of the row being changed
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -105,8 +108,8 @@ export function TeamManagementCard() {
             e.preventDefault();
             setInviteError("");
             const email = inviteEmail.trim().toLowerCase();
-            if (!isAllowedSignupEmail(email)) {
-              setInviteError(`Only @${ALLOWED_EMAIL_DOMAIN} emails can be invited.`);
+            if (!isAllowedSignupEmail(email, domains)) {
+              setInviteError(`Only ${domainsLabel(domains)} emails can be invited. Add the domain under Login domains first.`);
               return;
             }
             setInviting(true);
@@ -114,7 +117,8 @@ export function TeamManagementCard() {
               const inv = await usersApi.invite(email, inviteRole);
               setInvites(list => [inv, ...list.filter(i => i.email !== inv.email)]);
               setInviteEmail("");
-              toast.success(`Invited ${email} as ${ROLE_LABEL[inviteRole]}. They can now sign up.`);
+              if (inv.emailSent) toast.success(`Invite emailed to ${email} as ${ROLE_LABEL[inviteRole]}. They join from the link.`);
+              else toast.error(`Invitation saved, but the email didn't go out. Send them this link: ${inv.link ?? "use Resend"}`, { duration: 20_000 });
             } catch (err) {
               setInviteError(authErrorMessage(err, "Couldn't send the invitation."));
             } finally {
@@ -124,14 +128,14 @@ export function TeamManagementCard() {
         >
           <Label htmlFor="invite-email">Invite someone</Label>
           <p className="text-xs text-muted-foreground">
-            Anyone with an @{ALLOWED_EMAIL_DOMAIN} email can sign up as an Agent. Invite them to give a different role from the start.
+            We email them a link to choose their password and join. The role applies from their first sign-in.
           </p>
           <div className="flex flex-wrap gap-2">
             <Input
               id="invite-email"
               type="email"
               className="h-9 min-w-0 flex-1 basis-56"
-              placeholder={`name@${ALLOWED_EMAIL_DOMAIN}`}
+              placeholder={`name@${domains?.[0] ?? ALLOWED_EMAIL_DOMAIN}`}
               value={inviteEmail}
               onChange={e => setInviteEmail(e.target.value)}
               required
@@ -241,6 +245,27 @@ export function TeamManagementCard() {
                       </p>
                     </div>
                     <Badge variant={state === "Pending" ? "secondary" : "outline"}>{state}</Badge>
+                    {state === "Pending" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy === i.email}
+                        onClick={async () => {
+                          setBusy(i.email);
+                          try {
+                            const r = await usersApi.resendInvitation(i.email);
+                            if (r.emailSent) toast.success(`Invite emailed again to ${i.email}`);
+                            else toast.error(`The email didn't go out. Send them this link: ${r.link}`, { duration: 20_000 });
+                          } catch (err) {
+                            toast.error(authErrorMessage(err, "Couldn't resend the invitation."));
+                          } finally {
+                            setBusy(null);
+                          }
+                        }}
+                      >
+                        Resend
+                      </Button>
+                    )}
                     {state === "Pending" && (
                       <Button
                         size="sm"

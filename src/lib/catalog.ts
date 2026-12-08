@@ -3,6 +3,7 @@
 // ONE catalog of every Hub tool (→ /tools, My tools on Home) + 6 "moment" pages (→ /do/:id).
 // Static copy, no AI. Every `to` must be an existing route.
 import {
+  ShieldCheck,
   BarChart3,
   BookOpen,
   Building2,
@@ -140,6 +141,7 @@ export const CATALOG: CatalogGroup[] = [
       { to: "/team", name: "Team roster", what: "Add, edit or remove agents", icon: UsersRound, access: "staff", keys: "agents roster add agent" },
       { to: "/logins", name: "Agent logins", what: "Who has signed in and who hasn't", icon: KeyRound, access: "staff", keys: "logins password" },
       { to: "/adoption", name: "Adoption scoreboard", what: "Who used the Hub this week", icon: BarChart3, access: "admin", keys: "usage adoption" },
+      { to: "/admin-panel", name: "Admin panel", what: "Users, orders, approvals and every admin page", icon: ShieldCheck, access: "admin", keys: "admin panel dashboard overview manage" },
     ],
   },
 ];

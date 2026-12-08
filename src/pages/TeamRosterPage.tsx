@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { apiErrorMessage, notifyDataChanged } from "@/lib/apiData";
-import { type RosterAgent, teamApi, useRoster } from "@/lib/teamApi";
+import { type LinkResult, type RosterAgent, teamApi, useRoster } from "@/lib/teamApi";
 import { agentSlug } from "@/lib/agents";
 import { profileBySlug } from "@/lib/agentProfiles";
 
@@ -12,7 +12,7 @@ const photoOf = (r: { name: string; photo: string }) => r.photo || profileBySlug
 
 // Team roster (Michael 2026-11-16 "full"): admins + ops add, edit and remove agents. Adding someone puts
 // them in every agent picker, form link, lead routing, Lead Desk, mailers, signature maker and meet-me
-// page, creates their login (temporary password to text) and their Drive video upload folder.
+// page, creates their account, emails them an invite link to choose their password, and makes their Drive video folder.
 
 type Row = RosterAgent;
 type Form = { email: string; name: string; phone: string; title: string; lic: string; bio: string; photo: string; photoBlob?: Blob; isNew: boolean; added: boolean };
@@ -71,7 +71,7 @@ export function TeamRosterPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
-  const [done, setDone] = useState<{ name: string; email: string; password: string | null; loginError: string | null; restored?: boolean } | null>(null);
+  const [done, setDone] = useState<({ name: string; email: string; restored?: boolean } & LinkResult) | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -124,7 +124,7 @@ export function TeamRosterPage() {
           toast.error(`Saved, but the headshot didn't upload: ${errMsg(e)}`);
         }
       }
-      if (form.isNew) setDone({ name: form.name.trim(), email: form.email.trim().toLowerCase(), password: r.password, loginError: r.loginError });
+      if (form.isNew) setDone({ name: form.name.trim(), email: form.email.trim().toLowerCase(), ...r });
       toast.success(form.isNew ? `${form.name.trim()} added to the team` : "Saved");
       setForm(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -151,7 +151,7 @@ export function TeamRosterPage() {
     setBusy(email);
     try {
       const r = await teamApi.restore(email);
-      setDone({ name: r.name, email, password: r.password, loginError: r.loginError, restored: true });
+      setDone({ ...r, email, restored: true });
       toast.success(`${r.name} is back on the team`);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (e) {
@@ -175,8 +175,9 @@ export function TeamRosterPage() {
 
   const list = data.agents.filter(r => `${r.name} ${r.email} ${r.phone}`.toLowerCase().includes(q.toLowerCase()));
   const newest = done ? data.agents.find(a => a.email === done.email) : undefined;
-  const msg = done?.password
-    ? `Hi ${done.name.split(" ")[0]}, welcome to SpaceMatch! Your Agent Hub login: ${location.origin}/login\nEmail: ${done.email}\nTemporary password: ${done.password}\nAdd it to your home screen and you'll stay signed in.`
+  // Only when the invite email didn't go out: the same link, to text instead.
+  const msg = done?.link
+    ? `Hi ${done.name.split(" ")[0]}, welcome to SpaceMatch! Open this link to choose your Agent Hub password: ${done.link}`
     : "";
 
   return (
@@ -201,20 +202,27 @@ export function TeamRosterPage() {
               <div className="text-[17px] font-semibold">{done.name} {done.restored ? "is back on the team" : "is on the team"}</div>
               <ul className="mt-2 space-y-1 text-[14px] text-white/80">
                 <li className="flex items-center gap-2"><Check className="size-4 text-[#D9BC8C]" /> In agent pickers, form links, lead routing, mailers and the signature maker</li>
-                <li className="flex items-center gap-2">{done.password ? <Check className="size-4 text-[#D9BC8C]" /> : <X className="size-4 text-red-400" />} {done.password ? "Hub login created" : `Login not created: ${done.loginError}. Use Agent logins to make one.`}</li>
+                <li className="flex items-center gap-2" data-testid="invite-status">
+                  {done.emailSent ? <Check className="size-4 text-[#D9BC8C]" /> : <X className="size-4 text-red-400" />}
+                  {done.emailSent
+                    ? `${done.restored ? "New-password" : "Invite"} email sent to ${done.email}. They choose their own password from the link.`
+                    : done.loginError
+                      ? `Invite not sent: ${done.loginError}. Use Agent logins to send it again.`
+                      : `The email didn't go out${done.emailError ? ` (${done.emailError})` : ""}. Text them the link below.`}
+                </li>
                 <li className="flex items-center gap-2">
                   {newest?.folderUrl ? <Check className="size-4 text-[#D9BC8C]" /> : newest?.folderError ? <X className="size-4 text-red-400" /> : <Loader2 className="size-4 animate-spin text-[#D9BC8C]" />}
                   {newest?.folderUrl
-                    ? <span>Drive video folder ready · <a href={newest.folderUrl} target="_blank" rel="noreferrer" className="underline">open it</a> and share it with {done.email} (Editor) so they can upload</span>
+                    ? <span>Drive video folder ready · <a href={newest.folderUrl} target="_blank" rel="noreferrer" className="underline">open it</a> (shared with {done.email} as editor)</span>
                     : newest?.folderError ? `Drive video folder failed: ${newest.folderError}` : "Creating their Drive video folder…"}
                 </li>
               </ul>
             </div>
           </div>
-          {done.password && (
+          {done.link && (
             <>
-              <div className="mt-4 text-sm text-white/60">Temporary password</div>
-              <div className="font-mono text-2xl font-semibold tracking-wide text-[#D9BC8C]" data-testid="new-password">{done.password}</div>
+              <div className="mt-4 text-sm text-white/60">Their link to choose a password</div>
+              <div className="break-all font-mono text-sm text-[#D9BC8C]" data-testid="invite-link">{done.link}</div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={() => navigator.clipboard.writeText(msg).then(() => toast.success("Copied"))} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold">
                   <Copy className="size-4" /> Copy welcome text
@@ -223,7 +231,7 @@ export function TeamRosterPage() {
                   <MessageSquare className="size-4" /> Text it
                 </a>
               </div>
-              <p className="mt-2 text-xs text-white/50">Shown once. If it gets lost, reset it on Agent logins.</p>
+              <p className="mt-2 text-xs text-white/50">Works once. If it gets lost, send a new one from Agent logins.</p>
             </>
           )}
           <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/50">Made by hand, ask Viktor: their Cloud CMA packet pages, the “Your agent” slide in listing decks and guides, and any intro video.</p>

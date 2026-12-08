@@ -17,7 +17,9 @@ import {
   ChevronLeft,
   Inbox,
   Grid2x2,
-  PenLine, UsersRound } from "lucide-react";
+  PenLine, UsersRound, ShieldCheck, ArrowUpRight } from "lucide-react";
+import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
+import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api } from "../../convex/_generated/api";
@@ -80,7 +82,7 @@ function UserMenu() {
   };
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger aria-label="Account menu" className="size-9 rounded-full border-2 border-[#D9BC8C] bg-[#1c1a17] text-[#D9BC8C] text-sm font-semibold outline-none">
+      <DropdownMenuTrigger aria-label="Account menu" data-tour="account" className="size-9 rounded-full border-2 border-[#D9BC8C] bg-[#1c1a17] text-[#D9BC8C] text-sm font-semibold outline-none">
         {me?.initials ||
           user?.name
             ?.split(/\s+/)
@@ -100,6 +102,11 @@ function UserMenu() {
           <Link to="/tools" data-testid="menu-all-tools"><Grid2x2 className="size-4" /> All tools</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {isAdmin && (
+          <DropdownMenuItem asChild>
+            <Link to={ADMIN_PANEL} data-testid="menu-admin-panel" className="font-semibold"><ShieldCheck className="size-4" /> Admin panel</Link>
+          </DropdownMenuItem>
+        )}
         {isStaff && (
           <DropdownMenuItem asChild>
             <Link to="/desk"><Headset className="size-4" /> Lead Desk</Link>
@@ -215,8 +222,11 @@ function AreaBar({ path }: { path: string }) {
 // inside the Hub, else Home.
 function BackBar({ path }: { path: string }) {
   const nav = useNavigate();
+  const isAdmin = useCurrentUser()?.role === "admin";
   if (path === "/home") return null;
   const canGoBack = typeof window !== "undefined" && (window.history.state?.idx ?? 0) > 0;
+  // Admins: the admin panel page that manages what this page shows.
+  const adminLink = isAdmin ? adminPanelLinkFor(path) : undefined;
   return (
     <div className="mb-3 flex items-center gap-2 print:hidden" data-testid="back-bar">
       <button
@@ -229,6 +239,15 @@ function BackBar({ path }: { path: string }) {
       <Link to="/home" className="inline-flex items-center rounded-full px-3 py-1.5 text-[14px] font-semibold text-stone-500 hover:text-black">
         Home
       </Link>
+      {adminLink && (
+        <Link
+          to={adminLink}
+          data-testid="view-in-admin-panel"
+          className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#F4ECDE] px-3.5 py-1.5 text-[14px] font-semibold text-[#78541E] ring-1 ring-[#E6D7BD] hover:bg-[#EFE2CC]"
+        >
+          <ShieldCheck className="size-4" /> View in admin panel <ArrowUpRight className="size-3.5" />
+        </Link>
+      )}
     </div>
   );
 }
@@ -257,6 +276,7 @@ export function AppLayout() {
               <NavLink
                 key={item.to}
                 to={item.to}
+                data-tour={item.id}
                 className={() =>
                   `relative rounded-full px-4 py-2 text-sm transition-colors ${
                     isOn(path, item) ? "bg-[#9C7434] text-white" : "text-[#bdb6aa] hover:text-white"
@@ -291,7 +311,7 @@ export function AppLayout() {
             const on = isOn(path, item);
             const Icon = item.icon;
             return (
-              <NavLink key={item.to} to={item.to} className="relative flex flex-col items-center gap-0.5 py-2.5 text-[11px]">
+              <NavLink key={item.to} to={item.to} data-tour={item.id} className="relative flex flex-col items-center gap-0.5 py-2.5 text-[11px]">
                 <Icon className={`size-5 ${on ? "text-[#9C7434]" : "text-stone-500"}`} />
                 <span className={on ? "font-semibold text-[#0A0A0A]" : "text-stone-500"}>{item.label}</span>
                 {item.badge && badge > 0 && (
@@ -302,6 +322,9 @@ export function AppLayout() {
           })}
         </div>
       </nav>
+
+      {/* New people: "your details" step, then the Hub tour on Home. */}
+      <OnboardingFlow />
     </div>
   );
 }

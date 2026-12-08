@@ -1,19 +1,32 @@
 // Calls to the new backend's auth endpoints (Better Auth at /api/v1/auth/*) and the users module.
 import { ApiError, api } from "./api";
+import { useApiData } from "./apiData";
 
 export type Role = "admin" | "ops" | "agent" | "guest";
 
-/** Only emails at this domain can sign up. The backend enforces it (AUTH_ALLOWED_DOMAINS);
- *  the frontend checks first so people get an instant message. */
+/** The company domain: placeholders and the sign-in typo hint only. Who may join is decided by the
+ *  domains admins add in Settings › Login domains (useLoginDomains); the backend enforces that list. */
 export const ALLOWED_EMAIL_DOMAIN = (
   (import.meta.env.VITE_ALLOWED_EMAIL_DOMAIN as string | undefined) || "linchpinglobal.net"
 )
   .trim()
   .toLowerCase();
 
-export function isAllowedSignupEmail(email: string): boolean {
-  return email.trim().toLowerCase().endsWith(`@${ALLOWED_EMAIL_DOMAIN}`);
+/** Settings › Login domains (public list). undefined while loading or if it can't be read. */
+export function useLoginDomains(): string[] | undefined {
+  return useApiData("public:login-domains", () => api<{ domains: string[] }>("/public/login-domains")).data?.domains;
 }
+
+const domainOf = (email: string) => email.trim().toLowerCase().split("@").at(-1) ?? "";
+
+/** True when the email is at an allowed domain. Unknown list (still loading/offline): true, and the backend decides. */
+export function isAllowedSignupEmail(email: string, domains: string[] | undefined): boolean {
+  return !domains?.length || domains.includes(domainOf(email));
+}
+
+/** "@a.com, @b.com" for messages. */
+export const domainsLabel = (domains: string[] | undefined) =>
+  domains?.length ? domains.map(d => `@${d}`).join(", ") : `@${ALLOWED_EMAIL_DOMAIN}`;
 
 export interface HubUser {
   id: string;
@@ -27,6 +40,10 @@ export interface HubUser {
   licenseNo: string | null;
   bio: string | null;
   lastLoginAt: string | null;
+  /** Set once they finish the "your details" step after joining (null = show it). */
+  onboardedAt: string | null;
+  /** Set once they finish or skip the Hub tour (null = show it). */
+  tourCompletedAt: string | null;
   createdAt: string;
 }
 
@@ -68,6 +85,7 @@ export interface ProfilePatch {
 export interface Invitation {
   email: string;
   role: Role;
+  name: string | null;
   invitedBy: string;
   note: string | null;
   acceptedAt: string | null;
@@ -79,8 +97,26 @@ const send = <T>(method: "PATCH" | "DELETE", path: string, body?: unknown) =>
   api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
 
 /** Profile (any signed-in user) and team management (admins) on the new backend. */
+/** What staff see after sending an invite or new-password link. `link` only when the email didn't go out. */
+export interface LinkSent {
+  emailSent: boolean;
+  link: string | null;
+  emailError: string | null;
+  expiresAt: string | null;
+}
+
+export interface OnboardingDetails {
+  name: string;
+  phone: string;
+  title?: string | null;
+  licenseNo?: string | null;
+  bio?: string | null;
+}
+
 export const usersApi = {
   updateMe: (patch: ProfilePatch) => send<HubUser>("PATCH", "/users/me", patch),
+  completeOnboarding: (details: OnboardingDetails) => post<HubUser>("/users/me/onboarding", details),
+  finishTour: () => post<HubUser>("/users/me/tour", {}),
   cmaHeadshot: () => api<{ url: string | null }>("/users/me/cma-headshot"),
   uploadCmaHeadshot: (file: File) => api<{ url: string }>("/users/me/cma-headshot", {
     method: "PUT", headers: { "Content-Type": file.type }, body: file,
@@ -94,9 +130,17 @@ export const usersApi = {
     send<HubUser>("PATCH", `/users/${encodeURIComponent(id)}`, patch),
 
   listInvitations: () => api<{ items: Invitation[] }>("/users/invitations"),
-  invite: (email: string, role: Role, note?: string) =>
-    post<Invitation>("/users/invitations", { email: norm(email), role, ...(note ? { note } : {}) }),
+  invite: (email: string, role: Role, note?: string, name?: string) =>
+    post<Invitation & LinkSent>("/users/invitations", { email: norm(email), role, ...(note ? { note } : {}), ...(name?.trim() ? { name: name.trim() } : {}) }),
+  resendInvitation: (email: string) => post<LinkSent>(`/users/invitations/${encodeURIComponent(norm(email))}/resend`, {}),
   revokeInvitation: (email: string) => send<Invitation>("DELETE", `/users/invitations/${encodeURIComponent(norm(email))}`),
+};
+
+/** The /join/<token> page: invite and new-password links (no sign-in). */
+export const invitesApi = {
+  check: (token: string) =>
+    api<{ email: string; name: string | null; purpose: "invite" | "reset"; expiresAt: string }>(`/invites/${encodeURIComponent(token)}`),
+  accept: (token: string, password: string) => post<{ email: string }>(`/invites/${encodeURIComponent(token)}`, { password }),
 };
 
 export const ROLE_LABEL: Record<Role, string> = { admin: "Admin", ops: "Operations", agent: "Agent", guest: "Guest" };

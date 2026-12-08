@@ -10,7 +10,12 @@ export type RosterAgent = {
 };
 export type RosterData = { agents: RosterAgent[]; removed: { name: string; email: string; removedAt: number | null }[]; me: string };
 export type LoginRow = { name: string; email: string; hasLogin: boolean; verified: boolean; lastSignIn: number | null };
-type Password = { password: string | null; loginError: string | null };
+/** After adding/restoring someone or resetting a login: the invite / new-password email we sent.
+ *  `link` only when the email didn't go out, so staff can text it instead. */
+export type LinkResult = { emailSent: boolean; link: string | null; emailError: string | null; loginError: string | null };
+const linkResult = (r: Partial<LinkResult>): LinkResult => ({
+  emailSent: !!r.emailSent, link: nul(r.link ?? null), emailError: nul(r.emailError ?? null), loginError: nul(r.loginError ?? null),
+});
 
 const enc = encodeURIComponent;
 // fromApi() drops nulls; the pages compare against null.
@@ -32,15 +37,18 @@ export const useLogins = () =>
 
 export const teamApi = {
   save: (a: { email: string; name: string; phone: string; title?: string; lic?: string; bio?: string; isNew: boolean }) =>
-    apiSend<Password>("POST", "/team/roster", a).then(r => ({ password: nul(r.password), loginError: nul(r.loginError) })),
+    apiSend<Partial<LinkResult>>("POST", "/team/roster", a).then(linkResult),
   photo: (email: string, jpeg: Blob) =>
     api<{ photo: string }>(`/team/roster/${enc(email)}/photo`, { method: "PUT", body: jpeg, headers: { "Content-Type": "image/jpeg" } }),
   remove: (email: string) => apiSend<{ name: string }>("POST", `/team/roster/${enc(email)}/remove`),
   restore: (email: string) =>
-    apiSend<{ name: string } & Password>("POST", `/team/roster/${enc(email)}/restore`)
-      .then(r => ({ ...r, password: nul(r.password), loginError: nul(r.loginError) })),
+    apiSend<{ name: string } & Partial<LinkResult>>("POST", `/team/roster/${enc(email)}/restore`)
+      .then(r => ({ name: r.name, ...linkResult(r) })),
   retryFolder: (email: string) => apiSend<{ folderUrl?: string; error?: string }>("POST", `/team/roster/${enc(email)}/folder`),
-  resetLogin: (email: string) => apiSend<{ email: string; password: string; created: boolean }>("POST", `/team/logins/${enc(email)}/reset`),
+  /** Emails a link to choose a password (invite if they never had one, else a reset). */
+  resetLogin: (email: string) =>
+    apiSend<{ email: string; name: string; created: boolean } & Partial<LinkResult>>("POST", `/team/logins/${enc(email)}/reset`)
+      .then(r => ({ email: r.email, name: r.name, created: r.created, ...linkResult(r) })),
   /** Adoption scoreboard page visit (one per area per 30 min, see AppLayout). */
   ping: (area: string) => api("/team/activity", { method: "POST", body: JSON.stringify({ area }) }),
 };

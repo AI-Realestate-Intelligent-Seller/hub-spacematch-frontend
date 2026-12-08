@@ -2,7 +2,7 @@ import { ArrowLeft, Loader2, Mail } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "@/auth/session";
 import { ApiError } from "@/lib/api";
-import { ALLOWED_EMAIL_DOMAIN, authApi, authErrorMessage } from "@/lib/authApi";
+import { ALLOWED_EMAIL_DOMAIN, authApi, authErrorMessage, useLoginDomains } from "@/lib/authApi";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
 import { Input } from "./ui/input";
@@ -20,15 +20,16 @@ function lev(a: string, b: string) {
       d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 }
-export function emailTypoFix(raw: string): string | null {
+export function emailTypoFix(raw: string, allowed: string[] = []): string | null {
   const e = raw.trim().toLowerCase();
   const [user, domain] = e.split("@");
-  if (!user || !domain || domain === HUB_DOMAIN) return null;
+  // An admin-allowed domain (Settings › Login domains) is never a typo.
+  if (!user || !domain || domain === HUB_DOMAIN || allowed.includes(domain)) return null;
   if (domain.startsWith(HUB_DOMAIN.split(".")[0] ?? HUB_DOMAIN) || lev(domain, HUB_DOMAIN) <= 3) return `${user}@${HUB_DOMAIN}`;
   return null;
 }
 function TypoHint({ value, onFix }: { value: string; onFix: (v: string) => void }) {
-  const fix = emailTypoFix(value);
+  const fix = emailTypoFix(value, useLoginDomains());
   if (!fix) return null;
   return (
     <button type="button" onClick={() => onFix(fix)} className="w-full rounded-lg bg-amber-50 px-3 py-2 text-left text-sm text-amber-900" data-testid="email-typo">
@@ -250,7 +251,7 @@ export function SignIn() {
           </div>
           <div className="mb-5 rounded-xl bg-[#F7F5F1] p-4 text-[15px] leading-relaxed" data-testid="reset-by-text">
             <b>Fastest:</b> text the office at{" "}
-            <a href="sms:+17739857153" className="font-semibold text-[#7a5a26] underline">{OFFICE}</a> or ask Cris. They reset it in the Hub and text you a temporary password. No email needed.
+            <a href="sms:+17739857153" className="font-semibold text-[#7a5a26] underline">{OFFICE}</a> or ask Cris. They can email you a link to choose a new password.
           </div>
           <p className="mb-3 text-sm text-muted-foreground">Or get a reset code by email:</p>
           <form
@@ -263,7 +264,7 @@ export function SignIn() {
                 await authApi.requestPasswordReset(typed);
                 go({ type: "reset-code", email: typed });
               } catch (err) {
-                setError(authErrorMessage(err, `Couldn't send a code right now. Text the office at ${OFFICE} for a temporary password.`));
+                setError(authErrorMessage(err, `Couldn't send a code right now. Text the office at ${OFFICE} for a new-password link.`));
               } finally {
                 setLoading(false);
               }

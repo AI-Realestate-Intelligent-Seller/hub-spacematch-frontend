@@ -1,0 +1,56 @@
+const users = '/users';
+
+export const apiRequests = {
+  signIn: '/auth/sign-in/email',
+  signOut: '/auth/sign-out',
+  currentUser: users + '/me',
+  users,
+  user: (id) => users + '/' + encodeURIComponent(id),
+};
+
+const announcements = '/announcements';
+const feedback = '/feedback';
+const invitations = users + '/invitations';
+const help = '/help-requests';
+const helpRequest = (id) => help + '/' + encodeURIComponent(id);
+const roster = '/team/roster';
+const rosterMember = (email) => roster + '/' + encodeURIComponent(email);
+
+export const managementRequests = {
+  invitations,
+  invitation: (email) => invitations + '/' + encodeURIComponent(email),
+  announcements,
+  announcement: (id) => announcements + '/' + encodeURIComponent(id),
+  announcementPin: (id) => announcements + '/' + encodeURIComponent(id) + '/pin',
+  feedback,
+  feedbackItem: (id) => feedback + '/' + encodeURIComponent(id),
+  feedbackDecision: (id) => feedback + '/' + encodeURIComponent(id) + '/decision',
+  adoption: '/team/adoption',
+  help,
+  helpStatus: (id) => helpRequest(id) + '/status',
+  helpAssignee: (id) => helpRequest(id) + '/assignee',
+  roster,
+  rosterPhoto: (email) => rosterMember(email) + '/photo',
+  rosterRemove: (email) => rosterMember(email) + '/remove',
+  rosterRestore: (email) => rosterMember(email) + '/restore',
+  rosterFolder: (email) => rosterMember(email) + '/folder',
+  logins: '/team/logins',
+  resetLogin: (email) => '/team/logins/' + encodeURIComponent(email) + '/reset',
+};
+
+export const cmaRequests = {
+  list: '/cma',
+  approval: (id) => '/cma/' + encodeURIComponent(id) + '/approval',
+  update: (id) => '/cma/' + encodeURIComponent(id),
+  uploads: '/cma/uploads',
+};
+
+const formsInbox = '/forms/inbox';
+export const formRequests = {
+  inbox: formsInbox,
+  agents: '/forms/agents',
+  submission: (id) => formsInbox + '/' + encodeURIComponent(id),
+  assignee: (id) => formsInbox + '/' + encodeURIComponent(id) + '/agent',
+};
+
+export const settingsRequests = { loginDomains: '/settings/login-domains' };

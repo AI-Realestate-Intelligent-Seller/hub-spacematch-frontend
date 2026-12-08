@@ -1,10 +1,11 @@
 import { Link } from "react-router";
 import { SignUp } from "@/components/SignUp";
-import { ALLOWED_EMAIL_DOMAIN } from "@/lib/authApi";
+import { domainsLabel, useLoginDomains } from "@/lib/authApi";
 import { Button } from "@/components/ui/button";
 
-// Creates an account on the new backend. Only @linchpin.net emails (ALLOWED_EMAIL_DOMAIN).
+// Creates an account on the new backend. Only emails at the domains in Settings › Login domains.
 export function SignupPage() {
+  const domains = useLoginDomains();
   return (
     <div className="flex-1 flex items-center justify-center p-4 relative">
       <div className="absolute inset-0 -z-10 overflow-hidden">
@@ -19,7 +20,7 @@ export function SignupPage() {
           </div>
           <h1 className="font-['Playfair_Display'] text-3xl font-bold tracking-tight">Create your Hub login</h1>
           <p className="text-muted-foreground text-[15px]">
-            Only @{ALLOWED_EMAIL_DOMAIN} email addresses can create an account. We'll email you a code to confirm it.
+            Use an email at {domainsLabel(domains)}. We'll email you a code to confirm it.
           </p>
         </div>
 

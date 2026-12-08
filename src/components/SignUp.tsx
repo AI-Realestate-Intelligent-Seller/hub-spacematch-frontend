@@ -1,7 +1,7 @@
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useSession } from "@/auth/session";
-import { ALLOWED_EMAIL_DOMAIN, authApi, authErrorMessage, isAllowedSignupEmail } from "@/lib/authApi";
+import { ALLOWED_EMAIL_DOMAIN, authApi, authErrorMessage, domainsLabel, isAllowedSignupEmail, useLoginDomains } from "@/lib/authApi";
 import { CodeHeader, CodeInput, resendLabel, useCodeTimer } from "./SignIn";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
@@ -9,12 +9,14 @@ import { Input } from "./ui/input";
 import { PasswordInput } from "./ui/password-input";
 import { Label } from "./ui/label";
 
-// Sign-up against the new backend: create account → 6-digit email code → signed in.
-// Only @linchpin.net emails (ALLOWED_EMAIL_DOMAIN) can sign up; the backend enforces it too.
+// Sign-up against the new backend: create account → 6-digit email code → signed in → "your details"
+// step and the Hub tour (components/onboarding/OnboardingFlow.tsx).
+// Only emails at the domains admins allow (Settings › Login domains) can sign up; the backend enforces it too.
 type Step = "signUp" | { email: string; password: string };
 
 export function SignUp() {
   const { refresh } = useSession();
+  const domains = useLoginDomains();
   const [step, setStep] = useState<Step>("signUp");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -34,8 +36,12 @@ export function SignUp() {
               const name = String(form.get("name") ?? "");
               const email = String(form.get("email") ?? "").trim().toLowerCase();
               const password = String(form.get("password") ?? "");
-              if (!isAllowedSignupEmail(email)) {
-                setError(`Only @${ALLOWED_EMAIL_DOMAIN} email addresses can sign up.`);
+              if (password !== String(form.get("confirm") ?? "")) {
+                setError("The two passwords don't match.");
+                return;
+              }
+              if (!isAllowedSignupEmail(email, domains)) {
+                setError(`Only ${domainsLabel(domains)} email addresses can sign up.`);
                 return;
               }
               setLoading(true);
@@ -57,13 +63,17 @@ export function SignUp() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" placeholder={`you@${ALLOWED_EMAIL_DOMAIN}`} autoComplete="email" className="h-11" required />
-              <p className="text-xs text-muted-foreground">Use your @{ALLOWED_EMAIL_DOMAIN} work email</p>
+              <Input id="email" name="email" type="email" placeholder={`you@${domains?.[0] ?? ALLOWED_EMAIL_DOMAIN}`} autoComplete="email" className="h-11" required />
+              <p className="text-xs text-muted-foreground">Use an email at {domainsLabel(domains)}</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <PasswordInput id="password" name="password" placeholder="••••••••" minLength={8} maxLength={128} autoComplete="new-password" className="h-11" required />
               <p className="text-xs text-muted-foreground">At least 8 characters</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirm">Confirm password</Label>
+              <PasswordInput id="confirm" name="confirm" placeholder="••••••••" minLength={8} maxLength={128} autoComplete="new-password" className="h-11" required />
             </div>
             {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
             <Button type="submit" className="w-full h-11" disabled={loading}>

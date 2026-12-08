@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { hasConvexDeployment } from "@/auth/convexClient";
 import { OAUTH_CALLBACK_PATH } from "@/auth/oauthReturn";
@@ -65,6 +66,11 @@ import { AgentApptPage } from "@/pages/AgentApptPage";
 import { EmailsPage } from "@/pages/EmailsPage";
 import { NetSheetPage } from "@/pages/NetSheetPage";
 import { SignaturePage } from "@/pages/SignaturePage";
+import { JoinPage } from "@/pages/JoinPage";
+import { Skeleton } from "@/components/hub/FormState";
+
+// The admin panel (src/admin/): its own layout and sidebar, loaded only when an admin opens it.
+const AdminPanel = lazy(() => import("@/admin/AdminPanel"));
 
 function RootRoute() {
   const { isAuthenticated, isLoading } = useSession();
@@ -77,6 +83,8 @@ export function AuthenticatedRoutes() {
     <Routes>
       <Route element={<PublicLayout />}>
         <Route path="/" element={<RootRoute />} />
+        {/* Invite / new-password email link: choose a password, then signed in (works signed in or out). */}
+        <Route path="/join/:token" element={<JoinPage />} />
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -102,6 +110,10 @@ export function AuthenticatedRoutes() {
       <Route path={OAUTH_CALLBACK_PATH} element={hasConvexDeployment ? <ViktorOAuthCallbackPage /> : <Navigate to="/login" replace />} />
 
       <Route element={<ProtectedRoute />}>
+        <Route
+          path="/admin-panel/*"
+          element={<Suspense fallback={<main className="mx-auto max-w-6xl px-4 py-8"><Skeleton label="Loading the admin panel" /></main>}><AdminPanel /></Suspense>}
+        />
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Navigate to="/home" replace />} />
           <Route path="/home" element={<HomePage />} />

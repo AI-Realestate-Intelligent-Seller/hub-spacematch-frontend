@@ -1,0 +1,212 @@
+// First visit after joining (invite link or sign-up + email code):
+//   1. "Your details" (name, cell, title, license, bio, photo): required once, can't be dismissed.
+//   2. Connect Google Drive (optional): their Agent Videos folder is created when they connect.
+//   3. Home + the Hub tour (HubTour), until they finish or skip it.
+// People already on the Hub were marked done by migration 0031, so they never see this.
+import { Camera, Check, FolderPlus, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { SIGNED_IN_HOME, useSession } from "@/auth/session";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { authErrorMessage, usersApi } from "@/lib/authApi";
+import { driveApi } from "@/lib/driveApi";
+import { HubTour } from "./HubTour";
+
+type Step = "details" | "drive";
+
+export function OnboardingFlow() {
+  const { user, refresh } = useSession();
+  const path = useLocation().pathname;
+  const [params, setParams] = useSearchParams();
+  const [step, setStep] = useState<Step | null>(null);
+
+  // Back from Google's consent screen (connected from step 2).
+  useEffect(() => {
+    const drive = params.get("drive");
+    if (!drive || path !== SIGNED_IN_HOME) return;
+    if (drive === "connected") toast.success("Google Drive connected. Your Agent Videos folder is ready.");
+    else if (drive === "failed") toast.error("Couldn't connect Google Drive. You can try again from Profile & settings.");
+    params.delete("drive");
+    setParams(params, { replace: true });
+  }, [params, path, setParams]);
+
+  useEffect(() => {
+    if (user && !user.onboardedAt && step === null) setStep("details");
+  }, [user, step]);
+
+  if (!user) return null;
+  if (step) {
+    return (
+      <Dialog open>
+        <DialogContent
+          showCloseButton={false}
+          onEscapeKeyDown={e => e.preventDefault()}
+          onInteractOutside={e => e.preventDefault()}
+          className="max-h-[92svh] overflow-y-auto border-0 p-0 sm:max-w-lg"
+          data-testid="onboarding"
+        >
+          <div className="rounded-t-lg bg-[#0A0A0A] px-6 pb-5 pt-6 text-white">
+            <div className="text-[11px] font-bold tracking-[0.25em] text-[#D9BC8C]">WELCOME TO SPACEMATCH</div>
+            <DialogTitle className="mt-2 font-['Playfair_Display'] text-2xl font-bold">
+              {step === "details" ? "Tell us about you" : "Connect Google Drive"}
+            </DialogTitle>
+            <DialogDescription className="mt-1 text-sm text-white/70">
+              {step === "details"
+                ? "This shows on your business card, CMAs, mailers and your Why SpaceMatch page."
+                : "We'll make your own Agent Videos folder so the team can edit your reels."}
+            </DialogDescription>
+            <StepDots step={step} />
+          </div>
+          {step === "details" ? (
+            <DetailsStep onDone={async () => {
+              await refresh();
+              const drive = await driveApi.personalStatus().catch(() => null);
+              setStep(drive?.configured && !drive.connected ? "drive" : null);
+            }} />
+          ) : (
+            <DriveStep onSkip={() => setStep(null)} />
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+  return user.onboardedAt && !user.tourCompletedAt && path === SIGNED_IN_HOME ? <HubTour /> : null;
+}
+
+function StepDots({ step }: { step: Step }) {
+  return (
+    <div className="mt-4 flex items-center gap-2 text-xs text-white/60">
+      {(["details", "drive"] as const).map((s, i) => (
+        <span key={s} className="flex items-center gap-2">
+          <span className={`h-1.5 rounded-full ${s === step ? "w-8 bg-[#D9BC8C]" : "w-4 bg-white/25"}`} />
+          {i === 0 && <span className="sr-only">Step {step === "details" ? 1 : 2} of 2</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({
+    name: user?.name ?? "",
+    phone: user?.phone ?? "",
+    title: user?.title ?? "",
+    licenseNo: user?.licenseNo ?? "",
+    bio: user?.bio ?? "",
+  });
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (form.name.trim().split(/\s+/).length < 2) return setError("Add your first and last name.");
+    if (form.phone.replace(/\D/g, "").length < 10) return setError("Add your cell number (10 digits).");
+    setSaving(true);
+    try {
+      if (photo) await usersApi.uploadCmaHeadshot(photo);
+      await usersApi.completeOnboarding({
+        name: form.name, phone: form.phone, title: form.title || null, licenseNo: form.licenseNo || null, bio: form.bio || null,
+      });
+      navigate(SIGNED_IN_HOME, { replace: true });
+      await onDone();
+    } catch (err) {
+      setError(authErrorMessage(err, "Couldn't save your details. Please try again."));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-4 px-6 pb-6 pt-5">
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#F4ECDE] text-[#9C7434] ring-2 ring-[#D9BC8C]"
+          aria-label="Add a headshot"
+        >
+          {preview ? <img src={preview} alt="" className="size-full object-cover" /> : <Camera className="size-6" />}
+        </button>
+        <div className="text-sm">
+          <div className="font-semibold">Headshot <span className="font-normal text-muted-foreground">(optional)</span></div>
+          <div className="text-muted-foreground">JPEG, PNG or WebP, up to 3 MB.</div>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={e => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            if (f.size > 3 * 1024 * 1024) return setError("Choose a photo up to 3 MB.");
+            setError("");
+            setPhoto(f);
+            setPreview(URL.createObjectURL(f));
+          }}
+        />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="ob-name">Full name</Label>
+          <Input id="ob-name" value={form.name} onChange={set("name")} autoComplete="name" maxLength={120} required className="h-11" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="ob-phone">Cell phone</Label>
+          <Input id="ob-phone" value={form.phone} onChange={set("phone")} type="tel" autoComplete="tel" maxLength={40} placeholder="(312) 555-0123" required className="h-11" />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="ob-title">Title <span className="font-normal text-muted-foreground">(optional)</span></Label>
+          <Input id="ob-title" value={form.title} onChange={set("title")} maxLength={120} placeholder="Real Estate Broker" className="h-11" />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="ob-lic">License number <span className="font-normal text-muted-foreground">(optional)</span></Label>
+          <Input id="ob-lic" value={form.licenseNo} onChange={set("licenseNo")} maxLength={60} className="h-11" />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="ob-bio">Short bio <span className="font-normal text-muted-foreground">(optional)</span></Label>
+          <Textarea id="ob-bio" value={form.bio} onChange={set("bio")} maxLength={1500} rows={3} placeholder="A few lines about you and the neighborhoods you work." />
+        </div>
+      </div>
+      {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{error}</p>}
+      <Button type="submit" disabled={saving} className="h-11 w-full bg-[#9C7434] text-white hover:bg-[#7f5e29]">
+        {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+        {saving ? "Saving…" : "Save and continue"}
+      </Button>
+    </form>
+  );
+}
+
+function DriveStep({ onSkip }: { onSkip: () => void }) {
+  return (
+    <div className="space-y-4 px-6 pb-6 pt-5">
+      <div className="flex gap-3 rounded-xl bg-[#F7F5F1] p-4 text-sm">
+        <FolderPlus className="mt-0.5 size-5 shrink-0 text-[#9C7434]" />
+        <p>
+          Sign in with Google and we'll create <b>your Agent Videos folder</b> in the SpaceMatch Drive and share it with you.
+          Drop your clips there and the team turns them into reels.
+        </p>
+      </div>
+      <Button asChild className="h-11 w-full bg-[#9C7434] text-white hover:bg-[#7f5e29]">
+        <a href={driveApi.connectUrl("agent", SIGNED_IN_HOME)} data-testid="onboarding-connect-drive">Connect Google Drive</a>
+      </Button>
+      <Button type="button" variant="ghost" className="h-11 w-full" onClick={onSkip}>
+        Skip for now
+      </Button>
+      <p className="text-center text-xs text-muted-foreground">You can connect later from Profile & settings.</p>
+    </div>
+  );
+}
