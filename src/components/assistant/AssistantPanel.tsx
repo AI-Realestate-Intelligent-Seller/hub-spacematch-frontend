@@ -12,7 +12,7 @@
 // and links (open a page, copy, text, email). Actions (header menu + the welcome screen) start a guided flow.
 // Files (paperclip, Kohda only): any file uploads straight to storage as it's picked (POST /assistant/uploads); the
 // question then carries only its id, and Kohda hands that id to the feature that needs it (Reel, headshot, CMA, …).
-import { ArrowDownRight, ArrowRight, ArrowUp, CalendarDays, ClipboardList, Copy, ExternalLink, Film, FileText, Inbox, LayoutGrid, ListTodo, Mail, MessageSquare, Check, Calculator, Lightbulb, UserRound, File as FileGeneric, FileAudio, FileImage, FileVideo, HardDrive, History, Loader2, Mic, Monitor, Paperclip, ShieldCheck, Plus, Sparkles, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUp, CalendarDays, ClipboardList, Copy, ExternalLink, Film, FileText, Inbox, LayoutGrid, ListTodo, Mail, MessageSquare, Check, Calculator, Lightbulb, Maximize2, Minimize2, Minus, UserRound, File as FileGeneric, FileAudio, FileImage, FileVideo, HardDrive, History, Loader2, Mic, Monitor, Paperclip, ShieldCheck, Plus, Sparkles, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { driveResultToast } from "../hub/DriveCards";
@@ -31,6 +31,15 @@ const SPEAK_KEY = "hub-assistant-speak";
 /** Once per browser session: the spoken hello, and the launcher's greeting bubble. */
 const INTRO_KEY = "hub-assistant-intro";
 const TEASER_KEY = "hub-assistant-teaser";
+const GREETINGS = 4;
+function greeting(index: number, first: string | undefined, name: string) {
+  return [
+    `${first ? `Hi ${first}! ` : "Hi! "}I'm ${name}. Tap to talk to me.`,
+    "Need a CMA, a Reel or a form sent? Just ask me.",
+    "New here? Ask me for a walkthrough of the Hub.",
+    "I can write PDFs, email forms and look things up for you.",
+  ][index % GREETINGS]!;
+}
 /** An empty WAV: played on a tap so phones allow the answer's audio to play later (autoplay rules). */
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 /** After the last finished sentence, this much quiet sends the spoken question. */
@@ -260,7 +269,9 @@ export function AssistantPanel() {
   // ---- Voice ----
   // Read answers aloud unless they've turned it off.
   const [speakAll, setSpeakAll] = useState(() => localStorage.getItem(SPEAK_KEY) !== "0");
-  const [teaser, setTeaser] = useState(false);
+  const [teaser, setTeaser] = useState<number | null>(null); // which greeting the launcher bubble shows
+  // normal | max (big window) | min (just the header bar; the chat keeps going underneath).
+  const [size, setSize] = useState<"normal" | "max" | "min">("normal");
   // What was typed before the mic started: speech is added after it, and nothing is sent until they tap send.
   const micPrefix = useRef("");
   const [speakingAt, setSpeakingAt] = useState<number | null>(null); // index of the answer being read
@@ -374,13 +385,20 @@ export function AssistantPanel() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // The launcher greets them a few seconds after the page loads, once a session, until they open the chat or dismiss it.
+  // The launcher keeps inviting them: a greeting bubble pops up a few seconds in, then a new one every 45 seconds
+  // (each stays 9 seconds), until they open the chat or dismiss the bubble this session. The launcher itself
+  // keeps a gentle bounce (CSS).
   const canGreet = !!status?.enabled && !open;
   useEffect(() => {
     if (!canGreet || sessionStorage.getItem(TEASER_KEY)) return;
-    const timer = window.setTimeout(() => setTeaser(true), 2500);
-    return () => window.clearTimeout(timer);
+    let n = 0;
+    let hide = 0;
+    const pop = () => { setTeaser(n++ % GREETINGS); window.clearTimeout(hide); hide = window.setTimeout(() => setTeaser(null), 9000); };
+    const first = window.setTimeout(pop, 2500);
+    const every = window.setInterval(pop, 45000);
+    return () => { window.clearTimeout(first); window.clearInterval(every); window.clearTimeout(hide); setTeaser(null); };
   }, [canGreet]);
+
 
   if (!status?.enabled) return null;
   const name = status.name;
@@ -455,6 +473,9 @@ export function AssistantPanel() {
       setThread(next);
       localStorage.setItem(THREAD_KEY, next._id);
       const reply = next.messages.at(-1);
+      // "Give me a walkthrough": Kohda answers with a button to /home?tour=1, and the tour starts right away.
+      const tour = reply?.role === "assistant" ? reply.buttons?.find(b => b.kind === "open" && b.value.startsWith("/home?tour=1")) : undefined;
+      if (tour) { setOpen(false); navigate(tour.value); }
       if (status?.voice && (spoken || speakAll) && reply?.role === "assistant" && reply.text.trim()) void readAloud(next.messages.length - 1, reply.text);
     } catch (error) {
       setText(q);
@@ -499,7 +520,8 @@ export function AssistantPanel() {
 
   /** Opening from the launcher: the first time this session, Kohda says hello (the tap allows the audio). */
   function openChat() {
-    setTeaser(false);
+    setTeaser(null);
+    setSize(value => (value === "min" ? "normal" : value));
     sessionStorage.setItem(TEASER_KEY, "1");
     setOpen(true);
     if (!status?.voice || !speakAll || sessionStorage.getItem(INTRO_KEY)) return;
@@ -565,12 +587,12 @@ export function AssistantPanel() {
     <>
       {!open && !NO_BUTTON.some(route => route.test(path)) && (
         <>
-          {teaser && (
+          {teaser !== null && (
             <div className="kohda-teaser print:hidden" role="status">
               <button type="button" onClick={openChat} className="kohda-teaser-text">
-                {user?.name?.trim() ? `Hi ${user.name.trim().split(/\s+/)[0]}! ` : "Hi! "}I'm {name}. Tap to talk to me.
+                {greeting(teaser, user?.name?.trim().split(/\s+/)[0], name)}
               </button>
-              <button type="button" onClick={() => { setTeaser(false); sessionStorage.setItem(TEASER_KEY, "1"); }} className="kohda-teaser-close" aria-label="Dismiss"><X className="size-3.5" /></button>
+              <button type="button" onClick={() => { setTeaser(null); sessionStorage.setItem(TEASER_KEY, "1"); }} className="kohda-teaser-close" aria-label="Dismiss"><X className="size-3.5" /></button>
             </div>
           )}
           <button ref={launcherRef} type="button" onClick={openChat} className="kohda-launcher kohda-launcher-pop print:hidden"
@@ -582,10 +604,10 @@ export function AssistantPanel() {
       )}
 
       {open && (
-        <div role="dialog" aria-label={`Chat with ${name}`} className="kohda-panel print:hidden">
+        <div role="dialog" aria-label={`Chat with ${name}`} className="kohda-panel print:hidden" data-size={size}>
           <header className="kohda-header">
             <span className="kohda-brand-icon" aria-hidden="true"><Sparkles className="size-5" /></span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1" onClick={() => size === "min" && setSize("normal")}>
               <div className="kohda-name">{name}</div>
               <div className="kohda-subtitle">Hub assistant</div>
             </div>
@@ -609,6 +631,16 @@ export function AssistantPanel() {
               <button type="button" onClick={toggleSpeakAll} className="kohda-header-button" aria-pressed={speakAll}
                 aria-label="Read every answer aloud" title="Read every answer aloud">
                 {speakAll ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+              </button>
+            )}
+            <button type="button" onClick={() => setSize(value => (value === "min" ? "normal" : "min"))} className="kohda-header-button"
+              aria-label={size === "min" ? "Restore chat" : "Minimize chat"} title={size === "min" ? "Restore" : "Minimize"}>
+              {size === "min" ? <Maximize2 className="size-4" /> : <Minus className="size-4" />}
+            </button>
+            {size !== "min" && (
+              <button type="button" onClick={() => setSize(value => (value === "max" ? "normal" : "max"))} className="kohda-header-button kohda-max-button"
+                aria-label={size === "max" ? "Smaller window" : "Maximize chat"} title={size === "max" ? "Smaller window" : "Maximize"}>
+                {size === "max" ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
               </button>
             )}
             <button ref={closeRef} type="button" onClick={() => setOpen(false)} className="kohda-header-button" aria-label="Close chat" title="Close chat">

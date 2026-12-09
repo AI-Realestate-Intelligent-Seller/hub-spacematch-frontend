@@ -459,3 +459,48 @@
 @media (prefers-reduced-motion: reduce) {
   .kohda-launcher-pop, .kohda-teaser { animation: none; }
 }
+
+/* Keeps drawing the eye: after the pop and pulses, a small bounce every 20 seconds. */
+.kohda-launcher-pop {
+  animation: kohda-pop 520ms cubic-bezier(.2, 1.4, .4, 1) both, kohda-pulse 2.4s ease-out 1.2s 3, kohda-nudge 20s ease-in-out 9s infinite;
+}
+
+@keyframes kohda-nudge {
+  0%, 6%, 100% { transform: translateY(0) scale(1); }
+  1.5% { transform: translateY(-.55rem) scale(1.06); }
+  3% { transform: translateY(0) scale(.98); }
+  4.5% { transform: translateY(-.25rem) scale(1.02); }
+}
+
+/* Window sizes: max fills most of the screen (desktop); min leaves just the header bar. */
+@media (min-width: 640px) {
+  .kohda-panel[data-size="max"] {
+    inset: 1.25rem;
+    width: auto;
+    height: auto;
+    max-width: 72rem;
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .kohda-max-button { display: none; }
+}
+
+.kohda-panel[data-size="min"] {
+  inset: auto 1rem calc(5rem + env(safe-area-inset-bottom)) auto;
+  width: min(20rem, calc(100vw - 2rem));
+  height: auto;
+}
+
+.kohda-panel[data-size="min"] > :not(.kohda-header) { display: none; }
+.kohda-panel[data-size="min"] .kohda-header { cursor: pointer; }
+.kohda-panel[data-size="min"] .kohda-actions { display: none; }
+
+@media (min-width: 640px) {
+  .kohda-panel[data-size="min"] { inset: auto 1.25rem 1.25rem auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kohda-launcher-pop { animation: none; }
+}

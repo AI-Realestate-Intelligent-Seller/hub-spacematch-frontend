@@ -75,6 +75,10 @@ export function OnboardingFlow() {
       </Dialog>
     );
   }
+  // ?tour=1 on Home replays the tour any time (Kohda's "give me a walkthrough" opens /home?tour=1).
+  if (path === SIGNED_IN_HOME && params.get("tour") === "1") {
+    return <HubTour onDone={() => setParams(p => { p.delete("tour"); return p; }, { replace: true })} />;
+  }
   return user.onboardedAt && !user.tourCompletedAt && path === SIGNED_IN_HOME ? <HubTour /> : null;
 }
 

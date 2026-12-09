@@ -57,7 +57,8 @@ function findTarget(name: string): HTMLElement | null {
   }) ?? null;
 }
 
-export function HubTour() {
+/** onDone: a replay (asked for from Kohda or ?tour=1) just closes; the first-run tour is saved as done. */
+export function HubTour({ onDone }: { onDone?: () => void } = {}) {
   const { refresh } = useSession();
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
@@ -83,6 +84,7 @@ export function HubTour() {
 
   const finish = useCallback(async () => {
     if (closing) return;
+    if (onDone) { onDone(); return; }
     setClosing(true);
     try {
       await usersApi.finishTour();
@@ -90,7 +92,7 @@ export function HubTour() {
       // Not saved (offline): it shows again next time, which is fine.
     }
     await refresh();
-  }, [closing, refresh]);
+  }, [closing, refresh, onDone]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
