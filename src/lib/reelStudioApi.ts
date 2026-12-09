@@ -457,28 +457,8 @@ function putPart(url: string, body: Blob, progress: (bytes: number) => void) {
   });
 }
 
-export async function uploadReelClip(
-  file: File,
-  as?: string,
-  progress: (bytes: number) => void = () => {},
-) {
-  const { id, urls, chunkSize } = await send<{
-    id: string;
-    urls: string[];
-    chunkSize: number;
-  }>(
-    "/assets",
-    {
-      // Audio is accepted for "My voice" recordings; anything else is treated as a video clip.
-      as,
-      name: file.name,
-      mimeType: /^(video|audio)\/|^image\/(jpeg|png|webp)$/.test(file.type)
-        ? file.type
-        : "video/mp4",
-      size: file.size,
-    },
-    false,
-  );
+/** PUTs a file to its signed part URLs, three parts at a time, retrying each part up to 3 times. */
+export async function uploadInParts(file: Blob, urls: string[], chunkSize: number, progress: (bytes: number) => void = () => {}) {
   let index = 0;
   let failure: unknown;
   const loaded = urls.map(() => 0);
@@ -508,5 +488,30 @@ export async function uploadReelClip(
   }
   await Promise.all([worker(), worker(), worker()]);
   if (failure) throw failure;
+}
+
+export async function uploadReelClip(
+  file: File,
+  as?: string,
+  progress: (bytes: number) => void = () => {},
+) {
+  const { id, urls, chunkSize } = await send<{
+    id: string;
+    urls: string[];
+    chunkSize: number;
+  }>(
+    "/assets",
+    {
+      // Audio is accepted for "My voice" recordings; anything else is treated as a video clip.
+      as,
+      name: file.name,
+      mimeType: /^(video|audio)\/|^image\/(jpeg|png|webp)$/.test(file.type)
+        ? file.type
+        : "video/mp4",
+      size: file.size,
+    },
+    false,
+  );
+  await uploadInParts(file, urls, chunkSize, progress);
   return send<ReelClip>(`/assets/${encodeURIComponent(id)}/complete`, { as });
 }

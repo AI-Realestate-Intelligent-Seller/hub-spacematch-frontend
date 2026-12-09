@@ -75,19 +75,19 @@ function loadPicker(): Promise<void> {
   return pickerLoaded;
 }
 
-/** Opens Google's picker on the agent's own Drive (videos only); resolves with the picked files (empty if closed). */
-export async function pickFromMyDrive(): Promise<PickerDoc[]> {
+/** Opens Google's picker on the agent's own Drive (videos only, or any file with anyFile); resolves with the picked files (empty if closed). */
+export async function pickFromMyDrive(opts: { anyFile?: boolean; title?: string } = {}): Promise<PickerDoc[]> {
   const [cfg] = await Promise.all([driveApi.picker(), loadPicker()]);
   const g = window.google!.picker;
   return new Promise(resolve => {
-    const view = new g.DocsView(g.ViewId.DOCS_VIDEOS).setIncludeFolders(true).setSelectFolderEnabled(false);
+    const view = new g.DocsView(opts.anyFile ? g.ViewId.DOCS : g.ViewId.DOCS_VIDEOS).setIncludeFolders(true).setSelectFolderEnabled(false);
     const picker = new g.PickerBuilder()
       .addView(view)
       .enableFeature(g.Feature.MULTISELECT_ENABLED)
       .setOAuthToken(cfg.accessToken)
       .setDeveloperKey(cfg.apiKey)
       .setAppId(cfg.appId)
-      .setTitle("Choose videos to add to your SpaceMatch folder")
+      .setTitle(opts.title ?? "Choose videos to add to your SpaceMatch folder")
       .setCallback((data: { action: string; docs?: PickerDoc[] }) => {
         if (data.action === g.Action.PICKED) resolve(data.docs ?? []);
         else if (data.action === g.Action.CANCEL) resolve([]);

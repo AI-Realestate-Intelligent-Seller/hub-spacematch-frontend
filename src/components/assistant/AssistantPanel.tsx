@@ -4,17 +4,20 @@
 // Hidden until the server has an Anthropic key, and in an admin "View as" tab (asking is a write).
 // Voice (when the ElevenLabs key is set): the mic sends a spoken question when you pause; answers to spoken questions
 // are read aloud, and the speaker toggle reads every answer.
-// Files (paperclip, Kohda only): videos, photos and audio upload straight to Reel Studio's storage as they're picked;
-// the question then carries only their ids, so Kohda can make a Reel or set up My voice with them.
-import { ArrowDownRight, ArrowRight, ArrowUp, CalendarDays, ClipboardList, Inbox, ListTodo, Check, FileAudio, FileImage, FileVideo, History, Loader2, Mic, Paperclip, ShieldCheck, Plus, Sparkles, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
+// Buttons (Kohda's show_buttons): choices under a reply (tap = send it as the next message, only on the latest reply)
+// and links (open a page, copy, text, email). Actions (header menu + the welcome screen) start a guided flow.
+// Files (paperclip, Kohda only): any file uploads straight to storage as it's picked (POST /assistant/uploads); the
+// question then carries only its id, and Kohda hands that id to the feature that needs it (Reel, headshot, CMA, …).
+import { ArrowDownRight, ArrowRight, ArrowUp, CalendarDays, ClipboardList, Copy, ExternalLink, Film, FileText, Inbox, LayoutGrid, ListTodo, Mail, MessageSquare, Check, Calculator, Lightbulb, UserRound, File as FileGeneric, FileAudio, FileImage, FileVideo, HardDrive, History, Loader2, Mic, Monitor, Paperclip, ShieldCheck, Plus, Sparkles, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { driveResultToast } from "../hub/DriveCards";
+import { driveApi, pickFromMyDrive } from "../../lib/driveApi";
 import { toast } from "sonner";
 import { useCurrentUser } from "../../auth/session";
 import { ApiError } from "../../lib/api";
 import { useApiData } from "../../lib/apiData";
-import { assistantApi, type AssistantThread, type Attachment, type ChatFile, type ChatItem, type PendingAction } from "../../lib/assistantApi";
-import { uploadReelClip } from "../../lib/reelStudioApi";
+import { assistantApi, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type PendingAction } from "../../lib/assistantApi";
 import { useRealtimeTranscription } from "../../lib/viktor-speech/useRealtimeTranscription";
 import { isViewingAs } from "../../lib/viewAs";
 import "./assistant-panel.css";
@@ -27,14 +30,15 @@ const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQ
 const SEND_AFTER_MS = 1600;
 /** Pages with their own bottom bar or floating controls: no floating button there. */
 const NO_BUTTON = [/^\/reels(\/|$)/, /^\/why(\/|$)/, /^\/listings\/[^/]+\/cma(\/|$)/];
-/** What Reel Studio accepts (the backend checks too). */
-const ACCEPT = "video/*,audio/*,image/jpeg,image/png,image/webp";
 const MAX_FILES = 10;
 
-type Upload = { key: string; file: File; sent: number; asset?: Attachment; error?: string };
+/** size 0 = from Google Drive (copied by the server, no progress to show). */
+type Upload = { key: string; name: string; size: number; sent: number; asset?: Attachment; error?: string };
+/** Set before going to Google to connect Drive from the chat, so the chat reopens on the way back. */
+const DRIVE_RETURN_KEY = "hub-assistant-drive";
 
 function FileIcon({ mimeType, className }: { mimeType: string; className?: string }) {
-  const Icon = mimeType.startsWith("image/") ? FileImage : mimeType.startsWith("audio/") ? FileAudio : FileVideo;
+  const Icon = mimeType.startsWith("image/") ? FileImage : mimeType.startsWith("audio/") ? FileAudio : mimeType.startsWith("video/") ? FileVideo : FileGeneric;
   return <Icon className={className} />;
 }
 
@@ -51,21 +55,48 @@ function FileChips({ files }: { files: ChatFile[] }) {
   );
 }
 
-const TODAY = { label: "Today’s priorities", prompt: "What's on my plate today?", icon: ListTodo };
-const SUGGESTIONS = {
-  agent: [
-    TODAY,
-    { label: "Upcoming appointments", prompt: "Do I have any appointments coming up?", icon: CalendarDays },
-    { label: "CMA requests", prompt: "Where are my CMA requests at?", icon: ClipboardList },
-    { label: "New inbox forms", prompt: "Any new forms in my inbox?", icon: Inbox },
-  ],
-  staff: [
-    { label: "Leads needing attention", prompt: "Which leads need someone right now?", icon: ListTodo },
-    { label: "Lead Desk queue", prompt: "What's waiting on the Lead Desk?", icon: ClipboardList },
-    TODAY,
-    { label: "New inbox forms", prompt: "Any new forms in the inbox?", icon: Inbox },
-  ],
+type Action = { label: string; prompt: string; icon: typeof ListTodo };
+const TODAY: Action = { label: "Today’s priorities", prompt: "What's on my plate today?", icon: ListTodo };
+const REEL: Action = { label: "Make a Reel for a listing", prompt: "I want to make a Reel for one of my listings.", icon: Film };
+const FORM: Action = { label: "Send a form", prompt: "I want to send a form.", icon: FileText };
+const REQUEST_CMA: Action = { label: "Request a CMA", prompt: "I want to request a CMA for a client's home.", icon: Calculator };
+const CMA_STATUS: Action = { label: "CMA requests", prompt: "Where are my CMA requests at?", icon: ClipboardList };
+const APPOINTMENTS: Action = { label: "Upcoming appointments", prompt: "Do I have any appointments coming up?", icon: CalendarDays };
+const PROFILE: Action = { label: "Update my profile", prompt: "I want to update my profile.", icon: UserRound };
+const FEEDBACK: Action = { label: "Report a bug or idea", prompt: "I want to report a bug or share an idea for the Hub.", icon: Lightbulb };
+const CONNECT_DRIVE: Action = { label: "Connect Google Drive", prompt: "I want to connect my Google Drive.", icon: HardDrive };
+const LEADS: Action = { label: "Leads needing attention", prompt: "Which leads need someone right now?", icon: ListTodo };
+const DESK: Action = { label: "Lead Desk queue", prompt: "What's waiting on the Lead Desk?", icon: ClipboardList };
+/** welcome: the quick actions on an empty chat. all: the header's Actions menu (any time). */
+const ACTIONS: Record<"agent" | "staff", { welcome: Action[]; all: Action[] }> = {
+  agent: {
+    welcome: [TODAY, REEL, FORM, REQUEST_CMA, CMA_STATUS, { label: "New inbox forms", prompt: "Any new forms in my inbox?", icon: Inbox }],
+    all: [TODAY, REEL, FORM, REQUEST_CMA, CMA_STATUS, APPOINTMENTS, { label: "New inbox forms", prompt: "Any new forms in my inbox?", icon: Inbox }, PROFILE, CONNECT_DRIVE, FEEDBACK],
+  },
+  staff: {
+    welcome: [LEADS, DESK, TODAY, REEL, FORM, { label: "New inbox forms", prompt: "Any new forms in the inbox?", icon: Inbox }],
+    all: [LEADS, DESK, TODAY, REEL, FORM, REQUEST_CMA, CMA_STATUS, { label: "New inbox forms", prompt: "Any new forms in the inbox?", icon: Inbox }, PROFILE, CONNECT_DRIVE, FEEDBACK],
+  },
 };
+
+const BUTTON_ICON = { reply: ArrowRight, open: ExternalLink, copy: Copy, text: MessageSquare, email: Mail } as const;
+
+function Buttons({ buttons, canReply, onButton }: { buttons: ChatButton[]; canReply: boolean; onButton: (button: ChatButton) => void }) {
+  const shown = canReply ? buttons : buttons.filter(b => b.kind !== "reply");
+  if (!shown.length) return null;
+  return (
+    <div className="kohda-buttons">
+      {shown.map((button, index) => {
+        const Icon = BUTTON_ICON[button.kind];
+        return (
+          <button key={index} type="button" data-kind={button.kind} onClick={() => onButton(button)}>
+            <span>{button.label}</span><Icon className="size-3.5" aria-hidden="true" />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /** **bold** inside a line. */
 function inline(text: string): ReactNode[] {
@@ -105,10 +136,15 @@ function Formatted({ text }: { text: string }) {
       : <p key={blocks.length}>{inline(line)}</p>);
   }
   flush();
-  return <div className="kohda-formatted">{blocks}</div>;
+  if (blocks.length === 0) return null;
+  return (
+    <div className="kohda-message kohda-message-assistant">
+      <div className="kohda-formatted">{blocks}</div>
+    </div>
+  );
 }
 
-function Bubble({ item, onSpeak, speaking }: { item: ChatItem; onSpeak?: () => void; speaking?: boolean }) {
+function Bubble({ item, onSpeak, speaking, canReply = false, onButton }: { item: ChatItem; onSpeak?: () => void; speaking?: boolean; canReply?: boolean; onButton?: (button: ChatButton) => void }) {
   if (item.role === "user") {
     return (
       <div className="kohda-message kohda-message-user">
@@ -126,7 +162,8 @@ function Bubble({ item, onSpeak, speaking }: { item: ChatItem; onSpeak?: () => v
             {item.steps.map(step => <span key={step} className="kohda-step">{step}</span>)}
           </div>
         )}
-        <div className="kohda-message kohda-message-assistant"><Formatted text={item.text} /></div>
+        <Formatted text={item.text} />
+        {item.buttons && onButton && <Buttons buttons={item.buttons} canReply={canReply} onButton={onButton} />}
         {onSpeak && (
           <button type="button" onClick={onSpeak} className="kohda-read">
             {speaking ? <><Square className="size-3" />Stop</> : <><Volume2 className="size-3" />Read aloud</>}
@@ -176,11 +213,35 @@ export function AssistantPanel() {
   const path = useLocation().pathname;
   const { data: status, reload: reloadStatus } = useApiData(user && !viewing ? "assistant:status" : null, assistantApi.status);
   const [open, setOpen] = useState(false);
+  // Their own Google Drive (Settings › App connections): the paperclip's "From Google Drive".
+  const { data: drive } = useApiData(open && status?.files ? "drive:personal" : null, driveApi.personalStatus);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   const [thread, setThread] = useState<AssistantThread | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [menu, setMenu] = useState<"actions" | "attach" | null>(null);
+  const showActions = menu === "actions";
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  // The Actions and attach menus close on a tap outside them or Escape.
+  useEffect(() => {
+    if (!menu) return;
+    const outside = (event: PointerEvent) => { if (!(event.target as Element | null)?.closest(".kohda-actions, .kohda-attach")) setMenu(null); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.stopPropagation(); setMenu(null); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape, true);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape, true); };
+  }, [menu]);
+  // Back from Google after "Connect Google Drive" in the chat: reopen the chat where it was.
+  const driveResult = params.get("drive");
+  useEffect(() => {
+    if (!driveResult || sessionStorage.getItem(DRIVE_RETURN_KEY) === null) return;
+    sessionStorage.removeItem(DRIVE_RETURN_KEY);
+    driveResultToast(driveResult, params.get("reason"));
+    setParams(p => { p.delete("drive"); p.delete("reason"); return p; }, { replace: true });
+    setOpen(true);
+  }, [driveResult, params, setParams]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState<{ text: string; files: ChatFile[] } | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
@@ -305,6 +366,7 @@ export function AssistantPanel() {
   const left = Math.max(0, status.dailyLimit - status.usedToday);
 
   const uploading = uploads.some(u => !u.asset && !u.error);
+  const canAttach = !pending && left > 0 && mic === "idle" && uploads.length < MAX_FILES;
   const ready = uploads.flatMap(u => (u.asset ? [u.asset] : []));
 
   function patchUpload(key: string, patch: Partial<Upload>) {
@@ -316,12 +378,40 @@ export function AssistantPanel() {
     if (list && list.length > picked.length) toast.error(`Attach up to ${MAX_FILES} files at a time.`);
     for (const file of picked) {
       const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      setUploads(prev => [...prev, { key, file, sent: 0 }]);
-      uploadReelClip(file, undefined, sent => patchUpload(key, { sent }))
-        .then(clip => patchUpload(key, { asset: { id: clip.id, name: clip.name, mimeType: clip.mimeType, size: clip.size } }))
+      setUploads(prev => [...prev, { key, name: file.name, size: file.size, sent: 0 }]);
+      assistantApi.upload(file, sent => patchUpload(key, { sent }))
+        .then(asset => patchUpload(key, { asset }))
         .catch(error => patchUpload(key, { error: error instanceof Error ? error.message : "Upload failed." }));
     }
     if (fileInput.current) fileInput.current.value = "";
+  }
+
+  /** Google sign-in for the person's own Drive; comes back to this page and reopens the chat. */
+  function connectDrive() {
+    sessionStorage.setItem(DRIVE_RETURN_KEY, "1");
+    window.location.assign(driveApi.connectUrl("agent", path));
+  }
+
+  /** Google's picker on their own Drive (any file); the server copies the picked files in, like the paperclip. */
+  async function pickFromDrive() {
+    setMenu(null);
+    let docs;
+    try {
+      docs = (await pickFromMyDrive({ anyFile: true, title: `Choose files for ${name}` })).slice(0, Math.max(0, MAX_FILES - uploads.length));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't open Google Drive.");
+      return;
+    }
+    if (!docs.length) return;
+    const keys = docs.map(doc => `drive-${doc.id}-${Date.now()}`);
+    setUploads(prev => [...prev, ...docs.map((doc, i) => ({ key: keys[i]!, name: doc.name, size: 0, sent: 0 }))]);
+    try {
+      const assets = await assistantApi.fromDrive(docs.map(doc => doc.id));
+      keys.forEach((key, i) => patchUpload(key, assets[i] ? { asset: assets[i], name: assets[i]!.name } : { error: "Not copied." }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Couldn't bring the files in from Google Drive.";
+      keys.forEach(key => patchUpload(key, { error: message }));
+    }
   }
 
   async function ask(question: string, spoken = false) {
@@ -337,7 +427,7 @@ export function AssistantPanel() {
       setThread(next);
       localStorage.setItem(THREAD_KEY, next._id);
       const reply = next.messages.at(-1);
-      if (status?.voice && (spoken || speakAll) && reply?.role === "assistant" && reply.text) void readAloud(next.messages.length - 1, reply.text);
+      if (status?.voice && (spoken || speakAll) && reply?.role === "assistant" && reply.text.trim()) void readAloud(next.messages.length - 1, reply.text);
     } catch (error) {
       setText(q);
       toast.error(error instanceof ApiError ? error.message : `${name} couldn't answer just now. Try again.`);
@@ -359,7 +449,7 @@ export function AssistantPanel() {
       const next = choice === "confirm" ? await assistantApi.confirm(id) : await assistantApi.cancel(id);
       setThread(next);
       const reply = next.messages.at(-1);
-      if (choice === "confirm" && status?.voice && speakAll && reply?.role === "assistant" && reply.text) void readAloud(next.messages.length - 1, reply.text);
+      if (choice === "confirm" && status?.voice && speakAll && reply?.role === "assistant" && reply.text.trim()) void readAloud(next.messages.length - 1, reply.text);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : "Something went wrong. Check the result below.");
       assistantApi.thread(id).then(setThread).catch(() => {});
@@ -409,6 +499,27 @@ export function AssistantPanel() {
   }
 
   const messages = thread?.messages ?? [];
+  const actions = staff ? ACTIONS.staff : ACTIONS.agent;
+  const canAsk = left > 0 && !uploading && mic === "idle" && !pending && !deciding;
+
+  /** A button under a reply. Links leave the chat open, except a Hub page, which the chat makes way for. */
+  function pressButton(button: ChatButton) {
+    if (button.kind === "reply") { if (canAsk) void ask(button.value); return; }
+    if (button.kind === "open") {
+      if (button.value.startsWith("/api/v1/drive/connect")) { connectDrive(); return; }
+      if (button.value.startsWith("/")) { setOpen(false); navigate(button.value); }
+      else window.open(button.value, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (button.kind === "copy") {
+      void navigator.clipboard.writeText(button.value).then(() => toast.success("Copied"), () => toast.error("Couldn't copy. Select the text and copy it instead."));
+      return;
+    }
+    window.location.href = button.kind === "text"
+      ? `sms:?&body=${encodeURIComponent(button.value)}`
+      : `mailto:?subject=${encodeURIComponent(button.subject ?? "")}&body=${encodeURIComponent(button.value)}`;
+  }
+
   return (
     <>
       {!open && !NO_BUTTON.some(route => route.test(path)) && (
@@ -426,6 +537,22 @@ export function AssistantPanel() {
             <div className="min-w-0 flex-1">
               <div className="kohda-name">{name}</div>
               <div className="kohda-subtitle">Hub assistant</div>
+            </div>
+            <div className="kohda-actions">
+              <button type="button" onClick={() => setMenu(value => (value === "actions" ? null : "actions"))} className="kohda-header-button" aria-expanded={showActions}
+                aria-haspopup="menu" aria-label="Actions" title="Actions">
+                <LayoutGrid className="size-4" />
+              </button>
+              {showActions && (
+                <div role="menu" className="kohda-actions-menu">
+                  {actions.all.map(({ label, prompt, icon: Icon }) => (
+                    <button key={label} type="button" role="menuitem" disabled={!canAsk}
+                      onClick={() => { setMenu(null); setShowHistory(false); void ask(prompt); }}>
+                      <Icon className="size-4" aria-hidden="true" /><span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             {status.voice && (
               <button type="button" onClick={toggleSpeakAll} className="kohda-header-button" aria-pressed={speakAll}
@@ -471,8 +598,8 @@ export function AssistantPanel() {
                   <h2>{user?.name?.trim() ? `Hi, ${user.name.trim().split(/\s+/)[0]}` : `Ask ${name}`}</h2>
                   <p>What can I help you with today?</p>
                   <div className="kohda-suggestions">
-                    {(staff ? SUGGESTIONS.staff : SUGGESTIONS.agent).map(({ label, prompt, icon: Icon }) => (
-                      <button key={prompt} type="button" onClick={() => void ask(prompt)} disabled={left === 0 || uploading || mic !== "idle"}>
+                    {actions.welcome.map(({ label, prompt, icon: Icon }) => (
+                      <button key={prompt} type="button" onClick={() => void ask(prompt)} disabled={!canAsk}>
                         <span className="kohda-option-icon"><Icon className="size-4" /></span>
                         <ArrowDownRight className="kohda-option-arrow size-4" />
                         <span>{label}</span>
@@ -483,7 +610,8 @@ export function AssistantPanel() {
               )}
               {messages.map((message, index) => (
                 <Bubble key={index} item={message} speaking={speakingAt === index}
-                  onSpeak={status.voice && message.role === "assistant" && message.text ? () => { unlockAudio(); void readAloud(index, message.text); } : undefined} />
+                  canReply={index === messages.length - 1 && !pending && !thread?.pending.length && canAsk} onButton={pressButton}
+                  onSpeak={status.voice && message.role === "assistant" && message.text.trim() ? () => { unlockAudio(); void readAloud(index, message.text); } : undefined} />
               ))}
               {!pending && thread && thread.pending.length > 0 && (
                 <ConfirmCard actions={thread.pending} busy={deciding} onConfirm={() => void decide("confirm")} onCancel={() => void decide("cancel")} />
@@ -512,14 +640,14 @@ export function AssistantPanel() {
                 {uploads.length > 0 && (
                   <div className="kohda-uploads">
                     {uploads.map(upload => (
-                      <span key={upload.key} className="kohda-file-chip" data-error={Boolean(upload.error)} title={upload.error ?? upload.file.name}>
-                        {upload.asset ? <FileIcon mimeType={upload.file.type} className="size-3.5" />
+                      <span key={upload.key} className="kohda-file-chip" data-error={Boolean(upload.error)} title={upload.error ?? upload.name}>
+                        {upload.asset ? <FileIcon mimeType={upload.asset.mimeType} className="size-3.5" />
                           : upload.error ? <X className="size-3.5" />
                           : <Loader2 className="size-3.5 animate-spin" />}
-                        <span className="min-w-0 truncate">{upload.file.name}</span>
-                        {!upload.asset && !upload.error && <span className="tabular-nums">{Math.min(99, Math.floor((upload.sent / Math.max(1, upload.file.size)) * 100))}%</span>}
+                        <span className="min-w-0 truncate">{upload.name}</span>
+                        {!upload.asset && !upload.error && upload.size > 0 && <span className="tabular-nums">{Math.min(99, Math.floor((upload.sent / upload.size) * 100))}%</span>}
                         {upload.error && <span>Failed</span>}
-                        <button type="button" onClick={() => setUploads(list => list.filter(item => item.key !== upload.key))} aria-label={`Remove ${upload.file.name}`}><X className="size-3.5" /></button>
+                        <button type="button" onClick={() => setUploads(list => list.filter(item => item.key !== upload.key))} aria-label={`Remove ${upload.name}`}><X className="size-3.5" /></button>
                       </span>
                     ))}
                   </div>
@@ -543,11 +671,32 @@ export function AssistantPanel() {
                 <div className="kohda-composer-tools">
                   {status.files && (
                     <>
-                      <input ref={fileInput} type="file" accept={ACCEPT} multiple hidden onChange={event => pickFiles(event.target.files)} />
-                      <button type="button" onClick={() => fileInput.current?.click()} disabled={Boolean(pending) || left === 0 || mic !== "idle" || uploads.length >= MAX_FILES}
-                        className="kohda-input-button" aria-label="Attach videos, photos or audio" title="Attach videos, photos or audio">
-                        <Paperclip className="size-4" />
-                      </button>
+                      <input ref={fileInput} type="file" multiple hidden onChange={event => pickFiles(event.target.files)} />
+                      <div className="kohda-attach">
+                        {/* With Google sign-in set up, the paperclip offers this device or Google Drive. */}
+                        <button type="button" disabled={!canAttach}
+                          onClick={() => (drive?.configured ? setMenu(value => (value === "attach" ? null : "attach")) : fileInput.current?.click())}
+                          aria-haspopup={drive?.configured ? "menu" : undefined} aria-expanded={drive?.configured ? menu === "attach" : undefined}
+                          className="kohda-input-button" aria-label="Attach files" title="Attach files: videos, photos, audio, PDFs, spreadsheets">
+                          <Paperclip className="size-4" />
+                        </button>
+                        {menu === "attach" && (
+                          <div role="menu" className="kohda-actions-menu kohda-attach-menu">
+                            <button type="button" role="menuitem" onClick={() => { setMenu(null); fileInput.current?.click(); }}>
+                              <Monitor className="size-4" aria-hidden="true" /><span>From this device</span>
+                            </button>
+                            {drive?.connected ? (
+                              <button type="button" role="menuitem" onClick={() => void pickFromDrive()}>
+                                <HardDrive className="size-4" aria-hidden="true" /><span>From Google Drive</span>
+                              </button>
+                            ) : (
+                              <button type="button" role="menuitem" onClick={connectDrive}>
+                                <HardDrive className="size-4" aria-hidden="true" /><span>Connect Google Drive</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </>
                   )}
                   {status.voice && t.isSupported && (

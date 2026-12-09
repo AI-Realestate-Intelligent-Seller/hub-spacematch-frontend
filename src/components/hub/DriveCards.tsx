@@ -11,14 +11,20 @@ const card = "rounded-2xl bg-white p-4 ring-1 ring-[#ebe5da]";
 const btn = "inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0A0A0A] px-3.5 py-2 text-sm font-semibold text-white disabled:opacity-50";
 
 /** Shows the result of Google's consent screen once (?drive=connected|cancelled|failed), then cleans the URL. */
+/** One toast per return from Google (the id stops the chat and the page both showing it). */
+export function driveResultToast(result: string, reason: string | null) {
+  const id = "drive-connect";
+  if (result === "connected") toast.success("Google Drive connected", { id });
+  else if (result === "cancelled") toast.message("Google Drive wasn't connected", { id });
+  else toast.error(reason === "scope" ? "Google Drive access wasn't granted. Connect again and tick the Google Drive box." : "Couldn't connect Google Drive. Try again.", { id });
+}
+
 export function useDriveConnectResult() {
   const [params, setParams] = useSearchParams();
   const result = params.get("drive");
   useEffect(() => {
     if (!result) return;
-    if (result === "connected") toast.success("Google Drive connected");
-    else if (result === "cancelled") toast.message("Google Drive wasn't connected");
-    else toast.error(params.get("reason") === "scope" ? "Google Drive access wasn't granted. Connect again and tick the Google Drive box." : "Couldn't connect Google Drive. Try again.");
+    driveResultToast(result, params.get("reason"));
     setParams(p => { p.delete("drive"); p.delete("reason"); return p; }, { replace: true });
   }, [result, params, setParams]);
 }

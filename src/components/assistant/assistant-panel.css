@@ -358,3 +358,33 @@
 .kohda-file-chip > :is(svg, button) { flex: none; }
 .kohda-file-chip button { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: .3rem; }
 .kohda-file-chip button:hover { background: #b4834630; }
+
+/* Buttons under a reply (Kohda's show_buttons) */
+.kohda-buttons { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
+.kohda-buttons button {
+  display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; min-height: 2.1rem;
+  padding: .3rem .7rem; border: 1px solid var(--kohda-line); border-radius: 999px;
+  background: var(--kohda-surface); color: var(--kohda-ink); font-size: .84rem; font-weight: 600; text-align: start;
+}
+.kohda-buttons button span { overflow-wrap: anywhere; }
+.kohda-buttons button svg { flex: none; color: var(--kohda-accent); }
+.kohda-buttons button:hover { border-color: var(--kohda-accent); background: var(--kohda-tint); }
+.kohda-buttons button[data-kind="open"] { background: var(--kohda-header); border-color: var(--kohda-header); color: var(--kohda-on-header); }
+.kohda-buttons button[data-kind="open"] svg { color: #edc58a; }
+
+/* Header Actions menu */
+.kohda-actions { position: relative; }
+.kohda-actions-menu {
+  position: absolute; z-index: 5; inset-inline-end: 0; top: calc(100% + .4rem);
+  display: grid; width: min(16rem, 80vw); max-height: min(24rem, 60dvh); overflow: auto; padding: .3rem;
+  border: 1px solid var(--kohda-line); border-radius: .8rem; background: var(--kohda-paper); color: var(--kohda-ink);
+  box-shadow: 0 12px 30px #251b1738;
+}
+.kohda-actions-menu button { display: flex; align-items: center; gap: .55rem; padding: .55rem .6rem; border-radius: .5rem; font-size: .88rem; text-align: start; }
+.kohda-actions-menu button svg { flex: none; color: var(--kohda-accent); }
+.kohda-actions-menu button:hover:enabled, .kohda-actions-menu button:focus-visible { background: var(--kohda-tint); }
+.kohda-actions-menu button:disabled { opacity: .5; }
+
+/* Paperclip menu: this device or Google Drive, opening upwards */
+.kohda-attach { position: relative; }
+.kohda-attach-menu { top: auto; bottom: calc(100% + .4rem); inset-inline-end: auto; inset-inline-start: 0; width: min(13rem, 70vw); }

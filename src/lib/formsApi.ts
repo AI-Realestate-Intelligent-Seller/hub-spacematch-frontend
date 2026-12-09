@@ -26,8 +26,8 @@ const enc = encodeURIComponent;
 
 export const formsApi = {
   agents: () => api<{ items: { id: string; name: string }[] }>("/forms/agents"),
-  share: (formId: string, input: { listingId?: string; agentId?: string }) => send<{ link: string }>(`/${enc(formId)}/share`, "POST", input),
-  context: (formId: string, link: string) => api<{ address: string | null; agentName: string | null }>(`/forms/${enc(formId)}/context?link=${enc(link)}`),
+  share: (formId: string, input: { listingId?: string; agentId?: string }) => send<{ link: string; url: string }>(`/${enc(formId)}/share`, "POST", input),
+  context: (formId: string, link: string) => api<{ address: string | null; agentName: string | null; answers?: Record<string, string> }>(`/forms/${enc(formId)}/context?link=${enc(link)}`),
   submit: async (formId: string, input: { submissionId: string; link?: string; agent?: string; answers: Record<string, string>; website?: string }) => {
     const result = await send<{ ok: true }>(`/${enc(formId)}/submissions`, "POST", input);
     notifyDataChanged();

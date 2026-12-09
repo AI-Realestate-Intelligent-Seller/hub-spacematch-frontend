@@ -113,6 +113,11 @@ function PublicForm({ formId, params }: { formId: string; params: URLSearchParam
     if (def) document.title = `${def.title} · SpaceMatch`;
   }, [params, def]);
 
+  // Answers the agent filled in ahead of time: shown in place, still editable; anything typed already wins.
+  useEffect(() => {
+    if (context?.answers) setAnswers(a => ({ ...context.answers, ...a }));
+  }, [context]);
+
   const sections = useMemo(() => {
     const out: { title?: string; fields: Field[] }[] = [];
     for (const f of def?.fields ?? []) {
