@@ -388,3 +388,74 @@
 /* Paperclip menu: this device or Google Drive, opening upwards */
 .kohda-attach { position: relative; }
 .kohda-attach-menu { top: auto; bottom: calc(100% + .4rem); inset-inline-end: auto; inset-inline-start: 0; width: min(13rem, 70vw); }
+
+/* Voice first: the launcher pops in and pulses gently, a greeting bubble invites a tap, and the mic is the main
+   button while the box is empty. */
+.kohda-launcher-pop {
+  animation: kohda-pop 520ms cubic-bezier(.2, 1.4, .4, 1) both, kohda-pulse 2.4s ease-out 1.2s 3;
+}
+
+@keyframes kohda-pop {
+  0% { opacity: 0; transform: translateY(1rem) scale(.6); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes kohda-pulse {
+  0% { box-shadow: 0 8px 24px #251b173a, 0 0 0 0 #c8955280; }
+  70% { box-shadow: 0 8px 24px #251b173a, 0 0 0 14px #c8955200; }
+  100% { box-shadow: 0 8px 24px #251b173a, 0 0 0 0 #c8955200; }
+}
+
+.kohda-teaser {
+  position: fixed;
+  z-index: 50;
+  right: 1rem;
+  bottom: calc(8.4rem + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-start;
+  gap: .25rem;
+  max-width: min(17rem, calc(100% - 2rem));
+  padding: .65rem .5rem .65rem .85rem;
+  border: 1px solid #e8ded0;
+  border-radius: 1rem 1rem .3rem 1rem;
+  background: #fffdf9;
+  color: #30281e;
+  box-shadow: 0 12px 32px #21160e2e;
+  font-size: .88rem;
+  line-height: 1.4;
+  animation: kohda-pop 420ms cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+.kohda-teaser-text {
+  all: unset;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.kohda-teaser-close {
+  all: unset;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 999px;
+  color: #6d6052;
+  cursor: pointer;
+}
+
+.kohda-teaser-close:hover { background: #f6eee1; }
+.kohda-teaser :is(button):focus-visible { outline: 2px solid #b48346; outline-offset: 2px; }
+
+.kohda-mic[data-primary="true"]:enabled {
+  background: var(--kohda-accent);
+  color: var(--kohda-paper);
+}
+
+@media (min-width: 640px) {
+  .kohda-teaser { right: 1.25rem; bottom: 4.6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kohda-launcher-pop, .kohda-teaser { animation: none; }
+}

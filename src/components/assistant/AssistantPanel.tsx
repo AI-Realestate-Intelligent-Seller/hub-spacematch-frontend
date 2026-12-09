@@ -2,6 +2,10 @@
 // It looks things up as the signed-in person, and proposes changes on a Confirm card: nothing changes until the
 // person taps Confirm (backend/src/modules/assistant).
 // Hidden until the server has an Anthropic key, and in an admin "View as" tab (asking is a write).
+// Voice first (when the ElevenLabs key is set): answers are read aloud by default (the speaker toggles it), Kohda says
+// hello in voice the first time it's opened in a session, and the launcher pops up a greeting to draw the eye.
+// The mic: with an empty box it sends the spoken question when you pause; with something typed already, what you say is
+// added after it and you send when ready (type, talk, type more, talk again).
 // Voice (when the ElevenLabs key is set): the mic sends a spoken question when you pause; answers to spoken questions
 // are read aloud, and the speaker toggle reads every answer.
 // Buttons (Kohda's show_buttons): choices under a reply (tap = send it as the next message, only on the latest reply)
@@ -24,6 +28,9 @@ import "./assistant-panel.css";
 
 const THREAD_KEY = "hub-assistant-thread";
 const SPEAK_KEY = "hub-assistant-speak";
+/** Once per browser session: the spoken hello, and the launcher's greeting bubble. */
+const INTRO_KEY = "hub-assistant-intro";
+const TEASER_KEY = "hub-assistant-teaser";
 /** An empty WAV: played on a tap so phones allow the answer's audio to play later (autoplay rules). */
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 /** After the last finished sentence, this much quiet sends the spoken question. */
@@ -251,7 +258,11 @@ export function AssistantPanel() {
   const { data: threads, reload: reloadThreads } = useApiData(open && showHistory ? "assistant:threads" : null, assistantApi.threads);
 
   // ---- Voice ----
-  const [speakAll, setSpeakAll] = useState(() => localStorage.getItem(SPEAK_KEY) === "1");
+  // Read answers aloud unless they've turned it off.
+  const [speakAll, setSpeakAll] = useState(() => localStorage.getItem(SPEAK_KEY) !== "0");
+  const [teaser, setTeaser] = useState(false);
+  // What was typed before the mic started: speech is added after it, and nothing is sent until they tap send.
+  const micPrefix = useRef("");
   const [speakingAt, setSpeakingAt] = useState<number | null>(null); // index of the answer being read
   const [loadingVoice, setLoadingVoice] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -276,13 +287,16 @@ export function AssistantPanel() {
   // Still talking: hold off sending.
   useEffect(() => { if (t.partial) clearSendTimer(); }, [t.partial]);
   // Show what's being heard in the box.
-  useEffect(() => { if (mic === "talking") setText(t.transcript); }, [mic, t.transcript]);
+  useEffect(() => {
+    if (mic === "talking") setText([micPrefix.current, t.transcript].filter(Boolean).join(" "));
+  }, [mic, t.transcript]);
   // Stopped: send what was heard.
   useEffect(() => {
     if (mic !== "sending" || t.isActive) return;
     const heard = t.finals.join(" ").trim();
     setMic("idle");
     t.reset();
+    if (micPrefix.current) { setText([micPrefix.current, heard].filter(Boolean).join(" ")); return; } // typed + spoken: they send
     if (heard) askRef.current(heard, true);
     else { setText(""); toast.error("I didn't catch that. Tap the mic and try again."); }
   }, [mic, t.isActive, t.finals, t]);
@@ -360,9 +374,23 @@ export function AssistantPanel() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // The launcher greets them a few seconds after the page loads, once a session, until they open the chat or dismiss it.
+  const canGreet = !!status?.enabled && !open;
+  useEffect(() => {
+    if (!canGreet || sessionStorage.getItem(TEASER_KEY)) return;
+    const timer = window.setTimeout(() => setTeaser(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [canGreet]);
+
   if (!status?.enabled) return null;
   const name = status.name;
   const staff = user?.role === "admin" || user?.role === "ops";
+  /** The error's message; staff also see the underlying reason (e.g. what Anthropic refused) to help fix it. */
+  const failText = (error: unknown, fallback: string) => {
+    if (!(error instanceof ApiError)) return fallback;
+    const reason = (error.details as { reason?: unknown } | undefined)?.reason;
+    return staff && typeof reason === "string" && reason ? `${error.message} (${reason.slice(0, 240)})` : error.message;
+  };
   const left = Math.max(0, status.dailyLimit - status.usedToday);
 
   const uploading = uploads.some(u => !u.asset && !u.error);
@@ -430,7 +458,7 @@ export function AssistantPanel() {
       if (status?.voice && (spoken || speakAll) && reply?.role === "assistant" && reply.text.trim()) void readAloud(next.messages.length - 1, reply.text);
     } catch (error) {
       setText(q);
-      toast.error(error instanceof ApiError ? error.message : `${name} couldn't answer just now. Try again.`);
+      toast.error(failText(error, `${name} couldn't answer just now. Try again.`));
       if (error instanceof ApiError && error.code === "thread_full") newChat();
     } finally {
       setPending(null);
@@ -451,7 +479,7 @@ export function AssistantPanel() {
       const reply = next.messages.at(-1);
       if (choice === "confirm" && status?.voice && speakAll && reply?.role === "assistant" && reply.text.trim()) void readAloud(next.messages.length - 1, reply.text);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Something went wrong. Check the result below.");
+      toast.error(failText(error, "Something went wrong. Check the result below."));
       assistantApi.thread(id).then(setThread).catch(() => {});
     } finally {
       setDeciding(null);
@@ -464,9 +492,21 @@ export function AssistantPanel() {
     stopAudio();
     unlockAudio();
     t.reset();
-    setText("");
+    micPrefix.current = text.trim();
     setMic("talking");
     t.start();
+  }
+
+  /** Opening from the launcher: the first time this session, Kohda says hello (the tap allows the audio). */
+  function openChat() {
+    setTeaser(false);
+    sessionStorage.setItem(TEASER_KEY, "1");
+    setOpen(true);
+    if (!status?.voice || !speakAll || sessionStorage.getItem(INTRO_KEY)) return;
+    sessionStorage.setItem(INTRO_KEY, "1");
+    unlockAudio();
+    const first = user?.name?.trim().split(/\s+/)[0];
+    void readAloud(-1, `Hi${first ? ` ${first}` : ""}! I'm ${status.name}, your Hub assistant. Tap the mic and just tell me what you need. I can look things up, make Reels, send forms, write PDFs and more.`);
   }
 
   function toggleSpeakAll() {
@@ -507,7 +547,8 @@ export function AssistantPanel() {
     if (button.kind === "reply") { if (canAsk) void ask(button.value); return; }
     if (button.kind === "open") {
       if (button.value.startsWith("/api/v1/drive/connect")) { connectDrive(); return; }
-      if (button.value.startsWith("/")) { setOpen(false); navigate(button.value); }
+      if (button.value.startsWith("/api/")) window.open(button.value, "_blank", "noopener"); // a download, e.g. a PDF
+      else if (button.value.startsWith("/")) { setOpen(false); navigate(button.value); }
       else window.open(button.value, "_blank", "noopener,noreferrer");
       return;
     }
@@ -523,11 +564,21 @@ export function AssistantPanel() {
   return (
     <>
       {!open && !NO_BUTTON.some(route => route.test(path)) && (
-        <button ref={launcherRef} type="button" onClick={() => setOpen(true)} className="kohda-launcher print:hidden"
-          aria-label={`Ask ${name}`} aria-haspopup="dialog">
-          <Sparkles className="size-5" />
-          <span>Ask {name}</span>
-        </button>
+        <>
+          {teaser && (
+            <div className="kohda-teaser print:hidden" role="status">
+              <button type="button" onClick={openChat} className="kohda-teaser-text">
+                {user?.name?.trim() ? `Hi ${user.name.trim().split(/\s+/)[0]}! ` : "Hi! "}I'm {name}. Tap to talk to me.
+              </button>
+              <button type="button" onClick={() => { setTeaser(false); sessionStorage.setItem(TEASER_KEY, "1"); }} className="kohda-teaser-close" aria-label="Dismiss"><X className="size-3.5" /></button>
+            </div>
+          )}
+          <button ref={launcherRef} type="button" onClick={openChat} className="kohda-launcher kohda-launcher-pop print:hidden"
+            aria-label={`Ask ${name}`} aria-haspopup="dialog">
+            <Sparkles className="size-5" />
+            <span>Ask {name}</span>
+          </button>
+        </>
       )}
 
       {open && (
@@ -663,7 +714,7 @@ export function AssistantPanel() {
                     }
                   }}
                   aria-label="Message"
-                  placeholder={mic === "talking" ? "Listening… pause when you’re done" : left > 0 ? `Ask ${name}…` : "Daily limit reached"}
+                  placeholder={mic === "talking" ? "Listening… pause when you’re done" : status.voice ? `Tap the mic and talk, or type to ${name}…` : left > 0 ? `Ask ${name}…` : "Daily limit reached"}
                   disabled={Boolean(pending) || Boolean(deciding) || left === 0}
                   rows={1}
                   maxLength={4000}
@@ -701,7 +752,8 @@ export function AssistantPanel() {
                   )}
                   {status.voice && t.isSupported && (
                     <button type="button" onClick={toggleMic} disabled={Boolean(pending) || left === 0 || mic === "sending"}
-                      className="kohda-input-button kohda-mic" aria-label={mic === "talking" ? "Stop and send" : "Ask by voice"} aria-pressed={mic === "talking"}>
+                      className="kohda-input-button kohda-mic" data-primary={mic === "idle" && !text.trim() && uploads.length === 0}
+                      aria-label={mic === "talking" ? (micPrefix.current ? "Stop listening" : "Stop and send") : text.trim() ? "Add by voice" : "Ask by voice"} aria-pressed={mic === "talking"}>
                       {mic === "sending" ? <Loader2 className="size-4 animate-spin" /> : mic === "talking" ? <Square className="size-4" /> : <Mic className="size-4" />}
                     </button>
                   )}
