@@ -18,6 +18,8 @@ export type UseRealtimeTranscriptionOptions = {
   /** Called with each utterance's final text, e.g. to save or act on it. */
   onFinal?: (text: string) => void;
   onEnd?: (end: TranscriptionEnd) => void;
+  /** Where the single-use session comes from (default: Voice Fill's POST /voice-fill/session). */
+  getSession?: () => Promise<{ url: string }>;
 };
 
 /**
@@ -51,7 +53,7 @@ export function useRealtimeTranscription(
         latest.current.options;
       return {
         getSession: () =>
-          voiceFillApi.session({
+          latest.current.options.getSession?.() ?? voiceFillApi.session({
             languageCode,
             keyterms,
             vadSilenceSeconds,

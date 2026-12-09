@@ -18,48 +18,37 @@ class SessionStartError extends Error {
   }
 }
 
+/**
+ * POST a path that returns a single-use WebSocket URL for ElevenLabs live transcription. Failures say whether to
+ * retry: 501 = not set up here (button hidden), 5xx / no answer = unreachable (retried), else refused (shown).
+ * Used by Voice Fill and by Jarvis's mic button (/assistant/listen).
+ */
+export async function transcriptionSession(path: string, input: object = {}): Promise<{ url: string }> {
+  try {
+    return await apiSend<{ url: string }>("POST", path, input, false);
+  } catch (e) {
+    if (e instanceof ApiError) {
+      if (e.status === 501) throw new SessionStartError({ kind: "unavailable", message: e.message });
+      // A refused key or used-up credit won't fix itself on retry; anything else server-side might.
+      if (e.status >= 500 && e.code !== "upstream_refused" && e.code !== "upstream_limited") {
+        throw new SessionStartError({ kind: "unreachable", message: CANT_REACH_MESSAGE });
+      }
+      throw new SessionStartError({ kind: "refused", message: e.message });
+    }
+    throw new SessionStartError({ kind: "unreachable", message: CANT_REACH_MESSAGE });
+  }
+}
+
 export const voiceFillApi = {
   /**
    * A single-use WebSocket URL for ElevenLabs live transcription. Failures say whether to retry:
    * 501 = not set up here (button hidden), 5xx / no answer = unreachable (retried), else refused (shown).
    */
-  session: async (input: {
+  session: (input: {
     languageCode?: string;
     keyterms?: string[];
     vadSilenceSeconds?: number;
-  }) => {
-    try {
-      return await apiSend<{ url: string }>(
-        "POST",
-        "/voice-fill/session",
-        input,
-        false,
-      );
-    } catch (e) {
-      if (e instanceof ApiError) {
-        if (e.status === 501)
-          throw new SessionStartError({
-            kind: "unavailable",
-            message: e.message,
-          });
-        // A refused key or used-up credit won't fix itself on retry; anything else server-side might.
-        if (
-          e.status >= 500 &&
-          e.code !== "upstream_refused" &&
-          e.code !== "upstream_limited"
-        )
-          throw new SessionStartError({
-            kind: "unreachable",
-            message: CANT_REACH_MESSAGE,
-          });
-        throw new SessionStartError({ kind: "refused", message: e.message });
-      }
-      throw new SessionStartError({
-        kind: "unreachable",
-        message: CANT_REACH_MESSAGE,
-      });
-    }
-  },
+  }) => transcriptionSession("/voice-fill/session", input),
   /** The finished transcript → the form's fields. */
   parse: (input: {
     mode: "sale" | "lease";

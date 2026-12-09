@@ -20,6 +20,7 @@ export const routes = {
   reelStudio: '/admin-panel/reel-studio',
   mailers: '/admin-panel/mailers',
   cardPayments: '/admin-panel/card-payments',
+  assistant: '/admin-panel/kohda',
   emailTemplates: '/admin-panel/email-templates',
   vendors: '/admin-panel/vendors',
   buildings: '/admin-panel/commission-buildings',

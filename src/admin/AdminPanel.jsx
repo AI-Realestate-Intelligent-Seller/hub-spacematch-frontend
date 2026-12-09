@@ -34,6 +34,7 @@ const CommissionBuildingsPage = lazy(() => import('./pages/CommissionBuildingsPa
 const GrowthScorePage = lazy(() => import('./pages/GrowthScorePage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const LearningPage = lazy(() => import('./pages/LearningPage'));
+const AssistantPage = lazy(() => import('./pages/AssistantPage'));
 
 // Mounted by the Hub at /admin-panel/* (frontend/src/auth/authenticated/AuthenticatedAppRoutes.tsx).
 // routes.js holds full paths for links; these <Route>s are relative to /admin-panel.
@@ -71,6 +72,7 @@ export default function AdminPanel() {
             <Route path={at(routes.growthScore)} element={<GrowthScorePage />} />
             <Route path={at(routes.notifications)} element={<NotificationsPage />} />
             <Route path={at(routes.learning)} element={<LearningPage />} />
+            <Route path={at(routes.assistant)} element={<AssistantPage />} />
             <Route path={at(routes.settings)} element={<SettingsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

@@ -18,6 +18,7 @@ import {
   PenLine, UsersRound, ShieldCheck, ArrowUpRight } from "lucide-react";
 import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
+import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useReelConfig } from "@/lib/reelStudioApi";
@@ -319,6 +320,9 @@ export function AppLayout() {
 
       {/* New people: "your details" step, then the Hub tour on Home. */}
       <OnboardingFlow />
+
+      {/* Kohda: "Ask Kohda" button + chat panel (hidden until the assistant has an Anthropic key). */}
+      <AssistantPanel />
     </div>
   );
 }
