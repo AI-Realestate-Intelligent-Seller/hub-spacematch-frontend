@@ -34,6 +34,12 @@ export function notifyDataChanged() {
   for (const l of listeners) l();
 }
 
+/** Runs `listener` after every change made in this tab (same signal useApiData reloads on). Returns the unsubscribe. */
+export function onDataChanged(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 /** GET a path and convert the response. */
 export const apiGet = async <T>(path: string) => fromApi<T>(await api<unknown>(path));
 

@@ -2,6 +2,7 @@
 // Replaces Convex's useConvexAuth() for the route guards and the sign-in pages.
 import { Loader2 } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { onDataChanged } from "@/lib/apiData";
 import { forgetThisDevice } from "@/lib/pushApi";
 import { authApi, type HubUser } from "@/lib/authApi";
 import { endViewAs, forgetViewAs, isViewingAs } from "@/lib/viewAs";
@@ -76,6 +77,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // A change anywhere in the app (a Settings save, a Kohda action after Confirm) may have changed this person's own
+  // profile: re-read it. Only swap the object when something differs, so a half-edited Settings form isn't reset by an
+  // unrelated change elsewhere.
+  const signedIn = state.status === "signedIn";
+  useEffect(() => {
+    if (!signedIn) return;
+    return onDataChanged(() => {
+      authApi.me().then(user => setState(s => (
+        s.status === "signedIn" && JSON.stringify(s.user) !== JSON.stringify(user) ? { status: "signedIn", user } : s
+      ))).catch(() => {});
+    });
+  }, [signedIn]);
 
   const value = useMemo<SessionContextValue>(
     () => ({
