@@ -50,15 +50,28 @@ export async function apiSend<T>(method: "POST" | "PATCH" | "PUT" | "DELETE", pa
   return r;
 }
 
+// ---------- Kept data (pages that should open at once when you come back) ----------
+
+const KEEP_MS = 60 * 60_000;
+const kept = new Map<string, { data: unknown; at: number }>();
+const keptData = <T>(key: string | null): T | undefined => {
+  const entry = key === null ? undefined : kept.get(key);
+  return entry && Date.now() - entry.at < KEEP_MS ? (entry.data as T) : undefined;
+};
+/** Called when the signed-in person changes, so nobody sees the previous person's data. */
+export const clearKeptData = () => kept.clear();
+
 // ---------- Data hook ----------
 
 /**
  * Loads data and keeps it fresh: reloads after any listings change made in this tab, when the
  * tab regains focus, and every `pollMs` (changes made by other people or background jobs).
  * `data` is undefined while loading (like Convex's useQuery); `notFound` is set on a 404.
- * Pass key = null to skip.
+ * Pass key = null to skip. `keep`: remember the last answer while the app is open, so coming back to the page shows it
+ * at once and refreshes quietly behind it.
  */
-export function useApiData<T>(key: string | null, fetcher: () => Promise<T>, opts: { pollMs?: number; pollWhen?: (data: T | undefined) => boolean } = {}) {
+export function useApiData<T>(key: string | null, fetcher: () => Promise<T>, opts: { pollMs?: number; pollWhen?: (data: T | undefined) => boolean; keep?: boolean } = {}) {
+  const { keep = false } = opts;
   const [state, setState] = useState<{ key: string | null; data?: T; error?: ApiError | Error }>({ key: null });
   const fetchRef = useRef(fetcher);
   const requestRef = useRef(0);
@@ -74,15 +87,17 @@ export function useApiData<T>(key: string | null, fetcher: () => Promise<T>, opt
     inFlightRef.current++;
     try {
       const data = await fetchRef.current();
-      if (request === requestRef.current) setState({ key, data });
+      if (request !== requestRef.current) return;
+      if (keep) kept.set(key, { data, at: Date.now() });
+      setState({ key, data });
     } catch (e) {
       if (request === requestRef.current) {
-        setState(s => ({ key, data: s.key === key ? s.data : undefined, error: e as Error }));
+        setState(s => ({ key, data: s.key === key ? s.data : keep ? keptData<T>(key) : undefined, error: e as Error }));
       }
     } finally {
       inFlightRef.current--;
     }
-  }, [key]);
+  }, [key, keep]);
 
   const reload = useCallback(() => {
     setState(s => s.key === key && s.data === undefined && s.error ? { key } : s);
@@ -90,7 +105,7 @@ export function useApiData<T>(key: string | null, fetcher: () => Promise<T>, opt
   }, [key, load]);
 
   const current = state.key === key;
-  const data = current ? state.data : undefined;
+  const data = current ? state.data : keep ? keptData<T>(key) : undefined;
   const pollMs = !opts.pollWhen || opts.pollWhen(data) ? opts.pollMs : undefined;
 
   useEffect(() => {

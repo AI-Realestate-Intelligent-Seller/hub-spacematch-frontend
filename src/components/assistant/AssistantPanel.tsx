@@ -3,7 +3,7 @@
 // person taps Confirm (backend/src/modules/assistant).
 // Hidden until the server has an Anthropic key, and in an admin "View as" tab (asking is a write).
 // Voice first (when the ElevenLabs key is set): answers are read aloud by default (the speaker toggles it), Kohda says
-// hello in voice the first time it's opened in a session, and the launcher pops up a greeting to draw the eye.
+// hello in voice the first time it's opened in a session.
 // The mic: with an empty box it sends the spoken question when you pause; with something typed already, what you say is
 // added after it and you send when ready (type, talk, type more, talk again).
 // Voice (when the ElevenLabs key is set): the mic sends a spoken question when you pause; answers to spoken questions
@@ -12,7 +12,7 @@
 // and links (open a page, copy, text, email). Actions (header menu + the welcome screen) start a guided flow.
 // Files (paperclip, Kohda only): any file uploads straight to storage as it's picked (POST /assistant/uploads); the
 // question then carries only its id, and Kohda hands that id to the feature that needs it (Reel, headshot, CMA, …).
-import { ArrowDownRight, ArrowRight, ArrowUp, CalendarDays, ClipboardList, Copy, ExternalLink, Film, FileText, Inbox, LayoutGrid, ListTodo, Mail, MessageSquare, Check, Calculator, Lightbulb, Maximize2, Minimize2, Minus, UserRound, File as FileGeneric, FileAudio, FileImage, FileVideo, HardDrive, History, Loader2, Mic, Monitor, Paperclip, ShieldCheck, Plus, Sparkles, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { Globe, ArrowDownRight, ArrowRight, ArrowUp, CalendarDays, ClipboardList, Copy, ExternalLink, Film, FileText, Inbox, LayoutGrid, ListTodo, Mail, MessageSquare, Check, Calculator, Lightbulb, Maximize2, Minimize2, Minus, UserRound, File as FileGeneric, FileAudio, FileImage, FileVideo, HardDrive, History, Loader2, Mic, Monitor, Paperclip, ShieldCheck, Plus, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { driveResultToast } from "../hub/DriveCards";
@@ -21,31 +21,41 @@ import { toast } from "sonner";
 import { useCurrentUser } from "../../auth/session";
 import { ApiError } from "../../lib/api";
 import { useApiData } from "../../lib/apiData";
-import { assistantApi, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type PendingAction } from "../../lib/assistantApi";
+import { assistantApi, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type ListenLanguage, type LiveAnswer, type PendingAction } from "../../lib/assistantApi";
 import { useRealtimeTranscription } from "../../lib/viktor-speech/useRealtimeTranscription";
+import { spokenDecision } from "../../lib/spokenDecision";
 import { isViewingAs } from "../../lib/viewAs";
+import { KohdaFace, type KohdaExpression } from "./KohdaFace";
+import { listingsApi, useListingsData } from "../../lib/listingsApi";
 import "./assistant-panel.css";
 
 const THREAD_KEY = "hub-assistant-thread";
 const SPEAK_KEY = "hub-assistant-speak";
-/** Once per browser session: the spoken hello, and the launcher's greeting bubble. */
+/** Once per browser session: the spoken hello. */
 const INTRO_KEY = "hub-assistant-intro";
-const TEASER_KEY = "hub-assistant-teaser";
-const GREETINGS = 4;
-function greeting(index: number, first: string | undefined, name: string) {
-  return [
-    `${first ? `Hi ${first}! ` : "Hi! "}I'm ${name}. Tap to talk to me.`,
-    "Need a CMA, a Reel or a form sent? Just ask me.",
-    "New here? Ask me for a walkthrough of the Hub.",
-    "I can write PDFs, email forms and look things up for you.",
-  ][index % GREETINGS]!;
+/** What they speak, for the mic: remembered on this device. "Auto" often hears Urdu as Hindi, so Urdu can be picked. */
+const LANGUAGE_KEY = "hub-assistant-language";
+const LANGUAGES: { id: ListenLanguage; short: string; label: string }[] = [
+  { id: "auto", short: "Auto", label: "Detect my language" },
+  { id: "en", short: "EN", label: "English" },
+  { id: "ur", short: "اردو", label: "اردو (Urdu)" },
+  { id: "hi", short: "हिं", label: "हिन्दी (Hindi)" },
+];
+function savedLanguage(): ListenLanguage {
+  const saved = localStorage.getItem(LANGUAGE_KEY);
+  return LANGUAGES.find(l => l.id === saved)?.id ?? (navigator.languages?.some(l => /^ur\b/i.test(l)) ? "ur" : "auto");
 }
 /** An empty WAV: played on a tap so phones allow the answer's audio to play later (autoplay rules). */
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 /** After the last finished sentence, this much quiet sends the spoken question. */
 const SEND_AFTER_MS = 1600;
-/** Pages with their own bottom bar or floating controls: no floating button there. */
-const NO_BUTTON = [/^\/reels(\/|$)/, /^\/why(\/|$)/, /^\/listings\/[^/]+\/cma(\/|$)/];
+/** Pages with their own bottom bar or floating controls: Kohda stays, as a small round button placed clear of them
+ *  ("side" = the right edge, above Reels' order bar; "raised" = above the corner, e.g. the CMA's minimized photo). */
+const COMPACT: [RegExp, "side" | "raised"][] = [
+  [/^\/reels(\/|$)/, "side"],
+  [/^\/why(\/|$)/, "raised"],
+  [/^\/listings\/[^/]+\/cma(\/|$)/, "raised"],
+];
 const MAX_FILES = 10;
 
 /** size 0 = from Google Drive (copied by the server, no progress to show). */
@@ -95,22 +105,83 @@ const ACTIONS: Record<"agent" | "staff", { welcome: Action[]; all: Action[] }> =
   },
 };
 
+function pageSuggestions(path: string, listing?: string): Action[] | undefined {
+  if (listing) {
+    return [
+      { label: "Draft listing copy", prompt: `Draft marketing copy for ${listing} using verified listing details.`, icon: FileText },
+      { label: "Find comparable sales", prompt: `Help me find recent comparable sales for ${listing}.`, icon: Calculator },
+    ];
+  }
+  if (path === "/listings") return [REQUEST_CMA, REEL];
+  if (path === "/reels") return [
+    { label: "Write a Reel hook", prompt: "Help me write a short opening hook for my next real estate Reel.", icon: Film },
+    REEL,
+  ];
+  if (path === "/forms" || path === "/inbox") return [
+    FORM, { label: "Check my inbox", prompt: "Any new forms in my inbox?", icon: Inbox },
+  ];
+  if (path === "/emails") return [
+    { label: "Draft a client follow-up", prompt: "Help me draft a follow-up email to a client.", icon: Mail },
+    { label: "Draft a listing update", prompt: "Help me draft a listing update email for a seller.", icon: FileText },
+  ];
+}
+
+function resultDetails(button: ChatButton) {
+  if (button.kind === "copy" && /^copy (?:the )?(?:draft|listing copy|email|hook)\b/i.test(button.label)) {
+    return { title: "Draft", icon: FileText };
+  }
+  if (button.kind !== "open") return null;
+  const [path] = button.value.split(/[?#]/);
+  if (/^\/api\/v1\/cma-reports\/[^/]+\/pdf$/.test(path)) return { title: "CMA report", icon: Calculator };
+  if (/^\/api\/v1\/documents\/[^/]+$/.test(path)) {
+    const name = new URLSearchParams(button.value.split("?")[1]).get("name");
+    return { title: name || "PDF document", icon: FileText };
+  }
+  if (/\.pdf$/i.test(path)) return { title: "PDF document", icon: FileText };
+  if (/\.(mp4|mov|webm)$/i.test(path) || /^download (?:the )?(?:reel|video)\b/i.test(button.label)) {
+    return { title: "Video", icon: Film };
+  }
+  if (button.value === "/reels?tab=mine") return { title: "Your Reels", icon: Film };
+  return null;
+}
+
 const BUTTON_ICON = { reply: ArrowRight, open: ExternalLink, copy: Copy, text: MessageSquare, email: Mail } as const;
 
 function Buttons({ buttons, canReply, onButton }: { buttons: ChatButton[]; canReply: boolean; onButton: (button: ChatButton) => void }) {
   const shown = canReply ? buttons : buttons.filter(b => b.kind !== "reply");
   if (!shown.length) return null;
+  const results = shown.map(button => ({ button, details: resultDetails(button) }));
   return (
-    <div className="kohda-buttons">
-      {shown.map((button, index) => {
-        const Icon = BUTTON_ICON[button.kind];
+    <>
+      {results.filter(result => result.details).map(({ button, details }, index) => {
+        if (!details) return null;
+        const Icon = details.icon;
+        const ActionIcon = BUTTON_ICON[button.kind];
         return (
-          <button key={index} type="button" data-kind={button.kind} onClick={() => onButton(button)}>
-            <span>{button.label}</span><Icon className="size-3.5" aria-hidden="true" />
-          </button>
+          <div className="kohda-result" key={index}>
+            <span className="kohda-option-icon"><Icon className="size-4" aria-hidden="true" /></span>
+            <div className="kohda-result-content">
+              <strong>{details.title}</strong>
+              <button type="button" onClick={() => onButton(button)}>
+                {button.label}<ActionIcon className="size-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
         );
       })}
-    </div>
+      {results.some(result => !result.details) && (
+        <div className="kohda-buttons">
+          {results.filter(result => !result.details).map(({ button }, index) => {
+            const Icon = BUTTON_ICON[button.kind];
+            return (
+              <button key={index} type="button" data-kind={button.kind} onClick={() => onButton(button)}>
+                <span>{button.label}</span><Icon className="size-3.5" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -160,7 +231,17 @@ function Formatted({ text }: { text: string }) {
   );
 }
 
-function Bubble({ item, onSpeak, speaking, canReply = false, onButton }: { item: ChatItem; onSpeak?: () => void; speaking?: boolean; canReply?: boolean; onButton?: (button: ChatButton) => void }) {
+/** A cited website's icon, from Google's icon service (it is only told the site's name); a globe if it can't load. */
+function SiteIcon({ site }: { site: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Globe className="size-4" aria-hidden="true" />;
+  return (
+    <img src={`https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(site)}`} alt="" width={18} height={18}
+      loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+  );
+}
+
+function Bubble({ item, onSpeak, speaking, working, canReply = false, onButton }: { item: ChatItem; onSpeak?: () => void; speaking?: boolean; working?: boolean; canReply?: boolean; onButton?: (button: ChatButton) => void }) {
   if (item.role === "user") {
     return (
       <div className="kohda-message kohda-message-user">
@@ -171,7 +252,7 @@ function Bubble({ item, onSpeak, speaking, canReply = false, onButton }: { item:
   }
   return (
     <div className="kohda-reply">
-      <span className="kohda-reply-icon" aria-hidden="true"><Sparkles className="size-4" /></span>
+      <span className="kohda-reply-icon" aria-hidden="true"><KohdaFace expression={speaking ? "speaking" : working ? "working" : "idle"} /></span>
       <div className="kohda-reply-content">
         {item.steps.length > 0 && (
           <div className="kohda-steps">
@@ -179,6 +260,16 @@ function Bubble({ item, onSpeak, speaking, canReply = false, onButton }: { item:
           </div>
         )}
         <Formatted text={item.text} />
+        {item.sources && item.sources.length > 0 && (
+          <div className="kohda-sources">
+            <span>Sources</span>
+            <ul>
+              {item.sources.filter(s => /^https?:\/\//.test(s.url)).map(s => (
+                <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer" title={`${s.title} (${s.url.split("/")[2].replace(/^www\./, "")})`} aria-label={`${s.title} (opens in a new tab)`}><SiteIcon site={s.url.split("/")[2]} /></a></li>
+              ))}
+            </ul>
+          </div>
+        )}
         {item.buttons && onButton && <Buttons buttons={item.buttons} canReply={canReply} onButton={onButton} />}
         {onSpeak && (
           <button type="button" onClick={onSpeak} className="kohda-read">
@@ -226,9 +317,14 @@ function ConfirmCard({ actions, busy, onConfirm, onCancel }: {
 export function AssistantPanel() {
   const user = useCurrentUser();
   const viewing = isViewingAs();
-  const path = useLocation().pathname;
+  const path = useLocation().pathname.replace(/\/$/, "") || "/";
   const { data: status, reload: reloadStatus } = useApiData(user && !viewing ? "assistant:status" : null, assistantApi.status);
   const [open, setOpen] = useState(false);
+  const listingId = path.match(/^\/listings\/([^/]+)/)?.[1];
+  const { data: listingPage } = useListingsData(
+    open && listingId ? `listings:summary:${listingId}` : null,
+    () => listingsApi.get(listingId!, "summary"),
+  );
   // Their own Google Drive (Settings › App connections): the paperclip's "From Google Drive".
   const { data: drive } = useApiData(open && status?.files ? "drive:personal" : null, driveApi.personalStatus);
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -236,7 +332,7 @@ export function AssistantPanel() {
   const restoreFocus = useRef(false);
   const [thread, setThread] = useState<AssistantThread | null>(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [menu, setMenu] = useState<"actions" | "attach" | null>(null);
+  const [menu, setMenu] = useState<"actions" | "attach" | "language" | null>(null);
   const showActions = menu === "actions";
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -260,6 +356,13 @@ export function AssistantPanel() {
   }, [driveResult, params, setParams]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState<{ text: string; files: ChatFile[] } | null>(null);
+  const [replyReadyAt, setReplyReadyAt] = useState(0);
+  useEffect(() => {
+    if (!replyReadyAt) return;
+    const timer = window.setTimeout(() => setReplyReadyAt(0), 2400);
+    return () => window.clearTimeout(timer);
+  }, [replyReadyAt]);
+  const [live, setLive] = useState<LiveAnswer | null>(null); // the answer being written
   const [uploads, setUploads] = useState<Upload[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [deciding, setDeciding] = useState<"confirm" | "cancel" | null>(null);
@@ -269,7 +372,6 @@ export function AssistantPanel() {
   // ---- Voice ----
   // Read answers aloud unless they've turned it off.
   const [speakAll, setSpeakAll] = useState(() => localStorage.getItem(SPEAK_KEY) !== "0");
-  const [teaser, setTeaser] = useState<number | null>(null); // which greeting the launcher bubble shows
   // normal | max (big window) | min (just the header bar; the chat keeps going underneath).
   const [size, setSize] = useState<"normal" | "max" | "min">("normal");
   // What was typed before the mic started: speech is added after it, and nothing is sent until they tap send.
@@ -279,13 +381,18 @@ export function AssistantPanel() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrl = useRef<string | null>(null);
   const [mic, setMic] = useState<"idle" | "talking" | "sending">("idle");
+  const waveformRef = useRef<HTMLSpanElement>(null);
   const sendTimer = useRef<number | null>(null);
   const askRef = useRef<(q: string, spoken: boolean) => void>(() => {});
   const clearSendTimer = () => { if (sendTimer.current) window.clearTimeout(sendTimer.current); sendTimer.current = null; };
+  const [language, setLanguage] = useState<ListenLanguage>(savedLanguage);
   const t = useRealtimeTranscription({
-    languageCode: "en",
     vadSilenceSeconds: 1.2,
-    getSession: assistantApi.listen,
+    getSession: () => assistantApi.listen(language),
+    onAudioLevel: rms => {
+      const level = Math.min(1, Math.max(0, (rms - 0.008) / 0.12));
+      waveformRef.current?.style.setProperty("--kohda-voice-level", String(level));
+    },
     onFinal: () => { clearSendTimer(); sendTimer.current = window.setTimeout(() => finishMicRef.current(), SEND_AFTER_MS); },
   });
   const finishMicRef = useRef<() => void>(() => {});
@@ -368,6 +475,11 @@ export function AssistantPanel() {
     const transcript = transcriptRef.current;
     if (transcript) transcript.scrollTop = transcript.scrollHeight;
   }, [thread?._id, thread?.messages.length, thread?.pending.length, pending, deciding, open, showHistory]);
+  // While an answer is being written, follow it unless they've scrolled up to read.
+  useEffect(() => {
+    const transcript = transcriptRef.current;
+    if (live && transcript && transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 140) transcript.scrollTop = transcript.scrollHeight;
+  }, [live]);
 
   // Move focus into the panel without opening the mobile keyboard.
   useEffect(() => {
@@ -385,21 +497,6 @@ export function AssistantPanel() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  // The launcher keeps inviting them: a greeting bubble pops up a few seconds in, then a new one every 45 seconds
-  // (each stays 9 seconds), until they open the chat or dismiss the bubble this session. The launcher itself
-  // keeps a gentle bounce (CSS).
-  const canGreet = !!status?.enabled && !open;
-  useEffect(() => {
-    if (!canGreet || sessionStorage.getItem(TEASER_KEY)) return;
-    let n = 0;
-    let hide = 0;
-    const pop = () => { setTeaser(n++ % GREETINGS); window.clearTimeout(hide); hide = window.setTimeout(() => setTeaser(null), 9000); };
-    const first = window.setTimeout(pop, 2500);
-    const every = window.setInterval(pop, 45000);
-    return () => { window.clearTimeout(first); window.clearInterval(every); window.clearTimeout(hide); setTeaser(null); };
-  }, [canGreet]);
-
-
   if (!status?.enabled) return null;
   const name = status.name;
   const staff = user?.role === "admin" || user?.role === "ops";
@@ -409,7 +506,8 @@ export function AssistantPanel() {
     const reason = (error.details as { reason?: unknown } | undefined)?.reason;
     return staff && typeof reason === "string" && reason ? `${error.message} (${reason.slice(0, 240)})` : error.message;
   };
-  const left = Math.max(0, status.dailyLimit - status.usedToday);
+  const unlimited = status.dailyLimit === 0; // limits switched off (admin panel › Kohda › Settings)
+  const left = unlimited ? Infinity : Math.max(0, status.dailyLimit - status.usedToday);
 
   const uploading = uploads.some(u => !u.asset && !u.error);
   const canAttach = !pending && left > 0 && mic === "idle" && uploads.length < MAX_FILES;
@@ -464,15 +562,20 @@ export function AssistantPanel() {
     const files = spoken ? [] : ready;
     const q = question.trim() || (files.length ? (files.length === 1 ? "Here's a file." : "Here are my files.") : "");
     if (!q || pending || (!spoken && uploading)) return;
+    // "Yes" / "haan, kar do" to a waiting Confirm card presses its button.
+    const decision = thread?.pending.length && !files.length ? spokenDecision(q) : null;
+    if (decision) { setText(""); void decide(decision); return; }
     if (status?.voice && (spoken || speakAll)) unlockAudio();
+    setReplyReadyAt(0);
     setPending({ text: q, files: files.map(({ name, mimeType }) => ({ name, mimeType })) });
     setText("");
     try {
-      const next = await assistantApi.ask(q, thread?._id, files);
+      const next = await assistantApi.ask(q, thread?._id, files, setLive);
       if (files.length) setUploads(list => list.filter(u => !u.asset));
       setThread(next);
       localStorage.setItem(THREAD_KEY, next._id);
       const reply = next.messages.at(-1);
+      if (reply?.role === "assistant" && !next.pending.length) setReplyReadyAt(Date.now());
       // "Give me a walkthrough": Kohda answers with a button to /home?tour=1, and the tour starts right away.
       const tour = reply?.role === "assistant" ? reply.buttons?.find(b => b.kind === "open" && b.value.startsWith("/home?tour=1")) : undefined;
       if (tour) { setOpen(false); navigate(tour.value); }
@@ -483,6 +586,7 @@ export function AssistantPanel() {
       if (error instanceof ApiError && error.code === "thread_full") newChat();
     } finally {
       setPending(null);
+      setLive(null);
       reloadStatus();
     }
   }
@@ -493,16 +597,19 @@ export function AssistantPanel() {
     if (!thread || deciding) return;
     const id = thread._id;
     if (choice === "confirm" && status?.voice && speakAll) unlockAudio();
+    setReplyReadyAt(0);
     setDeciding(choice);
     try {
-      const next = choice === "confirm" ? await assistantApi.confirm(id) : await assistantApi.cancel(id);
+      const next = choice === "confirm" ? await assistantApi.confirm(id, setLive) : await assistantApi.cancel(id);
       setThread(next);
       const reply = next.messages.at(-1);
+      if (choice === "confirm" && reply?.role === "assistant" && !next.pending.length && !reply.steps.some(step => step.startsWith("✗"))) setReplyReadyAt(Date.now());
       if (choice === "confirm" && status?.voice && speakAll && reply?.role === "assistant" && reply.text.trim()) void readAloud(next.messages.length - 1, reply.text);
     } catch (error) {
       toast.error(failText(error, "Something went wrong. Check the result below."));
       assistantApi.thread(id).then(setThread).catch(() => {});
     } finally {
+      setLive(null);
       setDeciding(null);
     }
   }
@@ -520,9 +627,7 @@ export function AssistantPanel() {
 
   /** Opening from the launcher: the first time this session, Kohda says hello (the tap allows the audio). */
   function openChat() {
-    setTeaser(null);
     setSize(value => (value === "min" ? "normal" : value));
-    sessionStorage.setItem(TEASER_KEY, "1");
     setOpen(true);
     if (!status?.voice || !speakAll || sessionStorage.getItem(INTRO_KEY)) return;
     sessionStorage.setItem(INTRO_KEY, "1");
@@ -539,6 +644,7 @@ export function AssistantPanel() {
   }
 
   function newChat() {
+    setReplyReadyAt(0);
     setThread(null);
     setShowHistory(false);
     localStorage.removeItem(THREAD_KEY);
@@ -547,6 +653,7 @@ export function AssistantPanel() {
   async function openThread(id: string) {
     try {
       setThread(await assistantApi.thread(id));
+      setReplyReadyAt(0);
       localStorage.setItem(THREAD_KEY, id);
       setShowHistory(false);
     } catch {
@@ -562,6 +669,21 @@ export function AssistantPanel() {
 
   const messages = thread?.messages ?? [];
   const actions = staff ? ACTIONS.staff : ACTIONS.agent;
+  const listingAddress = listingPage?.listing._id === listingId ? listingPage?.listing.address : undefined;
+  const listingContext = listingId ? listingAddress || `listing ID ${listingId}` : undefined;
+  const contextualActions = pageSuggestions(path, listingContext);
+  const suggested = contextualActions ?? actions.welcome;
+  const menuActions = contextualActions
+    ? [...contextualActions, ...actions.all.filter(action => !contextualActions.some(item => item.prompt === action.prompt))]
+    : actions.all;
+  const working = Boolean(pending || deciding === "confirm");
+  const expression: KohdaExpression = mic === "talking" ? "listening"
+    : mic === "sending" || working ? "working"
+    : speakingAt !== null ? "speaking" : replyReadyAt ? "ready" : "idle";
+  const activity = mic === "talking" ? (t.isListening ? "Listening" : "Connecting microphone")
+    : mic === "sending" ? "Transcribing"
+    : working ? (deciding === "confirm" ? "Applying changes" : "Working on your request")
+    : speakingAt !== null ? "Reading aloud" : replyReadyAt ? "Reply ready" : "Hub assistant";
   const canAsk = left > 0 && !uploading && mic === "idle" && !pending && !deciding;
 
   /** A button under a reply. Links leave the chat open, except a Hub page, which the chat makes way for. */
@@ -583,33 +705,26 @@ export function AssistantPanel() {
       : `mailto:?subject=${encodeURIComponent(button.subject ?? "")}&body=${encodeURIComponent(button.value)}`;
   }
 
+  const spot = COMPACT.find(([route]) => route.test(path))?.[1];
+
   return (
     <>
-      {!open && !NO_BUTTON.some(route => route.test(path)) && (
-        <>
-          {teaser !== null && (
-            <div className="kohda-teaser print:hidden" role="status">
-              <button type="button" onClick={openChat} className="kohda-teaser-text">
-                {greeting(teaser, user?.name?.trim().split(/\s+/)[0], name)}
-              </button>
-              <button type="button" onClick={() => { setTeaser(null); sessionStorage.setItem(TEASER_KEY, "1"); }} className="kohda-teaser-close" aria-label="Dismiss"><X className="size-3.5" /></button>
-            </div>
-          )}
-          <button ref={launcherRef} type="button" onClick={openChat} className="kohda-launcher kohda-launcher-pop print:hidden"
-            aria-label={`Ask ${name}`} aria-haspopup="dialog">
-            <Sparkles className="size-5" />
-            <span>Ask {name}</span>
-          </button>
-        </>
+      {!open && (
+        <button ref={launcherRef} type="button" onClick={openChat} className="kohda-launcher print:hidden" data-spot={spot}
+          aria-label={`Ask ${name}`} aria-haspopup="dialog">
+          <span className="kohda-launcher-icon" aria-hidden="true">
+            <KohdaFace showMessage={!working} expression={working ? "working" : "idle"} />
+          </span>
+        </button>
       )}
 
       {open && (
-        <div role="dialog" aria-label={`Chat with ${name}`} className="kohda-panel print:hidden" data-size={size}>
+        <div role="dialog" aria-label={`Chat with ${name}`} className="kohda-panel print:hidden" data-size={size} data-spot={spot}>
           <header className="kohda-header">
-            <span className="kohda-brand-icon" aria-hidden="true"><Sparkles className="size-5" /></span>
+            <span className="kohda-brand-icon" aria-hidden="true"><KohdaFace expression={expression} /></span>
             <div className="min-w-0 flex-1" onClick={() => size === "min" && setSize("normal")}>
               <div className="kohda-name">{name}</div>
-              <div className="kohda-subtitle">Hub assistant</div>
+              <div className="kohda-subtitle" role="status">{activity}</div>
             </div>
             <div className="kohda-actions">
               <button type="button" onClick={() => setMenu(value => (value === "actions" ? null : "actions"))} className="kohda-header-button" aria-expanded={showActions}
@@ -618,7 +733,7 @@ export function AssistantPanel() {
               </button>
               {showActions && (
                 <div role="menu" className="kohda-actions-menu">
-                  {actions.all.map(({ label, prompt, icon: Icon }) => (
+                  {menuActions.map(({ label, prompt, icon: Icon }) => (
                     <button key={label} type="button" role="menuitem" disabled={!canAsk}
                       onClick={() => { setMenu(null); setShowHistory(false); void ask(prompt); }}>
                       <Icon className="size-4" aria-hidden="true" /><span>{label}</span>
@@ -653,7 +768,7 @@ export function AssistantPanel() {
             <button type="button" onClick={() => setShowHistory(value => !value)} className="kohda-tool" aria-pressed={showHistory}>
               <History className="size-4" />History
             </button>
-            <span className="kohda-quota">{left}/{status.dailyLimit} left today</span>
+            <span className="kohda-quota">{unlimited ? "No daily limit" : `${left}/${status.dailyLimit} left today`}</span>
           </div>
 
           {showHistory ? (
@@ -677,11 +792,11 @@ export function AssistantPanel() {
             <div ref={transcriptRef} className="kohda-scroll kohda-transcript">
               {messages.length === 0 && !pending && (
                 <div className="kohda-welcome">
-                  <span className="kohda-welcome-icon" aria-hidden="true"><Sparkles className="size-6" /></span>
+                  <span className="kohda-welcome-icon" aria-hidden="true"><KohdaFace /></span>
                   <h2>{user?.name?.trim() ? `Hi, ${user.name.trim().split(/\s+/)[0]}` : `Ask ${name}`}</h2>
                   <p>What can I help you with today?</p>
                   <div className="kohda-suggestions">
-                    {actions.welcome.map(({ label, prompt, icon: Icon }) => (
+                    {suggested.map(({ label, prompt, icon: Icon }) => (
                       <button key={prompt} type="button" onClick={() => void ask(prompt)} disabled={!canAsk}>
                         <span className="kohda-option-icon"><Icon className="size-4" /></span>
                         <ArrowDownRight className="kohda-option-arrow size-4" />
@@ -699,13 +814,23 @@ export function AssistantPanel() {
               {!pending && thread && thread.pending.length > 0 && (
                 <ConfirmCard actions={thread.pending} busy={deciding} onConfirm={() => void decide("confirm")} onCancel={() => void decide("cancel")} />
               )}
-              {deciding === "confirm" && <div className="kohda-status" role="status"><Loader2 className="size-4 animate-spin" />Applying changes…</div>}
               {loadingVoice && <div className="kohda-status" role="status"><Loader2 className="size-4 animate-spin" />Getting the voice ready…</div>}
-              {pending && (
-                <>
-                  <Bubble item={{ role: "user", text: pending.text, files: pending.files, at: Date.now() }} />
-                  <div className="kohda-status" role="status"><Loader2 className="size-4 animate-spin" />Looking it up…</div>
-                </>
+              {pending && <Bubble item={{ role: "user", text: pending.text, files: pending.files, at: Date.now() }} />}
+              {working && (
+                <div className="kohda-progress">
+                  <div className="kohda-progress-heading">
+                    <Loader2 className="size-4 kohda-progress-spinner" aria-hidden="true" />
+                    <span>{deciding === "confirm" ? "Applying changes…" : "Working on your request…"}</span>
+                  </div>
+                  {live?.steps.length ? (
+                    <ul className="kohda-progress-steps" aria-label="Activity">
+                      {live.steps.map(step => <li key={step}>{step}</li>)}
+                    </ul>
+                  ) : null}
+                </div>
+              )}
+              {live?.text && (
+                <Bubble working item={{ role: "assistant", text: live.text, steps: [], at: Date.now() }} />
               )}
             </div>
           )}
@@ -746,6 +871,7 @@ export function AssistantPanel() {
                     }
                   }}
                   aria-label="Message"
+                  dir="auto"
                   placeholder={mic === "talking" ? "Listening… pause when you’re done" : status.voice ? `Tap the mic and talk, or type to ${name}…` : left > 0 ? `Ask ${name}…` : "Daily limit reached"}
                   disabled={Boolean(pending) || Boolean(deciding) || left === 0}
                   rows={1}
@@ -781,6 +907,30 @@ export function AssistantPanel() {
                         )}
                       </div>
                     </>
+                  )}
+                  {status.voice && t.isSupported && (
+                    <div className="kohda-attach">
+                      <button type="button" disabled={mic !== "idle"} onClick={() => setMenu(value => (value === "language" ? null : "language"))}
+                        aria-haspopup="menu" aria-expanded={menu === "language"} className="kohda-input-button kohda-language"
+                        aria-label={`Language you speak: ${LANGUAGES.find(l => l.id === language)!.label}`} title="Language you speak">
+                        {LANGUAGES.find(l => l.id === language)!.short}
+                      </button>
+                      {menu === "language" && (
+                        <div role="menu" className="kohda-actions-menu kohda-attach-menu">
+                          {LANGUAGES.map(l => (
+                            <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === language}
+                              onClick={() => { setLanguage(l.id); localStorage.setItem(LANGUAGE_KEY, l.id); setMenu(null); }}>
+                              <Check className="size-4" aria-hidden="true" style={{ opacity: l.id === language ? 1 : 0 }} /><span>{l.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {mic === "talking" && t.isListening && (
+                    <span ref={waveformRef} className="kohda-voice-waveform" aria-hidden="true">
+                      <span /><span /><span /><span /><span />
+                    </span>
                   )}
                   {status.voice && t.isSupported && (
                     <button type="button" onClick={toggleMic} disabled={Boolean(pending) || left === 0 || mic === "sending"}

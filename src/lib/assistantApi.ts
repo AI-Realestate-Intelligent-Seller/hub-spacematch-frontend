@@ -1,6 +1,6 @@
 // Kohda, the Hub assistant (backend/src/modules/assistant).
-import { api } from "./api";
-import { apiGet, apiSend } from "./apiData";
+import { ApiError, api } from "./api";
+import { apiGet, apiSend, fromApi, notifyDataChanged } from "./apiData";
 import { uploadInParts } from "./reelStudioApi";
 import { transcriptionSession } from "./voiceFillApi";
 
@@ -14,23 +14,67 @@ export type AssistantThreadSummary = { _id: string; title: string; updatedAt: nu
 export type ChatButton = { label: string; kind: "reply" | "open" | "copy" | "text" | "email"; value: string; subject?: string };
 export type ChatItem =
   | { role: "user"; text: string; at: number; files?: ChatFile[] }
-  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[] };
+  /** sources: the web pages the answer cites, when Kohda searched the web. */
+  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[] };
 /** An action Kohda proposed, waiting for Confirm / Cancel. */
 export type PendingAction = { _id: string; label: string; summary: string; fields: [string, string][] };
+/** What the mic listens for ("auto" detects it). Same list as the backend's LISTEN_LANGUAGES. */
+export type ListenLanguage = "auto" | "en" | "ur" | "hi";
 export type AssistantThread = { _id: string; title: string; messages: ChatItem[]; pending: PendingAction[] };
+
+/** An answer while it's being written. */
+export type LiveAnswer = { text: string; steps: string[] };
+
+type StreamEvent =
+  | { type: "start" } | { type: "text"; text: string } | { type: "steps"; steps: string[] } | { type: "done"; thread: unknown }
+  | { type: "error"; status: number; error: { code: string; message: string; details?: unknown } };
+
+/** POST a question or a Confirm and report the answer as it's written. Falls back to plain JSON if the server doesn't stream. */
+async function streamed(path: string, body: unknown, onLive: (live: LiveAnswer) => void): Promise<AssistantThread> {
+  return api<AssistantThread>(path, {
+    method: "POST", body: body === undefined ? undefined : JSON.stringify(body), headers: { Accept: "text/event-stream, application/json" },
+  }, async response => {
+    if (!response.body || !response.headers.get("content-type")?.includes("text/event-stream")) return fromApi<AssistantThread>(await response.json());
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    const live: LiveAnswer = { text: "", steps: [] };
+    let buffer = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const events = buffer.split("\n\n");
+      buffer = events.pop()!;
+      let changed = false;
+      for (const raw of events) {
+        if (!raw.startsWith("data: ")) continue; // ": waiting" keeps the connection open
+        const event = JSON.parse(raw.slice(6)) as StreamEvent;
+        if (event.type === "done") return fromApi<AssistantThread>(event.thread);
+        if (event.type === "error") throw new ApiError(event.status, event.error.code, event.error.message, event.error.details);
+        if (event.type === "text") { live.text += event.text; changed = true; }
+        if (event.type === "steps") { live.steps = event.steps; changed = true; }
+      }
+      if (changed) onLive({ ...live });
+    }
+    throw new ApiError(502, "cut_off", "The answer was cut off. Reopen the chat in a minute to see it.");
+  });
+}
 
 export const assistantApi = {
   status: () => apiGet<AssistantStatus>("/assistant/status"),
   threads: () => apiGet<AssistantThreadSummary[]>("/assistant/threads"),
   thread: (id: string) => apiGet<AssistantThread>(`/assistant/threads/${encodeURIComponent(id)}`),
   // notify=false: asking changes nothing other pages show.
-  ask: (text: string, threadId?: string, attachments: Attachment[] = []) =>
-    apiSend<AssistantThread>("POST", "/assistant/ask", { text, ...(threadId ? { threadId } : {}), ...(attachments.length ? { attachments } : {}) }, false),
+  ask: (text: string, threadId: string | undefined, attachments: Attachment[], onLive: (live: LiveAnswer) => void) =>
+    streamed("/assistant/ask", { text, ...(threadId ? { threadId } : {}), ...(attachments.length ? { attachments } : {}) }, onLive),
   /** Runs the waiting actions (as you), then Kohda reports back. */
-  confirm: (threadId: string) => apiSend<AssistantThread>("POST", `/assistant/threads/${encodeURIComponent(threadId)}/confirm`, undefined, true),
+  confirm: async (threadId: string, onLive: (live: LiveAnswer) => void) => {
+    const thread = await streamed(`/assistant/threads/${encodeURIComponent(threadId)}/confirm`, undefined, onLive);
+    notifyDataChanged();
+    return thread;
+  },
   cancel: (threadId: string) => apiSend<AssistantThread>("POST", `/assistant/threads/${encodeURIComponent(threadId)}/cancel`, undefined, false),
   /** Single-use live-transcription socket for the mic button. */
-  listen: () => transcriptionSession("/assistant/listen"),
+  listen: (language: ListenLanguage = "auto") => transcriptionSession("/assistant/listen", { language }),
   /** An answer read aloud (MP3). */
   speak: (text: string) => api<Blob>("/assistant/speak", { method: "POST", body: JSON.stringify({ text }) }, r => r.blob()),
   /** Files picked from the person's own Google Drive: copied into chat storage by the server; same ids as uploads. */

@@ -17,6 +17,8 @@ export type UseRealtimeTranscriptionOptions = {
   vadSilenceSeconds?: number;
   /** Called with each utterance's final text, e.g. to save or act on it. */
   onFinal?: (text: string) => void;
+  /** Normalized RMS microphone level, sampled every 100 ms while listening. */
+  onAudioLevel?: (level: number) => void;
   onEnd?: (end: TranscriptionEnd) => void;
   /** Where the single-use session comes from (default: Voice Fill's POST /voice-fill/session). */
   getSession?: () => Promise<{ url: string }>;
@@ -59,6 +61,9 @@ export function useRealtimeTranscription(
             vadSilenceSeconds,
           }),
         onFinal: text => latest.current.options.onFinal?.(text),
+        onAudioLevel: latest.current.options.onAudioLevel
+          ? level => latest.current.options.onAudioLevel?.(level)
+          : undefined,
         onEnd: end => latest.current.options.onEnd?.(end),
       };
     }, setView),

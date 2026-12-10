@@ -32,7 +32,7 @@ type BrollPreview = { url: string; size: number };
 
 export const useBrollCatalog = (enabled = true, as?: string) =>
   useApiData(enabled ? `reel-studio:broll:${as ?? ""}` : null, () =>
-    api<BrollCatalog>(`/reel-studio/broll${as ? `?as=${encodeURIComponent(as)}` : ""}`));
+    api<BrollCatalog>(`/reel-studio/broll${as ? `?as=${encodeURIComponent(as)}` : ""}`), { keep: true });
 
 export const useBrollPreview = (id: string | null) =>
   useApiData(id ? `reel-studio:broll:${id}` : null, () =>

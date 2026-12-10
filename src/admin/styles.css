@@ -478,6 +478,7 @@ dialog.wide { width: min(860px, calc(100% - 32px)); }
 .form-section { min-width: 0; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: #fcfbf8; }
 .form-section > legend { padding: 0 6px; font-weight: 700; font-size: 14px; }
 .form-section > .field-hint { margin: -2px 0 10px; }
+.form-section > .settings-fields { margin: 10px 0 0; }
 .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .form-grid > label, .form-grid > fieldset { min-width: 0; font-size: 13px; }
 .form-grid .span-2 { grid-column: span 2; }

@@ -150,6 +150,8 @@ export type RealtimeTranscriptionOptions = {
   stopWhenHidden?: boolean;
   onPartial?: (text: string) => void;
   onFinal?: (text: string) => void;
+  /** Normalized RMS microphone level for each 100 ms frame while listening. */
+  onAudioLevel?: (level: number) => void;
   onStateChange?: (state: TranscriptionState) => void;
   onError?: (message: string, code: string) => void;
   onEnd?: (end: TranscriptionEnd) => void;
@@ -571,7 +573,15 @@ export async function startRealtimeTranscription(
         }
         source = context.createMediaStreamSource(stream);
         worklet = new AudioWorkletNode(context, WORKLET_NAME);
-        worklet.port.onmessage = event => sendFrame(event.data as ArrayBuffer);
+        worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+          sendFrame(event.data);
+          if (state === "listening" && options.onAudioLevel) {
+            const samples = new Int16Array(event.data);
+            let sumSquares = 0;
+            for (const sample of samples) sumSquares += sample * sample;
+            options.onAudioLevel(Math.sqrt(sumSquares / samples.length) / 0x8000);
+          }
+        };
         const silentSink = context.createGain();
         silentSink.gain.value = 0;
         source

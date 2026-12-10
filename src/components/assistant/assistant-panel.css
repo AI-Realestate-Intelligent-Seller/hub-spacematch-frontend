@@ -43,24 +43,178 @@
 .kohda-launcher {
   right: 1rem;
   bottom: calc(5rem + env(safe-area-inset-bottom));
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  min-height: 2.8rem;
-  max-width: calc(100% - 2rem);
-  padding: .6rem .9rem;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
   border: 1px solid #68503a;
   border-radius: 999px;
-  background: var(--kohda-header);
+  background: linear-gradient(135deg, #443023, var(--kohda-header) 66%);
   color: var(--kohda-on-header);
   box-shadow: 0 8px 24px #251b173a;
-  font-size: .9rem;
-  font-weight: 700;
 }
 
 .kohda-launcher:hover { background: #493523; }
-.kohda-launcher svg { color: #edc58a; flex: none; }
-.kohda-launcher span { overflow-wrap: anywhere; }
+
+.kohda-launcher-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: .8rem;
+  background: linear-gradient(145deg, #ffe3b6, #edc58a);
+  color: var(--kohda-header);
+}
+
+.kohda-face {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 1.5em;
+  height: 1.4em;
+  font-size: 1.12rem;
+}
+
+.kohda-face-head {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 1em;
+  border-radius: .36em;
+  background: linear-gradient(155deg, #ffedcd, #d9a965);
+  box-shadow: inset 0 0 0 1px #79501f45, 0 1px 2px #271f1852;
+}
+
+.kohda-face-head::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: calc(50% - .05em);
+  width: .1em;
+  height: .22em;
+  background: #79501f;
+  border-radius: 99px;
+  box-shadow: 0 -.15em 0 .045em #a36e37;
+}
+
+.kohda-face-visor {
+  position: relative;
+  width: 1.18em;
+  height: .69em;
+  border-radius: .25em;
+  background: var(--kohda-header);
+  color: #ffe1ae;
+}
+
+.kohda-face-visor::before {
+  content: "";
+  position: absolute;
+  top: .14em;
+  left: .24em;
+  width: .15em;
+  height: .21em;
+  border-radius: 99px;
+  background: currentColor;
+  box-shadow: .55em 0 currentColor;
+}
+
+.kohda-face-visor::after {
+  content: "";
+  position: absolute;
+  top: .38em;
+  left: .46em;
+  width: .26em;
+  height: .13em;
+  border-bottom: .075em solid currentColor;
+  border-radius: 0 0 100% 100%;
+}
+
+.kohda-face[data-expression="listening"] .kohda-face-visor::before { height: .29em; top: .1em; }
+.kohda-face[data-expression="listening"] .kohda-face-visor::after {
+  width: .15em;
+  height: .15em;
+  left: .515em;
+  border: .065em solid currentColor;
+  border-radius: 50%;
+}
+
+.kohda-face[data-expression="working"] .kohda-face-visor::after { height: .04em; top: .47em; }
+.kohda-face[data-expression="ready"] .kohda-face-visor::after {
+  width: .38em;
+  height: .16em;
+  left: .4em;
+  border-bottom-width: .12em;
+}
+
+.kohda-face[data-expression="speaking"] .kohda-face-visor::after {
+  height: .17em;
+  border: .065em solid currentColor;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kohda-face[data-expression="working"] .kohda-face-visor::before { animation: kohda-face-blink 3.6s ease-in-out infinite; }
+  .kohda-face[data-expression="speaking"] .kohda-face-visor::after { animation: kohda-mouth 650ms ease-in-out infinite alternate; }
+}
+
+@keyframes kohda-mouth {
+  from { transform: scaleY(.5); }
+  to { transform: scaleY(1.2); }
+}
+
+.kohda-reply-icon .kohda-face { font-size: .81rem; }
+.kohda-welcome-icon .kohda-face { font-size: 1.5rem; }
+
+.kohda-face-message {
+  position: absolute;
+  top: -.27em;
+  right: -.46em;
+  width: .87em;
+  height: .59em;
+  border: 1px solid #79501f;
+  border-radius: 99px 99px 99px .18em;
+  background: #fff1d6;
+  transform-origin: bottom left;
+}
+
+.kohda-face-message::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - .045em);
+  left: .17em;
+  width: .09em;
+  height: .09em;
+  border-radius: 50%;
+  background: #79501f;
+  box-shadow: .18em 0 #79501f, .36em 0 #79501f;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kohda-launcher-icon .kohda-face[data-expression="idle"] { animation: kohda-face-bob 8s ease-in-out infinite; }
+  .kohda-launcher-icon .kohda-face[data-expression="idle"] .kohda-face-visor::before { animation: kohda-face-blink 8s ease-in-out infinite; }
+  .kohda-face-message { animation: kohda-message-pop 8s ease-in-out infinite; }
+
+  .kohda-launcher:is(:hover, :focus-visible) :is(.kohda-face, .kohda-face-message),
+  .kohda-launcher:is(:hover, :focus-visible) .kohda-face-visor::before { animation: none; }
+}
+
+@keyframes kohda-face-bob {
+  0%, 24%, 100% { transform: translateY(0); }
+  12% { transform: translateY(-.16em); }
+}
+
+@keyframes kohda-face-blink {
+  0%, 30%, 34%, 100% { transform: scaleY(1); }
+  32% { transform: scaleY(.13); }
+}
+
+@keyframes kohda-message-pop {
+  0%, 6%, 36%, 100% { opacity: 0; transform: translateY(.12em) scale(.65); }
+  13% { opacity: 1; transform: translateY(-.07em) scale(1.12); }
+  18%, 30% { opacity: 1; transform: translateY(0) scale(1); }
+}
 
 .kohda-panel {
   inset: max(.5rem, env(safe-area-inset-top)) .5rem max(.5rem, env(safe-area-inset-bottom));
@@ -268,6 +422,12 @@
 .kohda-read { margin-top: .2rem; font-size: .8rem; }
 .kohda-steps { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .35rem; }
 
+.kohda-sources { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; font-size: .8rem; color: var(--kohda-muted); }
+.kohda-sources ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.kohda-sources a { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--kohda-line); border-radius: 50%; background: #fff; color: var(--kohda-accent); }
+.kohda-sources a:hover { border-color: var(--kohda-accent); }
+.kohda-sources img { border-radius: .2rem; }
+
 .kohda-step {
   max-width: 100%;
   padding: .13rem .5rem;
@@ -313,6 +473,56 @@
 .kohda-secondary:hover:enabled { border-color: var(--kohda-accent); }
 .kohda-status { display: flex; align-items: center; gap: .4rem; color: var(--kohda-muted); font-size: .85rem; }
 
+.kohda-progress,
+.kohda-result {
+  padding: .6rem .75rem;
+  border: 1px solid var(--kohda-line);
+  border-radius: .75rem;
+  background: var(--kohda-tint);
+  overflow-wrap: anywhere;
+}
+
+.kohda-progress-heading,
+.kohda-result {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.kohda-progress-heading { color: var(--kohda-accent); font-weight: 650; }
+.kohda-progress-spinner { flex: none; }
+.kohda-progress-steps {
+  display: grid;
+  gap: .22rem;
+  margin: .35rem 0 0 1.55rem;
+  padding-inline-start: .7rem;
+  border-inline-start: 1px solid var(--kohda-line);
+  color: var(--kohda-muted);
+  font-size: .82rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kohda-progress-spinner { animation: kohda-progress-spin 1.1s linear infinite; }
+}
+
+@keyframes kohda-progress-spin { to { transform: rotate(1turn); } }
+
+.kohda-result { margin-top: .48rem; background: var(--kohda-surface); }
+.kohda-result-content { min-width: 0; }
+.kohda-result strong { display: block; font-size: .88rem; }
+.kohda-result button {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2rem;
+  color: var(--kohda-accent);
+  font-size: .83rem;
+  font-weight: 650;
+  text-align: start;
+}
+.kohda-result button:hover { text-decoration: underline; }
+.kohda-result button svg { flex: none; }
+
 .kohda-history h2 { margin-bottom: .6rem; font-size: 1rem; }
 .kohda-history-row { display: flex; align-items: center; gap: .4rem; margin-bottom: .4rem; border: 1px solid var(--kohda-line); border-radius: .75rem; background: var(--kohda-surface); }
 .kohda-history-row[data-current="true"],
@@ -345,6 +555,33 @@
 .kohda-input-button { color: var(--kohda-muted); }
 .kohda-input-button:hover:enabled { background: var(--kohda-tint); color: var(--kohda-accent); }
 .kohda-mic[aria-pressed="true"]:enabled { background: #a12f3d; color: white; }
+.kohda-voice-waveform {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: .2rem;
+  min-width: 1.5rem;
+  height: 2.25rem;
+  color: var(--kohda-accent);
+}
+
+.kohda-voice-waveform > span {
+  width: .2rem;
+  height: calc(.2rem + var(--kohda-voice-level, 0) * var(--kohda-bar-rise));
+  border-radius: 999px;
+  background: currentColor;
+  transition: height 110ms ease-out;
+}
+
+.kohda-voice-waveform > :nth-child(odd) { --kohda-bar-rise: .5rem; }
+.kohda-voice-waveform > :nth-child(even) { --kohda-bar-rise: .85rem; }
+.kohda-voice-waveform > :nth-child(3) { --kohda-bar-rise: 1.2rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kohda-voice-waveform > span { transition: none; }
+}
+
 .kohda-send { margin-inline-start: auto; }
 .kohda-privacy { display: flex; align-items: center; justify-content: center; gap: .35rem; margin-top: .35rem; color: var(--kohda-muted); font-size: .76rem; }
 .kohda-privacy svg { flex: none; }
@@ -389,87 +626,9 @@
 .kohda-attach { position: relative; }
 .kohda-attach-menu { top: auto; bottom: calc(100% + .4rem); inset-inline-end: auto; inset-inline-start: 0; width: min(13rem, 70vw); }
 
-/* Voice first: the launcher pops in and pulses gently, a greeting bubble invites a tap, and the mic is the main
-   button while the box is empty. */
-.kohda-launcher-pop {
-  animation: kohda-pop 520ms cubic-bezier(.2, 1.4, .4, 1) both, kohda-pulse 2.4s ease-out 1.2s 3;
-}
-
-@keyframes kohda-pop {
-  0% { opacity: 0; transform: translateY(1rem) scale(.6); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes kohda-pulse {
-  0% { box-shadow: 0 8px 24px #251b173a, 0 0 0 0 #c8955280; }
-  70% { box-shadow: 0 8px 24px #251b173a, 0 0 0 14px #c8955200; }
-  100% { box-shadow: 0 8px 24px #251b173a, 0 0 0 0 #c8955200; }
-}
-
-.kohda-teaser {
-  position: fixed;
-  z-index: 50;
-  right: 1rem;
-  bottom: calc(8.4rem + env(safe-area-inset-bottom));
-  display: flex;
-  align-items: flex-start;
-  gap: .25rem;
-  max-width: min(17rem, calc(100% - 2rem));
-  padding: .65rem .5rem .65rem .85rem;
-  border: 1px solid #e8ded0;
-  border-radius: 1rem 1rem .3rem 1rem;
-  background: #fffdf9;
-  color: #30281e;
-  box-shadow: 0 12px 32px #21160e2e;
-  font-size: .88rem;
-  line-height: 1.4;
-  animation: kohda-pop 420ms cubic-bezier(.2, 1.4, .4, 1) both;
-}
-
-.kohda-teaser-text {
-  all: unset;
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.kohda-teaser-close {
-  all: unset;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 1.4rem;
-  height: 1.4rem;
-  border-radius: 999px;
-  color: #6d6052;
-  cursor: pointer;
-}
-
-.kohda-teaser-close:hover { background: #f6eee1; }
-.kohda-teaser :is(button):focus-visible { outline: 2px solid #b48346; outline-offset: 2px; }
-
 .kohda-mic[data-primary="true"]:enabled {
   background: var(--kohda-accent);
   color: var(--kohda-paper);
-}
-
-@media (min-width: 640px) {
-  .kohda-teaser { right: 1.25rem; bottom: 4.6rem; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kohda-launcher-pop, .kohda-teaser { animation: none; }
-}
-
-/* Keeps drawing the eye: after the pop and pulses, a small bounce every 20 seconds. */
-.kohda-launcher-pop {
-  animation: kohda-pop 520ms cubic-bezier(.2, 1.4, .4, 1) both, kohda-pulse 2.4s ease-out 1.2s 3, kohda-nudge 20s ease-in-out 9s infinite;
-}
-
-@keyframes kohda-nudge {
-  0%, 6%, 100% { transform: translateY(0) scale(1); }
-  1.5% { transform: translateY(-.55rem) scale(1.06); }
-  3% { transform: translateY(0) scale(.98); }
-  4.5% { transform: translateY(-.25rem) scale(1.02); }
 }
 
 /* Window sizes: max fills most of the screen (desktop); min leaves just the header bar. */
@@ -501,6 +660,18 @@
   .kohda-panel[data-size="min"] { inset: auto 1.25rem 1.25rem auto; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .kohda-launcher-pop { animation: none; }
+/* Language button, and Urdu text running right to left paragraph by paragraph. */
+.kohda-language { width: auto; min-width: 2.25rem; padding-inline: .45rem; font-size: .78rem; font-weight: 700; }
+.kohda-panel :is(p, li, h1, h2, h3, h4, dd, .kohda-message-user) { unicode-bidi: plaintext; text-align: start; }
+.kohda-panel .kohda-privacy { text-align: center; }
+
+/* Keep the launcher clear of pages with their own bottom controls. */
+.kohda-launcher[data-spot="side"],
+.kohda-panel[data-size="min"][data-spot="side"] { bottom: 45dvh; }
+.kohda-launcher[data-spot="raised"],
+.kohda-panel[data-size="min"][data-spot="raised"] { bottom: calc(6rem + env(safe-area-inset-bottom)); }
+
+/* Wide enough that the corner is free beside Reels' centered order bar. */
+@media (min-width: 1024px) {
+  .kohda-launcher[data-spot="side"] { bottom: 1.25rem; }
 }
