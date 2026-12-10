@@ -96,7 +96,7 @@ export default function VendorsPage() {
 
   return (
     <>
-      <ManagementList title="Vendors" description="The team’s trusted vendors: mark Preferred, hide bad ones and choose who shows on the public website." label="vendors" query={query}
+      <ManagementList title="Trusted vendors" description="The team’s trusted vendors: mark Preferred, hide bad ones and choose who shows on the public website." label="vendors" query={query}
         summary={({ items }) => (
           <Metrics label="Vendor totals" items={[
             { label: 'Vendors', value: items.length, Icon: Store, hint: items.filter((v) => v.private).length + ' private' },
