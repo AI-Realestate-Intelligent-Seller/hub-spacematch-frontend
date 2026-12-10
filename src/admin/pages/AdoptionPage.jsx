@@ -1,3 +1,4 @@
+import PaginatedTable from '../components/common/PaginatedTable';
 import { Activity, ChevronLeft, ChevronRight, MousePointer2, UserRoundCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import LoadingState from '../components/common/LoadingState';
@@ -53,12 +54,14 @@ function Scoreboard({ data }) {
       <div className="report-grid">
         <section className="panel report-panel">
           <h2>Weekly trend</h2>
-          <table>
-            <thead><tr><th>Week of</th><th>Opened</th><th>Took action</th></tr></thead>
-            <tbody>{trend.map((entry) => (
-              <tr key={entry.weekStart}><th scope="row">{entry.label}</th><td>{entry.inHub}</td><td>{entry.didSomething}</td></tr>
-            ))}</tbody>
-          </table>
+          <PaginatedTable label="Weekly trend" rows={trend}>
+            {(pageRows) => <table>
+              <thead><tr><th>Week of</th><th>Opened</th><th>Took action</th></tr></thead>
+              <tbody>{pageRows.map((entry) => (
+                <tr key={entry.weekStart}><th scope="row">{entry.label}</th><td>{entry.inHub}</td><td>{entry.didSomething}</td></tr>
+              ))}</tbody>
+            </table>}
+          </PaginatedTable>
         </section>
         <section className="panel report-panel">
           <h2>Hub areas used</h2>
@@ -72,10 +75,10 @@ function Scoreboard({ data }) {
       </div>
       <section className="panel">
         <h2 className="section-title">Activity by team member</h2>
-        {rows.length ? <div className="table-scroll" role="region" aria-label="Activity by team member" tabIndex={0}>
-          <table>
+        {rows.length ? <PaginatedTable label="Activity by team member" rows={rows}>
+          {(pageRows) => <table>
             <thead><tr><th>Team member</th><th>Status</th><th>Days in Hub</th><th>Last seen</th><th>Activity</th></tr></thead>
-            <tbody>{rows.map((row) => (
+            <tbody>{pageRows.map((row) => (
               <tr key={row.email}>
                 <th scope="row"><strong>{row.name}</strong><p className="muted">{row.email}</p></th>
                 <td><span className={'status ' + (row.status === 'active' ? 'active' : '')}>{statuses[row.status]}</span></td>
@@ -88,8 +91,8 @@ function Scoreboard({ data }) {
                 </div></td>
               </tr>
             ))}</tbody>
-          </table>
-        </div> : <p className="request-state">No team activity for this week.</p>}
+          </table>}
+        </PaginatedTable> : <p className="request-state">No team activity for this week.</p>}
       </section>
       {trackingSince && <p className="muted">Hub page visits tracked since {chicagoDate.format(trackingSince)}.</p>}
     </div>

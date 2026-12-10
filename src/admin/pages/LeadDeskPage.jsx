@@ -1,3 +1,4 @@
+import PaginatedTable from '../components/common/PaginatedTable';
 import { CalendarPlus, ClipboardCheck, Pencil, Plus, Settings2, Trash2 } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router';
@@ -93,9 +94,9 @@ export default function LeadDeskPage() {
                 })}
               </ul> : <p className="request-state">{rows.length ? 'No leads match these filters.' : 'No leads on the board yet.'}</p>}
               <h2 className="section-title">Agent availability</h2>
-              {agents.length ? <div className="table-scroll" role="region" aria-label="Agent availability" tabIndex={0}>
-                <table><thead><tr><th>Agent</th><th>Status</th><th>Bookings in 30 days</th><th className="actions-column">Actions</th></tr></thead>
-                  <tbody>{agents.map((agent) => (
+              {agents.length ? <PaginatedTable label="Agent availability" rows={agents}>
+                {(pageRows) => <table><thead><tr><th>Agent</th><th>Status</th><th>Bookings in 30 days</th><th className="actions-column">Actions</th></tr></thead>
+                  <tbody>{pageRows.map((agent) => (
                     <tr key={agent.email}>
                       <th scope="row">{agent.name}<p className="muted">{agent.languages?.join(', ')}</p></th>
                       <td>{agent.active ? 'Accepting appointments' : 'Unavailable'}</td><td>{agent.booked30}</td>
@@ -104,8 +105,8 @@ export default function LeadDeskPage() {
                       )}</ActionMenu></td>
                     </tr>
                   ))}</tbody>
-                </table>
-              </div> : <p className="request-state">No assignable agents.</p>}
+                </table>}
+              </PaginatedTable> : <p className="request-state">No assignable agents.</p>}
             </>
           );
         }}

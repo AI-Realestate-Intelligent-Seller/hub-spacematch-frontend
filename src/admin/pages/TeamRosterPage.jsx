@@ -1,3 +1,4 @@
+import PaginatedTable from '../components/common/PaginatedTable';
 import { FolderPlus, ImagePlus, Pencil, UserMinus, UserPlus, UserRoundCheck } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import ActionMenu from '../components/common/ActionMenu';
@@ -98,10 +99,10 @@ export default function TeamRosterPage() {
         {({ agents, removed }) => (
           <>
             <h2 className="section-title">Active members</h2>
-            {agents.length ? <div className="table-scroll" role="region" aria-label="Active members" tabIndex={0}>
-              <table>
+            {agents.length ? <PaginatedTable label="Active members" rows={agents}>
+              {(pageRows) => <table>
                 <thead><tr><th>Member</th><th>Role</th><th>Phone</th><th>Drive folder</th><th className="actions-column">Actions</th></tr></thead>
-                <tbody>{agents.map((member) => (
+                <tbody>{pageRows.map((member) => (
                   <tr key={member.email}>
                     <th scope="row"><div className="identity">
                       {webLink(member.photo) ? <img className="avatar" src={webLink(member.photo)} alt="" loading="lazy" /> : <span className="avatar" aria-hidden="true">{initials(member.name)}</span>}
@@ -120,13 +121,13 @@ export default function TeamRosterPage() {
                     )}</ActionMenu></td>
                   </tr>
                 ))}</tbody>
-              </table>
-            </div> : <p className="request-state">No active roster members.</p>}
+              </table>}
+            </PaginatedTable> : <p className="request-state">No active roster members.</p>}
             <h2 className="section-title">Former members</h2>
-            {removed.length ? <div className="table-scroll" role="region" aria-label="Former members" tabIndex={0}>
-              <table>
+            {removed.length ? <PaginatedTable label="Former members" rows={removed}>
+              {(pageRows) => <table>
                 <thead><tr><th>Member</th><th>Removed</th><th className="actions-column">Actions</th></tr></thead>
-                <tbody>{removed.map((member) => (
+                <tbody>{pageRows.map((member) => (
                   <tr key={member.email}>
                     <th scope="row"><strong>{member.name}</strong><p className="muted">{member.email}</p></th>
                     <td>{member.removedAt ? formatLastSignIn(member.removedAt) : '—'}</td>
@@ -135,8 +136,8 @@ export default function TeamRosterPage() {
                     )}</ActionMenu></td>
                   </tr>
                 ))}</tbody>
-              </table>
-            </div> : <p className="request-state">No former members.</p>}
+              </table>}
+            </PaginatedTable> : <p className="request-state">No former members.</p>}
           </>
         )}
       </ManagementList>

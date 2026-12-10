@@ -1,3 +1,4 @@
+import PaginatedTable from '../components/common/PaginatedTable';
 import { MailPlus, Send, X } from 'lucide-react';
 import { linkResult } from '../components/common/linkResult';
 import { useDispatch } from 'react-redux';
@@ -60,10 +61,10 @@ export default function InvitationsPage() {
       <ManagementList title="Invitations" description="Email people a link to join the Hub. They choose their own password, add their details and get a short tour." label="invitations" query={query}
         primaryAction={<button className="primary" type="button" onClick={() => open('invite')}><MailPlus size={17} /> Invite user</button>}>
         {({ items }) => items.length ? (
-          <div className="table-scroll" role="region" aria-label="Invitation list" tabIndex={0}>
-            <table>
+          <PaginatedTable label="Invitation list" rows={items}>
+            {(pageRows) => <table>
               <thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th className="actions-column">Actions</th></tr></thead>
-              <tbody>{items.map((item) => (
+              <tbody>{pageRows.map((item) => (
                 <tr key={item.email}>
                   <th scope="row"><strong>{item.name || item.email}</strong>{item.name && <p className="muted">{item.email}</p>}{item.note && <p className="muted">{item.note}</p>}</th>
                   <td>{roleLabels[item.role]}</td>
@@ -81,8 +82,8 @@ export default function InvitationsPage() {
                   )}</td>
                 </tr>
               ))}</tbody>
-            </table>
-          </div>
+            </table>}
+          </PaginatedTable>
         ) : <p className="request-state">No invitations yet.</p>}
       </ManagementList>
       <ManagementDialog scope={scope} tag="Invitations" actions={actions} />

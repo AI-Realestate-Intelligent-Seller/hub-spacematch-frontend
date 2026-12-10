@@ -1,3 +1,4 @@
+import PaginatedTable from '../components/common/PaginatedTable';
 import { BadgeCheck, BadgeX, Gauge, Link2, ListChecks, RefreshCw, TrendingUp, UserRoundX } from 'lucide-react';
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
@@ -82,12 +83,14 @@ function AgentCard({ agent, onClose }) {
         {data && !score && <p className="muted">Not checked yet. Use “Check now”, or wait for Monday’s check.</p>}
         {score && <>
           <p><Badge tone={tone[score.color]}>{score.total} / 100</Badge> <span className="muted">Level {score.level} · checked {formatLastSignIn(data.checkedAt)}</span></p>
-          <div className="table-scroll"><table className="data-table" aria-label="Score parts">
-            <thead><tr><th>Part</th><th className="num">Score</th><th>What we saw</th></tr></thead>
-            <tbody>{score.parts.map((p) => (
-              <tr key={p.key}><td><strong>{p.key}</strong> {p.label}</td><td className="num">{p.got ?? '-'} / {p.max}</td><td><span className="cell-sub">{p.detail.join(' · ')}</span></td></tr>
-            ))}</tbody>
-          </table></div>
+          <PaginatedTable label="Score parts" rows={score.parts}>
+            {(pageRows) => <table className="data-table" aria-label="Score parts">
+              <thead><tr><th>Part</th><th className="num">Score</th><th>What we saw</th></tr></thead>
+              <tbody>{pageRows.map((p) => (
+                <tr key={p.key}><td><strong>{p.key}</strong> {p.label}</td><td className="num">{p.got ?? '-'} / {p.max}</td><td><span className="cell-sub">{p.detail.join(' · ')}</span></td></tr>
+              ))}</tbody>
+            </table>}
+          </PaginatedTable>
           {score.fixes.length > 0 && <>
             <h2 className="section-title-sm">Fixes, biggest first</h2>
             <ol className="fix-list">{score.fixes.map((f) => (

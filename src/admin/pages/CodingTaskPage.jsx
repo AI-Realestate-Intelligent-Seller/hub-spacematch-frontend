@@ -1,0 +1,192 @@
+// One coding task: where it is, what the AI did, the preview, and Approve / Ask for changes / Reject.
+import { ArrowLeft, Check, ExternalLink, MessageSquareText, RotateCw, Wallet, X } from 'lucide-react';
+import { useState } from 'react';
+import { useDispatch } from 'react-redux';
+import { Link, useParams } from 'react-router';
+import { Badge } from '../components/common/DataTable';
+import LoadingState, { Spinner } from '../components/common/LoadingState';
+import ManagementDialog from '../components/common/ManagementDialog';
+import RequestState from '../components/common/RequestState';
+import { routes } from '../routes';
+import { codingRequests, dollars, TASK_STATUS, useGetCodingTaskQuery, when } from '../services/codingApi';
+import { openModal } from '../store/modalSlice';
+import { webLink } from '../utils/links';
+
+const BUSY = ['working', 'checking', 'deploying'];
+const REPOS = { frontend: 'Website', backend: 'API' };
+const CHECK = { waiting: ['Running', 'info'], passed: ['Passed', 'ok'], failed: ['Failed', 'bad'] };
+const BUILD = { waiting: ['Building', 'info'], passed: ['Ready', 'ok'], failed: ['Failed', 'bad'] };
+const LIVE = { waiting: ['Going live', 'info'], passed: ['Live', 'ok'], failed: ['Failed', 'bad'] };
+const RETRY = {
+  start: 'Try again', stopped: 'Let it continue', empty: 'Try again', checks: 'Ask the AI to fix it', preview: 'Ask the AI to fix it', conflict: 'Update with the live code',
+};
+const changedRepos = (task) => Object.keys(REPOS).filter((r) => task.repos[r]?.files.length);
+const canRetry = (task) => task.status === 'attention' && RETRY[task.problem] &&
+  (!['checks', 'preview'].includes(task.problem) || Object.values(task.repos).some((r) => r[task.problem]?.state === 'failed'));
+
+const actions = {
+  approve: {
+    title: 'Approve and put it live?', label: 'Approve', success: 'Approved. It’s going to the live site now.',
+    describe: ({ task }) => '“' + task.title + '” will be merged and everyone will get it on the live site in a few minutes.',
+    fields: ({ task }) => (
+      <div className="management-stack">
+        {task.cautions.map((text) => <p className="page-note warn" key={text}>{text}</p>)}
+        {task.databaseChange ? (
+          <section className="form-section">
+            <p>This task changes the database. Update the live database first, from the backend folder:</p>
+            <pre className="task-code">{'git fetch\ngit checkout ' + task.branch + '\nnpm run db:migrate:run\ngit checkout main'}</pre>
+            <label className="check-label settings-fields"><input type="checkbox" name="databaseUpdated" required /> I’ve updated the live database</label>
+          </section>
+        ) : null}
+        <label className="check-label"><input type="checkbox" required /> I’ve tried it on the preview</label>
+      </div>
+    ),
+    request: ({ task }, form) => codingRequests.act(task.id, 'approve', {
+      heads: Object.fromEntries(changedRepos(task).map((r) => [r, task.repos[r].head])), databaseUpdated: form.has('databaseUpdated'),
+    }),
+  },
+  changes: {
+    title: 'Ask for changes', label: 'Send to the AI', success: 'Sent. The AI is working on it.',
+    describe: () => 'The AI keeps what it did and changes only this. You get a new preview afterwards.',
+    fields: () => <label>What should be different?<textarea name="text" required minLength={3} maxLength={5000} rows={6} autoFocus /></label>,
+    request: ({ task }, form) => codingRequests.act(task.id, 'changes', { text: form.get('text') }),
+  },
+  retry: {
+    title: 'Let the AI try again?', label: 'Yes, go ahead', success: 'The AI is working on it.',
+    describe: ({ task }) => 'It uses what’s left of this task’s budget (' + dollars(Math.max(0, task.budgetCents - task.spentCents)) + ').',
+    request: ({ task }) => codingRequests.act(task.id, 'retry'),
+  },
+  budget: {
+    title: 'Raise the budget', label: 'Save budget', success: 'Budget raised.',
+    describe: ({ task }) => dollars(task.spentCents) + ' of ' + dollars(task.budgetCents) + ' is used. If the AI stopped because of this, it continues by itself.',
+    fields: ({ task }) => (
+      <label>New budget for this task, in dollars
+        <input name="budget" type="number" inputMode="decimal" min={task.budgetCents / 100 + 0.5} max="25" step="0.5" defaultValue={Math.min(25, task.budgetCents / 100 + 5)} required autoFocus />
+      </label>
+    ),
+    request: ({ task }, form) => codingRequests.act(task.id, 'budget', { budgetCents: Math.round(Number(form.get('budget')) * 100) }),
+  },
+  reject: {
+    title: 'Reject this task?', label: 'Reject task', danger: true, success: 'Task rejected. The live site wasn’t changed.',
+    describe: ({ task }) => 'The AI stops and its code for “' + task.title + '” is thrown away. The live site isn’t affected. This can’t be undone.',
+    request: ({ task }) => codingRequests.act(task.id, 'reject'),
+  },
+};
+
+function Result({ label, check, names }) {
+  const [text, tone] = names[check?.state ?? 'waiting'];
+  const url = webLink(check?.url);
+  return (
+    <li><span>{label}</span><span>
+      {url && check.state !== 'waiting' && <a href={url} target="_blank" rel="noreferrer">Details</a>} <Badge tone={tone}>{text}</Badge>
+    </span></li>
+  );
+}
+
+function Actions({ task }) {
+  const dispatch = useDispatch();
+  const open = (action) => dispatch(openModal({ scope: 'coding-task', action, task }));
+  const merged = Object.values(task.repos).some((r) => r.merged);
+  const closed = ['live', 'deploying', 'rejected'].includes(task.status) || task.problem === 'deploy';
+  if (closed) return null;
+  const preview = webLink(task.previewUrl);
+  return (
+    <div className="task-actions">
+      {preview && task.status !== 'working' && (
+        <a className={task.status === 'ready' ? 'button primary' : 'button'} href={preview} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" />Open preview</a>
+      )}
+      {task.status === 'ready' && <button type="button" onClick={() => open('approve')}><Check size={16} aria-hidden="true" />Approve</button>}
+      {canRetry(task) && <button type="button" className="primary" onClick={() => open('retry')}><RotateCw size={16} aria-hidden="true" />{RETRY[task.problem]}</button>}
+      {task.status !== 'working' && task.problem !== 'budget' && !merged && <button type="button" onClick={() => open('changes')}><MessageSquareText size={16} aria-hidden="true" />Ask for changes</button>}
+      {(task.problem === 'budget' || task.spentCents > task.budgetCents * 0.7) && <button type="button" className={task.problem === 'budget' ? 'primary' : undefined} onClick={() => open('budget')}><Wallet size={16} aria-hidden="true" />Raise budget</button>}
+      {!merged && <button type="button" className="danger-text" onClick={() => open('reject')}><X size={16} aria-hidden="true" />Reject</button>}
+    </div>
+  );
+}
+
+function Task({ task }) {
+  const [name, tone] = TASK_STATUS[task.status];
+  const repos = Object.keys(REPOS).filter((r) => task.repos[r]);
+  const changed = changedRepos(task);
+  return (
+    <>
+      <section className="panel task-state" aria-label="Status">
+        <div aria-live="polite">
+          <Badge tone={tone}>{name}</Badge>
+          <p>{task.note || (task.status === 'working' ? 'You can close this page. You’ll get a notification when it’s ready.' : null)}</p>
+        </div>
+        <Actions task={task} />
+        {task.status === 'ready' && <p className="field-hint">The preview is a separate copy with test data. Sign in there with your test account, not your Hub password.</p>}
+      </section>
+      <div className="task-layout">
+        <div className="task-column">
+          {task.summary && <section className="panel task-card"><h2>What the AI did</h2><p className="task-text">{task.summary}</p></section>}
+          <section className="panel task-card">
+            <h2>What was asked</h2>
+            <p className="task-text">{task.details}</p>
+            {task.doneWhen && <><h3>Finished when</h3><p className="task-text">{task.doneWhen}</p></>}
+            {task.requests.map((r) => <div key={r.at}><h3>Change asked by {r.by}, {when(r.at)}</h3><p className="task-text">{r.text}</p></div>)}
+            {task.shots.length > 0 && <div className="task-shots">{task.shots.map((src, i) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={'Screenshot ' + (i + 1)} /></a>)}</div>}
+          </section>
+        </div>
+        <div className="task-column">
+          {repos.length > 0 && (
+            <section className="panel task-card">
+              <h2>Checks and preview</h2>
+              <ul className="task-list">
+                {repos.map((r) => {
+                  const work = task.repos[r];
+                  if (work.live) return <Result key={r} label={REPOS[r] + ' on the live site'} check={work.live} names={LIVE} />;
+                  return [
+                    work.files.length > 0 && <Result key={r + 'c'} label={REPOS[r] + ' checks'} check={work.checks} names={CHECK} />,
+                    !Object.values(task.repos).some((x) => x.merged) && <Result key={r + 'p'} label={REPOS[r] + ' preview'} check={work.preview} names={BUILD} />,
+                  ];
+                })}
+              </ul>
+              {changed.map((r) => (
+                <details className="task-files" key={r}>
+                  <summary>{REPOS[r]}: {task.repos[r].files.length} {task.repos[r].files.length === 1 ? 'file' : 'files'} changed</summary>
+                  <ul className="task-list">{task.repos[r].files.map((f) => <li key={f.path}><span>{f.path}</span><span className="muted">{f.status}</span></li>)}</ul>
+                  {webLink(task.repos[r].pull?.url) && <a href={webLink(task.repos[r].pull.url)} target="_blank" rel="noreferrer">See the code on GitHub</a>}
+                </details>
+              ))}
+            </section>
+          )}
+          <section className="panel task-card">
+            <h2>Progress</h2>
+            <ol className="task-list task-log">{[...task.log].reverse().map((l, i) => <li key={l.at + i}><time dateTime={l.at}>{when(l.at)}</time><span>{l.text}</span></li>)}</ol>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function CodingTaskPage() {
+  const { id } = useParams();
+  const [busy, setBusy] = useState(true);
+  const { data: task, error, isFetching, refetch } = useGetCodingTaskQuery(id, { pollingInterval: busy ? 8_000 : 30_000, skipPollingIfUnfocused: true });
+  const nowBusy = !task || BUSY.includes(task.status);
+  if (nowBusy !== busy) setBusy(nowBusy);
+
+  return (
+    <>
+      <Link className="task-back" to={routes.coding}><ArrowLeft size={15} aria-hidden="true" />All tasks</Link>
+      {task ? (
+        <>
+          <header className="page-header">
+            <div>
+              <h1>#{task.number} {task.title}</h1>
+              <p className="muted">Added by {task.createdBy}, {when(task.createdAt)} · {task.modelName} · {dollars(task.spentCents)} of {dollars(task.budgetCents)} used
+                {task.approvedBy && ' · Approved by ' + task.approvedBy + ', ' + when(task.approvedAt)}</p>
+            </div>
+            <div className="page-actions">{isFetching && <span className="muted"><Spinner /> Updating</span>}</div>
+          </header>
+          {error && !isFetching && <div className="refresh-error" role="alert">Couldn’t refresh this task. Showing the last loaded state.</div>}
+          <Task task={task} />
+        </>
+      ) : error && !isFetching ? <div className="panel"><RequestState error={error} onRetry={refetch} /></div> : <LoadingState label="Loading the task…" variant="cards" />}
+      <ManagementDialog scope="coding-task" tag="CodingTasks" actions={actions} />
+    </>
+  );
+}

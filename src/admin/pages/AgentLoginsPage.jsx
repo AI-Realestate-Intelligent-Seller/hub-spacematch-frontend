@@ -1,3 +1,4 @@
+import PaginatedTable from '../components/common/PaginatedTable';
 import { KeyRound } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import ActionMenu from '../components/common/ActionMenu';
@@ -34,10 +35,10 @@ export default function AgentLoginsPage() {
     <>
       <ManagementList title="Agent logins" description="Review password setup, verification, and recent sign-ins." label="agent logins" query={query}>
         {({ rows }) => rows.length ? (
-          <div className="table-scroll" role="region" aria-label="Agent logins" tabIndex={0}>
-            <table>
+          <PaginatedTable label="Agent logins" rows={rows}>
+            {(pageRows) => <table>
               <thead><tr><th>Team member</th><th>Password</th><th>Email</th><th>Last sign-in</th><th className="actions-column">Actions</th></tr></thead>
-              <tbody>{rows.map((row) => (
+              <tbody>{pageRows.map((row) => (
                 <tr key={row.email}>
                   <th scope="row"><strong>{row.name}</strong><p className="muted">{row.email}</p></th>
                   <td>{row.hasLogin ? 'Set' : 'Missing'}</td>
@@ -52,8 +53,8 @@ export default function AgentLoginsPage() {
                   )}</td>
                 </tr>
               ))}</tbody>
-            </table>
-          </div>
+            </table>}
+          </PaginatedTable>
         ) : <p className="request-state">No active team accounts found.</p>}
       </ManagementList>
       <ManagementDialog scope="logins" tag={['Logins', 'Users', 'Roster']} actions={actions} />

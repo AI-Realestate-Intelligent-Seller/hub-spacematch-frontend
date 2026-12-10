@@ -1,3 +1,4 @@
+import PaginatedTable from '../components/common/PaginatedTable';
 import { Building2, CalendarCheck, Pencil, Trash2 } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router';
@@ -168,10 +169,10 @@ export default function ListingsPage() {
                         <option value="">All statuses</option>{statuses.map((value) => <option key={value}>{value}</option>)}
                       </select></label>
                     </div>
-                    {visible.length ? <div className="table-scroll" role="region" aria-label="Listing directory" tabIndex={0}>
-                      <table>
+                    {visible.length ? <PaginatedTable label="Listing directory" rows={visible}>
+                      {(pageRows) => <table>
                         <thead><tr><th>Address</th><th>Status</th><th>Agent</th><th>Price</th><th>Showings</th><th>Launch steps</th><th className="actions-column">Actions</th></tr></thead>
-                        <tbody>{visible.map((listing) => (
+                        <tbody>{pageRows.map((listing) => (
                           <tr key={listing.id}>
                             <th scope="row">{listing.address}<p className="muted">{listing.sellerName}</p></th>
                             <td>{listing.status}</td><td>{listing.agentName}</td><td>{listing.price || '—'}</td><td>{listing.showings}</td>
@@ -181,8 +182,8 @@ export default function ListingsPage() {
                             )}</ActionMenu></td>
                           </tr>
                         ))}</tbody>
-                      </table>
-                    </div> : <p className="request-state">{items.length ? 'No listings match these filters.' : 'No listings yet.'}</p>}
+                      </table>}
+                    </PaginatedTable> : <p className="request-state">{items.length ? 'No listings match these filters.' : 'No listings yet.'}</p>}
                   </>
                 )}
               </>

@@ -137,7 +137,7 @@ export default function AssistantPage() {
                 { header: 'Person', cell: (r) => <Cell main={r.userName} sub={r.userEmail} /> },
                 { header: 'Action', className: 'wide', cell: (r) => <Cell main={r.summary} sub={[r.label, ...r.fields.map(([k, v]) => k + ': ' + v)].join(' · ')} /> },
                 { header: 'Status', cell: (r) => <Badge tone={STATUS[r.status]?.[1] ?? 'neutral'}>{STATUS[r.status]?.[0] ?? r.status}</Badge> },
-                { header: 'Result', className: 'wide', cell: (r) => (r.result ? <Cell main={r.result.length > 160 ? r.result.slice(0, 160) + '…' : r.result} /> : '—') },
+                { header: 'Result', className: 'wide', cell: (r) => (r.result ? <Cell main={r.result} /> : '—') },
                 { header: 'When', className: 'nowrap', cell: (r) => <Cell main={formatLastSignIn(r.createdAt)} sub={r.decidedAt ? 'Decided ' + formatLastSignIn(r.decidedAt) : null} /> },
               ]} />
           )}

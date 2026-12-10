@@ -1,3 +1,4 @@
+import PaginatedTable from '../common/PaginatedTable';
 import { Eye, Pencil, Trash2, UserMinus, UserRoundCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useStartViewAsMutation } from '../../services/adminApi';
@@ -34,8 +35,8 @@ export default function UserTable({ users, currentUserId }) {
   return (
     <>
     {viewError && <div className="refresh-error" role="alert">{viewError}</div>}
-    <div className="table-scroll" role="region" aria-label="User accounts" tabIndex={0}>
-      <table>
+    <PaginatedTable label="User accounts" rows={users}>
+      {(pageRows) => <table>
         <thead>
           <tr>
             <th scope="col">User</th>
@@ -46,7 +47,7 @@ export default function UserTable({ users, currentUserId }) {
           </tr>
         </thead>
         <tbody>
-          {users.map((user) => (
+          {pageRows.map((user) => (
             <tr key={user.id}>
               <th scope="row">
                 <div className="identity">
@@ -101,8 +102,8 @@ export default function UserTable({ users, currentUserId }) {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </table>}
+    </PaginatedTable>
     </>
   );
 }

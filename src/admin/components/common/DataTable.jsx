@@ -1,4 +1,5 @@
 import ActionMenu from './ActionMenu';
+import PaginatedTable from './PaginatedTable';
 
 /**
  * A plain data table.
@@ -9,8 +10,8 @@ import ActionMenu from './ActionMenu';
 export default function DataTable({ label, columns, rows, rowKey = (row) => row.id, actions, rowLabel, empty, rowClass }) {
   if (!rows.length) return <div className="request-state empty-state">{empty}</div>;
   return (
-    <div className="table-scroll">
-      <table className="data-table" aria-label={label}>
+    <PaginatedTable label={label} rows={rows}>
+      {(pageRows) => <table className="data-table" aria-label={label}>
         <thead>
           <tr>
             {columns.map((column) => <th key={column.header} scope="col" className={column.align === 'end' ? 'num' : undefined}>{column.header}</th>)}
@@ -18,7 +19,7 @@ export default function DataTable({ label, columns, rows, rowKey = (row) => row.
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {pageRows.map((row) => {
             const menu = actions?.(row);
             return (
               <tr key={rowKey(row)} className={rowClass?.(row)}>
@@ -34,8 +35,8 @@ export default function DataTable({ label, columns, rows, rowKey = (row) => row.
             );
           })}
         </tbody>
-      </table>
-    </div>
+      </table>}
+    </PaginatedTable>
   );
 }
 

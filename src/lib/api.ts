@@ -1,7 +1,7 @@
 // Client for the new Express backend (backend/).
 //
 // Requests are same-origin by default so auth cookies work. Vite proxies them locally
-// and vercel.json proxies them on Vercel. Set VITE_API_URL to override the API origin.
+// and vercel.ts proxies them on Vercel. Set VITE_API_URL to override the API origin.
 
 import { isViewingAs, viewAsHeaders } from "./viewAs";
 
