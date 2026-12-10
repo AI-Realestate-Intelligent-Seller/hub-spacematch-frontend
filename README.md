@@ -422,7 +422,7 @@ On every deploy the pipeline stamps a **public** manifest into the build output,
 }
 ```
 
-It records the *effective* config the deployment was actually built with (the Viktor dashboard reads it to display the app's auth mode). It is generated — never create or edit it by hand, and don't place files at that path in `public/`. The SPA rewrite in `vercel.json` deliberately excludes it so it's always served as JSON.
+It records the *effective* config the deployment was actually built with (the Viktor dashboard reads it to display the app's auth mode). It is generated — never create or edit it by hand, and don't place files at that path in `public/`. The SPA rewrite in `vercel.ts` deliberately excludes it so it's always served as JSON.
 
 ## Protecting Convex Functions
 
