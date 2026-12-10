@@ -171,9 +171,10 @@ export default function ListingsPage() {
                     </div>
                     {visible.length ? <PaginatedTable label="Listing directory" rows={visible}>
                       {(pageRows) => <table>
-                        <thead><tr><th>Address</th><th>Status</th><th>Agent</th><th>Price</th><th>Showings</th><th>Launch steps</th><th className="actions-column">Actions</th></tr></thead>
+                        <thead><tr><th>#</th><th>Address</th><th>Status</th><th>Agent</th><th>Price</th><th>Showings</th><th>Launch steps</th><th className="actions-column">Actions</th></tr></thead>
                         <tbody>{pageRows.map((listing) => (
                           <tr key={listing.id}>
+                            <td>{visible.indexOf(listing) + 1}</td>
                             <th scope="row">{listing.address}<p className="muted">{listing.sellerName}</p></th>
                             <td>{listing.status}</td><td>{listing.agentName}</td><td>{listing.price || '—'}</td><td>{listing.showings}</td>
                             <td>{listing.stepsDone} / {listing.stepsTotal}</td>

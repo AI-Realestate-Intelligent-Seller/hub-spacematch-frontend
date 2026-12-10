@@ -217,14 +217,14 @@ export function ListingsPage() {
         </div>
       ) : (
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {data.items.map(l => (
+          {data.items.map((l, i) => (
             <Link key={l._id} to={`/listings/${l._id}`} className="group flex gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5 transition hover:shadow-md">
               <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-[#0A0A0A]">
                 {l.photoUrl ? <img src={l.photoUrl} alt="" className="size-full object-cover" /> : <div className="grid size-full place-items-center"><Building2 className="size-7 text-[#D9BC8C]" /></div>}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="truncate font-semibold">{l.address.split(",")[0]}</div>
+                  <div className="truncate font-semibold"><span className="mr-1.5 text-[#9C7434]">{i + 1}.</span>{l.address.split(",")[0]}</div>
                   <StatusChip s={l.status} />
                 </div>
                 <div className="truncate text-xs text-stone-500">{l.sellerName} · {l.agentName}</div>
