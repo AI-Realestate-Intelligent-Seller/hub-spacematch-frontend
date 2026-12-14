@@ -540,7 +540,7 @@ export function HomePage() {
               {now.map(r => <RowLine key={r.key} r={r} />)}
             </div>
           )}
-          {(todayAgent || team) && d && (
+          {(todayAgent || team) && (
             <div data-testid="today-calls">
               <Label
                 right={
@@ -553,7 +553,14 @@ export function HomePage() {
               >
                 Call these {top.length > 1 ? top.length : ""} today
               </Label>
-              {top.length === 0 ? (
+              {!d ? (
+                // No Lofty day yet (never loaded, or this person isn't matched in Lofty): keep the heading, say why.
+                <div className="px-4 py-4 text-[15px] text-stone-600">
+                  {today?.error
+                    ? "Nothing to list yet: see the Lofty note above."
+                    : `${team ? "The team's calls from Lofty show here." : "Your calls from Lofty show here."} ${today?.refreshing ? "Pulling them now…" : "Tap Load from Lofty."}`}
+                </div>
+              ) : top.length === 0 ? (
                 <div className="px-4 py-4 text-[15px] text-stone-600">
                   {doneCount ? `All done. Nice work: ${doneCount} reached today.` : team ? "Nobody on the team is waiting for a call in Lofty right now." : "Nobody waiting on you in Lofty right now."}
                 </div>
@@ -565,11 +572,6 @@ export function HomePage() {
                   Done with these? See the rest in Lofty →
                 </a>
               )}
-            </div>
-          )}
-          {(todayAgent || team) && !d && !today?.error && (
-            <div className="px-4 py-4 text-[15px] text-stone-600">
-              {team ? "The team's Lofty day loads here." : "Your Lofty day loads here."} {today?.refreshing ? "Pulling it now…" : "Tap Load from Lofty."}
             </div>
           )}
           {!todayAgent && !team && now.length === 0 && (

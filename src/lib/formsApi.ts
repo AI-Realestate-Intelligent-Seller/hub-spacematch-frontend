@@ -19,6 +19,8 @@ export interface FormSubmission {
   escalatedAt?: string | number | null; // lead not contacted within 1 hour → escalated
   status: FormSubmissionStatus;
   notes: string | null;
+  /** Set on Lofty leads (synced into the Inbox for staff); their status comes from New Leads. */
+  lofty?: { id: string; handled: string | null; tone: "red" | "amber" | "green" | "gray" };
 }
 
 const send = <T>(path: string, method: string, body: unknown) => api<T>(`/forms${path}`, { method, body: JSON.stringify(body) });

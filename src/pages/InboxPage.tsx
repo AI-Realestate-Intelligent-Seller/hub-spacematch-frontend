@@ -1,10 +1,11 @@
 import { Mail, MessageSquare, Phone } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router";
+import { Link, useOutletContext, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
 import { formsApi, type FormSubmission, type FormSubmissionStatus } from "@/lib/formsApi";
+import { newLeadsApi } from "@/lib/newLeadsApi";
 import { smsHref, telHref } from "@/lib/hub";
 import { formById } from "../../convex/formDefs";
 
@@ -17,6 +18,25 @@ const STATUS = {
 const when = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
 
 type InboxRow = FormSubmission;
+
+function LoftyActions({ s, run, busy }: { s: InboxRow; run: (action: () => Promise<unknown>, message: string) => Promise<void>; busy: boolean }) {
+  const id = s.lofty!.id;
+  const handled = (h: "done" | "not_lead" | "", message: string) => void run(() => newLeadsApi.setHandled({ id, handled: h }), message);
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {s.lofty!.handled
+          ? <button type="button" disabled={busy} onClick={() => handled("", "Reopened")} className="rounded-xl bg-stone-100 px-4 py-2.5 text-sm font-semibold">Reopen</button>
+          : <>
+              <button type="button" disabled={busy} onClick={() => handled("done", "Marked handled")} className="rounded-xl bg-[#9C7434] px-4 py-2.5 text-sm font-semibold text-white">Done</button>
+              <button type="button" disabled={busy} onClick={() => handled("not_lead", "Marked not a real lead")} className="rounded-xl bg-stone-100 px-4 py-2.5 text-sm font-semibold">Not a real lead</button>
+            </>}
+        <Link to={`/new-leads?open=${encodeURIComponent(id)}`} className="rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-sm font-semibold text-white">Open in New Leads</Link>
+      </div>
+      <p className="text-xs text-stone-500">From Lofty (synced every 5 minutes). Log calls, order a CMA or send it to the Lead Desk from New Leads.</p>
+    </>
+  );
+}
 
 function Detail({ s, agents, update, assign, onClose }: {
   s: InboxRow;
@@ -57,6 +77,7 @@ function Detail({ s, agents, update, assign, onClose }: {
             </div>
           ))}
         </div>
+        {s.lofty ? <LoftyActions s={s} run={run} busy={busy} /> : <>
         <label className="text-sm font-medium">
           Notes
           <textarea value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 w-full rounded-xl border border-stone-200 p-3 min-h-[70px]" placeholder="Called, left voicemail…" />
@@ -76,6 +97,7 @@ function Detail({ s, agents, update, assign, onClose }: {
             </select>
           </label>
         )}
+        </>}
         {s.isLead && s.escalatedAt && <p className="text-xs text-orange-700">Escalated to Michael & Cris after 1 hour without contact.</p>}
       </DialogContent>
     </Dialog>
@@ -106,7 +128,7 @@ export function InboxPage() {
     <div className="space-y-5">
       <div>
         <h1 className="font-['Playfair_Display'] text-3xl font-bold text-[#0A0A0A]">Inbox</h1>
-        <p className="text-stone-500 mt-1">Review responses to your shared forms.</p>
+        <p className="text-stone-500 mt-1">Review responses to your shared forms{elevated ? " and new Lofty leads" : ""}.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {(["new", "contacted", "done", "all"] as const).map(t => (
@@ -129,7 +151,7 @@ export function InboxPage() {
         )}
         {shown.map(r => (
           <button key={r._id} type="button" onClick={() => selectResponse(r._id)} className="flex w-full items-center gap-3 p-4 text-left hover:bg-[#F7F5F1]">
-            <span className={`size-2.5 rounded-full shrink-0 ${r.status === "new" ? (r.isLead ? "bg-[#c2410c]" : "bg-[#D9BC8C]") : "bg-stone-200"}`} />
+            <span className={`size-2.5 rounded-full shrink-0 ${r.lofty?.tone === "red" && r.status !== "done" ? "bg-[#c2410c]" : r.status === "new" ? (r.isLead ? "bg-[#c2410c]" : "bg-[#D9BC8C]") : "bg-stone-200"}`} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold truncate">{r.contactName}</div>
               <div className="text-xs text-stone-500 truncate">{r.formTitle}{r.propertyAddress ? ` · ${r.propertyAddress}` : ""}{elevated && r.agentName ? ` · ${r.agentName}` : ""}</div>
