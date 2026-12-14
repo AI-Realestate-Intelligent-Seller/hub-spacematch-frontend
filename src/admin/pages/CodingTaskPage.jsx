@@ -1,9 +1,9 @@
 // One coding task: where it is, what the AI did, the preview, and Approve / Ask for changes / Reject.
 import { PlanText } from '../components/CodingPlan';
 import { ArrowLeft, Check, ExternalLink, MessageSquareText, RotateCw, Wallet, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { Badge } from '../components/common/DataTable';
 import LoadingState, { Spinner } from '../components/common/LoadingState';
 import ManagementDialog from '../components/common/ManagementDialog';
@@ -117,6 +117,32 @@ function OpenPreview({ task, url }) {
   );
 }
 
+/**
+ * ?preview=1 (Kohda's and Slack's "Open preview" buttons): goes straight on to the signed-in preview in this tab, once.
+ * The link is made here, at click time, so no 5-minute link or bypass secret sits in a chat.
+ */
+function AutoPreview({ task }) {
+  const [params, setParams] = useSearchParams();
+  const [note, setNote] = useState(null);
+  const started = useRef(false);
+  const wanted = params.get('preview') === '1';
+  useEffect(() => {
+    if (!wanted || started.current) return;
+    started.current = true;
+    const drop = () => setParams((p) => { p.delete('preview'); return p; }, { replace: true });
+    if (!webLink(task.previewUrl) || task.status === 'working') {
+      setNote('There’s no preview to open yet: it appears here once the AI has built it.');
+      drop();
+      return;
+    }
+    sendRequest(codingRequests.act(task.id, 'preview-link', { to: landing(task) }))
+      .then((link) => window.location.replace(link.url))
+      .catch((error) => { setNote(apiError(error).message); drop(); });
+  }, [wanted, task, setParams]);
+  if (note) return <div className="refresh-error" role="status">{note}</div>;
+  return wanted ? <p className="muted" role="status"><Spinner /> Opening the preview, signed in…</p> : null;
+}
+
 function Actions({ task }) {
   const dispatch = useDispatch();
   const open = (action) => dispatch(openModal({ scope: 'coding-task', action, task }));
@@ -218,6 +244,7 @@ export default function CodingTaskPage() {
             <div className="page-actions">{isFetching && <span className="muted"><Spinner /> Updating</span>}</div>
           </header>
           {error && !isFetching && <div className="refresh-error" role="alert">Couldn’t refresh this task. Showing the last loaded state.</div>}
+          <AutoPreview task={task} />
           <Task task={task} />
         </>
       ) : error && !isFetching ? <div className="panel"><RequestState error={error} onRetry={refetch} /></div> : <LoadingState label="Loading the task…" variant="cards" />}
