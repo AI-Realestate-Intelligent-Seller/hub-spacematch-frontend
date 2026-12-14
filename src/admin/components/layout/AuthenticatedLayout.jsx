@@ -1,6 +1,7 @@
 import { Suspense, useEffect } from 'react';
 import { ArrowLeft, CircleCheck, LogOut, X } from 'lucide-react';
 import { useSession } from '@/auth/session';
+import { useMyHeadshot } from '@/lib/myHeadshot';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
 import { groupFor, navGroups } from '../../navigation';
@@ -15,6 +16,7 @@ import UserActionModal from '../users/UserActionModal';
 export default function AuthenticatedLayout() {
   const { status, user, error } = useSelector((state) => state.auth);
   const { signOut, isSigningOut } = useSession(); // the Hub session: signing out here signs out of the Hub
+  const headshot = useMyHeadshot(status === 'authenticated' ? user?.id : undefined);
   const notice = useSelector((state) => state.modal.notice);
   const dispatch = useDispatch();
   const location = useLocation();
@@ -70,7 +72,9 @@ export default function AuthenticatedLayout() {
       <div className="workspace">
         <header className="topbar">
           <div className="identity">
-            <span className="avatar" aria-hidden="true">{initials(user.name)}</span>
+            {headshot.url
+              ? <img className="avatar" src={headshot.url} alt="" onError={headshot.failed} />
+              : <span className="avatar" aria-hidden="true">{initials(user.name)}</span>}
             <div><strong>{user.name}</strong><span>Administrator</span></div>
           </div>
           <div className="page-actions">

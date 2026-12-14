@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { authErrorMessage, usersApi } from "@/lib/authApi";
+import { headshotChanged } from "@/lib/myHeadshot";
 import { driveApi } from "@/lib/driveApi";
 import { HubTour } from "./HubTour";
 
@@ -122,7 +123,7 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
     if (form.licenseNo.trim().length < 3) return setError("Add your license number.");
     setSaving(true);
     try {
-      if (photo) await usersApi.uploadCmaHeadshot(photo);
+      if (photo) headshotChanged((await usersApi.uploadCmaHeadshot(photo)).url);
       await usersApi.completeOnboarding({
         name: form.name, phone: form.phone, title: form.title || null, licenseNo: form.licenseNo.trim(), bio: form.bio || null,
       });

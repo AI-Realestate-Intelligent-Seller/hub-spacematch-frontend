@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useReelConfig } from "@/lib/reelStudioApi";
 import { useApiData } from "@/lib/apiData";
+import { useMyHeadshot } from "@/lib/myHeadshot";
 import { adOrdersApi } from "@/lib/listingsApi";
 import { sellerListsApi } from "@/lib/sellerListsApi";
 import { areaOf } from "../lib/adoptionAreas";
@@ -64,6 +65,7 @@ function UserMenu() {
   const [open, setOpen] = useState(false);
   const { data: reelConfig } = useReelConfig(open);
   const user = useCurrentUser(); // new backend session
+  const headshot = useMyHeadshot(user?._id);
   const isAdmin = user?.role === "admin";
   const isStaff = isAdmin || user?.role === "ops";
   const adPending = useApiData(open ? "ad-orders:config" : null, () => adOrdersApi.config(), { pollMs: 120_000 }).data?.pending ?? 0; // new backend
@@ -79,8 +81,8 @@ function UserMenu() {
   };
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger aria-label="Account menu" data-tour="account" className="size-9 rounded-full border-2 border-[#D9BC8C] bg-[#1c1a17] text-[#D9BC8C] text-sm font-semibold outline-none">
-        {user?.name
+      <DropdownMenuTrigger aria-label="Account menu" data-tour="account" className="size-9 overflow-hidden rounded-full border-2 border-[#D9BC8C] bg-[#1c1a17] text-[#D9BC8C] text-sm font-semibold outline-none">
+        {headshot.url ? <img src={headshot.url} alt="" className="size-full object-cover" onError={headshot.failed} /> : user?.name
             ?.split(/\s+/)
             .filter(Boolean)
             .slice(0, 2)
