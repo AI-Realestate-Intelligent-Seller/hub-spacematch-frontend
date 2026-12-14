@@ -19,6 +19,7 @@ import {
 import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
+import { CallButton } from "@/components/hub/CallDialog";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useReelConfig } from "@/lib/reelStudioApi";
@@ -285,7 +286,7 @@ export function AppLayout() {
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto"><UserMenu /></div>
+          <div className="ml-auto flex items-center gap-2"><CallButton /><UserMenu /></div>
         </div>
       </header>
 
