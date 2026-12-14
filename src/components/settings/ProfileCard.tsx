@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { authErrorMessage, ROLE_LABEL, usersApi } from "@/lib/authApi";
+import { headshotChanged } from "@/lib/myHeadshot";
 
 type Form = { name: string; phone: string; title: string; licenseNo: string; bio: string };
 
@@ -74,6 +75,7 @@ export function ProfileCard() {
               try {
                 const { url } = await usersApi.uploadCmaHeadshot(file);
                 setHeadshot(url);
+                headshotChanged(url);
                 toast.success("Headshot saved");
               } catch (err) {
                 setPhotoError(authErrorMessage(err, "Could not upload your headshot."));
