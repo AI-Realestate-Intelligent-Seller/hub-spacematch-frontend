@@ -687,3 +687,29 @@
 .kohda-picture-loading { display: grid; place-items: center; border-radius: .6rem; background: var(--kohda-tint); color: var(--kohda-ink); }
 .kohda-message-user .kohda-picture-loading { background: #ffffff25; color: inherit; }
 .kohda-picture-save { font-size: .78rem; text-decoration: underline; color: var(--kohda-ink); }
+
+/* A Coding desk plan or task followed live under Kohda's reply (CodingWatch.tsx) */
+.kohda-coding {
+  margin-top: .55rem; padding: .75rem .8rem;
+  border: 1px solid var(--kohda-line); border-inline-start: 3px solid var(--kohda-accent); border-radius: .85rem;
+  background: var(--kohda-tint); overflow-wrap: anywhere;
+}
+.kohda-coding-title { display: flex; align-items: center; gap: .4rem; color: var(--kohda-accent); font-weight: 700; }
+.kohda-coding-title svg { flex: none; }
+.kohda-coding-steps { display: grid; gap: .2rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .86rem; }
+.kohda-coding-steps li { display: flex; align-items: center; gap: .45rem; color: var(--kohda-muted); }
+.kohda-coding-steps li::before { content: ""; flex: none; width: .55rem; height: .55rem; border: 1.5px solid currentColor; border-radius: 50%; }
+.kohda-coding-steps li[data-state="done"] { color: var(--kohda-ink); }
+.kohda-coding-steps li[data-state="done"]::before { border-color: var(--kohda-accent); background: var(--kohda-accent); }
+.kohda-coding-steps li[data-state="now"] { color: var(--kohda-accent); font-weight: 600; }
+.kohda-coding-steps li[data-state="now"]::before { border-color: var(--kohda-accent); animation: kohda-coding-pulse 1.2s ease-in-out infinite; }
+@keyframes kohda-coding-pulse { 50% { background: var(--kohda-accent); } }
+@media (prefers-reduced-motion: reduce) { .kohda-coding-steps li[data-state="now"]::before { animation: none; background: var(--kohda-accent); } }
+.kohda-coding-stage { margin: .45rem 0 0; font-weight: 600; }
+.kohda-coding-stage[data-state="now"] { color: var(--kohda-accent); }
+.kohda-coding-note { margin: .35rem 0 0; font-size: .86rem; }
+.kohda-coding-log { margin: .3rem 0 0; padding-inline-start: 1rem; color: var(--kohda-muted); font-size: .8rem; }
+.kohda-coding-meta { margin: .4rem 0 0; color: var(--kohda-muted); font-size: .78rem; }
+.kohda-coding-plan { margin-top: .5rem; padding: .55rem .65rem; border-radius: .6rem; background: var(--kohda-surface); font-size: .86rem; }
+.kohda-coding-plan-short { max-height: 11rem; overflow: hidden; mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.kohda-coding-more { margin-top: .3rem; padding: 0; border: 0; background: none; color: var(--kohda-accent); font-size: .82rem; font-weight: 600; text-decoration: underline; }

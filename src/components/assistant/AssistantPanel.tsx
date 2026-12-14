@@ -26,6 +26,7 @@ import { useRealtimeTranscription } from "../../lib/viktor-speech/useRealtimeTra
 import { spokenDecision } from "../../lib/spokenDecision";
 import { isViewingAs } from "../../lib/viewAs";
 import { KohdaFace, type KohdaExpression } from "./KohdaFace";
+import { CodingWatch } from "./CodingWatch";
 import { listingsApi, useListingsData } from "../../lib/listingsApi";
 import "./assistant-panel.css";
 
@@ -264,7 +265,7 @@ function SiteIcon({ site }: { site: string }) {
   );
 }
 
-function Bubble({ item, onSpeak, speaking, working, canReply = false, onButton }: { item: ChatItem; onSpeak?: () => void; speaking?: boolean; working?: boolean; canReply?: boolean; onButton?: (button: ChatButton) => void }) {
+function Bubble({ item, onSpeak, speaking, working, canReply = false, canAct = false, onButton }: { item: ChatItem; onSpeak?: () => void; speaking?: boolean; working?: boolean; canReply?: boolean; canAct?: boolean; onButton?: (button: ChatButton) => void }) {
   if (item.role === "user") {
     return (
       <div className="kohda-message kohda-message-user">
@@ -286,6 +287,9 @@ function Bubble({ item, onSpeak, speaking, working, canReply = false, onButton }
         {item.images && item.images.length > 0 && (
           <div className="kohda-pictures">{item.images.map(image => <ChatPicture key={image.id} image={image} size="large" />)}</div>
         )}
+        {item.coding && onButton && item.coding.map(watch => (
+          <CodingWatch key={watch.kind === "plan" ? watch.session + watch.file : watch.id} watch={watch} canReply={canAct} onButton={onButton} Text={Formatted} />
+        ))}
         {item.sources && item.sources.length > 0 && (
           <div className="kohda-sources">
             <span title={item.sourcesSearched ? "The pages Kohda read and the top pages its search found" : undefined}>{item.sourcesSearched ? "Searched" : "Sources"}</span>
@@ -837,7 +841,8 @@ export function AssistantPanel() {
               )}
               {messages.map((message, index) => (
                 <Bubble key={index} item={message} speaking={speakingAt === index}
-                  canReply={index === messages.length - 1 && !pending && !thread?.pending.length && canAsk} onButton={pressButton}
+                  canReply={index === messages.length - 1 && !pending && !thread?.pending.length && canAsk}
+                  canAct={!pending && !thread?.pending.length && canAsk} onButton={pressButton}
                   onSpeak={status.voice && message.role === "assistant" && message.text.trim() ? () => { unlockAudio(); void readAloud(index, message.text); } : undefined} />
               ))}
               {!pending && thread && thread.pending.length > 0 && (
