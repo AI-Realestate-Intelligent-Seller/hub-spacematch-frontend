@@ -7,9 +7,11 @@ import { transcriptionSession } from "./voiceFillApi";
 /** files: the paperclip is available (Kohda with file storage). */
 export type AssistantStatus = { enabled: boolean; voice: boolean; files?: boolean; name: string; dailyLimit: number; usedToday: number };
 /** A file attached to a question: already uploaded through Reel Studio, so only its id is sent. */
-export type ChatFile = { name: string; mimeType: string; id?: string };
+export type ChatFile = { name: string; mimeType: string; id?: string; _id?: string };
+/** Threads pass through fromApi, which renames every `id` to `_id`: read either. */
+export const idOf = (x: { id?: string; _id?: string }) => x.id ?? x._id ?? "";
 /** An image Kohda made or edited for the person (a chat upload of theirs). */
-export type ChatImage = { id: string; name: string; mimeType: string };
+export type ChatImage = { id?: string; _id?: string; name: string; mimeType: string };
 export type Attachment = ChatFile & { id: string; size?: number };
 export type AssistantThreadSummary = { _id: string; title: string; updatedAt: number };
 /** A button under a reply: reply sends value as the next question; open = a Hub page or https link; copy/text/email share it. */
@@ -22,7 +24,7 @@ export type ChatItem =
 /** A Coding desk plan or task Kohda started in this reply: the chat follows it live (CodingWatch.tsx). */
 export type CodingWatch =
   | { kind: "plan"; session: string; file: string; title: string }
-  | { kind: "task"; id: string; number?: number; title: string };
+  | { kind: "task"; id?: string; _id?: string; number?: number; title: string };
 /** An action Kohda proposed, waiting for Confirm / Cancel. */
 export type PendingAction = { _id: string; label: string; summary: string; fields: [string, string][] };
 /** What the mic listens for ("auto" detects it). Same list as the backend's LISTEN_LANGUAGES. */

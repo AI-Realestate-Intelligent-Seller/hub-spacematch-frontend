@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { useCurrentUser } from "../../auth/session";
 import { ApiError } from "../../lib/api";
 import { useApiData } from "../../lib/apiData";
-import { assistantApi, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type ListenLanguage, type LiveAnswer, type PendingAction } from "../../lib/assistantApi";
+import { assistantApi, idOf, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type ListenLanguage, type LiveAnswer, type PendingAction } from "../../lib/assistantApi";
 import { useRealtimeTranscription } from "../../lib/viktor-speech/useRealtimeTranscription";
 import { spokenDecision } from "../../lib/spokenDecision";
 import { isViewingAs } from "../../lib/viewAs";
@@ -70,15 +70,17 @@ function FileIcon({ mimeType, className }: { mimeType: string; className?: strin
 }
 
 /** An image of the person's (attached, or made by Kohda): loaded with their sign-in; opens full size; can be downloaded. */
-function ChatPicture({ image, size = "small" }: { image: { id: string; name: string }; size?: "small" | "large" }) {
+function ChatPicture({ image, size = "small" }: { image: { id?: string; _id?: string; name: string }; size?: "small" | "large" }) {
+  const imageId = idOf(image);
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let made: string | null = null;
     let live = true;
-    assistantApi.imageUrl(image.id).then(u => { made = u; if (live) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => live && setFailed(true));
+    if (!imageId) { setFailed(true); return; }
+    assistantApi.imageUrl(imageId).then(u => { made = u; if (live) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => live && setFailed(true));
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
-  }, [image.id]);
+  }, [imageId]);
   if (failed) return <span className="kohda-file-chip" title={image.name}><FileImage className="size-3.5" /><span className="min-w-0 truncate">{image.name}</span></span>;
   return (
     <span className={`kohda-picture kohda-picture-${size}`}>
@@ -93,8 +95,8 @@ function ChatPicture({ image, size = "small" }: { image: { id: string; name: str
 function FileChips({ files }: { files: ChatFile[] }) {
   return (
     <div className="kohda-file-chips">
-      {files.map((file, index) => file.id && file.mimeType.startsWith("image/") && !file.mimeType.includes("svg") ? (
-        <ChatPicture key={file.id} image={{ id: file.id, name: file.name }} />
+      {files.map((file, index) => idOf(file) && file.mimeType.startsWith("image/") && !file.mimeType.includes("svg") ? (
+        <ChatPicture key={idOf(file)} image={{ id: idOf(file), name: file.name }} />
       ) : (
         <span key={index} className="kohda-file-chip" title={file.name}>
           <FileIcon mimeType={file.mimeType} className="size-3.5" />
@@ -285,10 +287,10 @@ function Bubble({ item, onSpeak, speaking, working, canReply = false, canAct = f
         )}
         <Formatted text={item.text} />
         {item.images && item.images.length > 0 && (
-          <div className="kohda-pictures">{item.images.map(image => <ChatPicture key={image.id} image={image} size="large" />)}</div>
+          <div className="kohda-pictures">{item.images.map(image => <ChatPicture key={idOf(image)} image={image} size="large" />)}</div>
         )}
         {item.coding && onButton && item.coding.map(watch => (
-          <CodingWatch key={watch.kind === "plan" ? watch.session + watch.file : watch.id} watch={watch} canReply={canAct} onButton={onButton} Text={Formatted} />
+          <CodingWatch key={watch.kind === "plan" ? watch.session + watch.file : idOf(watch)} watch={watch} canReply={canAct} onButton={onButton} Text={Formatted} />
         ))}
         {item.sources && item.sources.length > 0 && (
           <div className="kohda-sources">

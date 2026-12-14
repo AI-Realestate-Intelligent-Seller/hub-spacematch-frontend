@@ -4,7 +4,7 @@
 import { ArrowRight, Check, ExternalLink, Loader2, TriangleAlert, Wrench } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, api } from "../../lib/api";
-import type { ChatButton, CodingWatch as Watch } from "../../lib/assistantApi";
+import { type ChatButton, type CodingWatch as Watch, idOf } from "../../lib/assistantApi";
 
 type PlanStatus = { stage: "starting" | "reading" | "writing" | "ready" | "failed"; note: string; steps: string[]; filesRead: number; costCents: number; plan?: string; error?: string };
 type TaskLog = { at: string; text: string };
@@ -125,10 +125,11 @@ function PlanWatch({ watch, canReply, onButton, Text }: Props & { watch: Extract
 }
 
 function TaskWatch({ watch, canReply, onButton }: Props & { watch: Extract<Watch, { kind: "task" }> }) {
+  const taskId = idOf(watch);
   const { value: t, error } = usePoll(
-    () => api<Task>(`/coding/tasks/${encodeURIComponent(watch.id)}`),
+    () => api<Task>(`/coding/tasks/${encodeURIComponent(taskId)}`),
     v => (BUSY_TASK.includes(v.status) ? 6_000 : v.status === "ready" || v.status === "attention" ? 30_000 : null),
-    watch.id,
+    taskId,
   );
   const name = `Task #${t?.number ?? watch.number ?? ""}${t?.title || watch.title ? ` ${t?.title || watch.title}` : ""}`;
   if (!t) {
@@ -140,9 +141,15 @@ function TaskWatch({ watch, canReply, onButton }: Props & { watch: Extract<Watch
   const buttons: ChatButton[] = [];
   if (t.status === "ready") {
     if (t.previewUrl) buttons.push({ label: "Open preview", kind: "open", value: `${page}?preview=1` });
-    if (canReply) buttons.push({ label: "Approve", kind: "reply", value: `Approve task #${t.number}` }, { label: "Ask for changes", kind: "reply", value: `I want changes to task #${t.number}` });
+    if (canReply) {
+      buttons.push(
+        { label: "Approve", kind: "reply", value: `Approve task #${t.number}` },
+        { label: "Ask for changes", kind: "reply", value: `I want changes to task #${t.number}` },
+        { label: "Reject", kind: "reply", value: `Reject task #${t.number}` },
+      );
+    }
   } else if (t.status === "attention" && canReply) {
-    buttons.push({ label: "What does it need?", kind: "reply", value: `What does task #${t.number} need from me?` });
+    buttons.push({ label: "What does it need?", kind: "reply", value: `What does task #${t.number} need from me?` }, { label: "Reject", kind: "reply", value: `Reject task #${t.number}` });
   }
   if (!buttons.some(b => b.kind === "open")) buttons.push({ label: "Open the task", kind: "open", value: page });
   const recent = t.log.slice(-3);
