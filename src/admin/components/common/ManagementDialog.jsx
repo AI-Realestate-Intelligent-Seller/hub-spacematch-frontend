@@ -10,15 +10,18 @@ import Modal from './Modal';
 function ActionForm({ target, action, tag, onComplete }) {
   const dispatch = useDispatch();
   const [state, setState] = useState({});
+  // A form can hold its submit button back until it's ready (the Coding desk waits for the plan).
+  const [ready, setReady] = useState(true);
   const close = () => dispatch(closeModal());
 
   async function submit(event) {
     event.preventDefault();
     if (state.pending || state.result) return;
-    const form = new FormData(event.currentTarget);
+    const element = event.currentTarget;
+    const form = new FormData(element);
     setState({ pending: true });
     try {
-      const response = await sendRequest(await action.request(target, form));
+      const response = await sendRequest(await action.request(target, form, element));
       dispatch(adminApi.util.invalidateTags(Array.isArray(tag) ? tag : [tag]));
       const result = action.result?.(response, target);
       if (result) {
@@ -47,11 +50,11 @@ function ActionForm({ target, action, tag, onComplete }) {
         </div>
       ) : (
         <form className="management-form" onSubmit={submit}>
-          {action.fields && <fieldset disabled={state.pending}>{action.fields(target)}</fieldset>}
+          {action.fields && <fieldset disabled={state.pending}>{action.fields(target, { setReady })}</fieldset>}
           {state.error && <p className="error" role="alert">{state.error}</p>}
           <div className="dialog-actions">
             <button type="button" autoFocus={!action.fields} disabled={state.pending} onClick={close}>Cancel</button>
-            <button type="submit" disabled={state.pending} className={action.danger ? 'danger' : 'primary'}>
+            <button type="submit" disabled={state.pending || !ready} className={action.danger ? 'danger' : 'primary'}>
               {state.pending && <Spinner />}
               {state.pending ? 'Saving…' : action.label}
             </button>

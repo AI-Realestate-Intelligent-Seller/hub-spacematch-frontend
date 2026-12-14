@@ -677,6 +677,44 @@ dialog.wide { width: min(860px, calc(100% - 32px)); }
 @media (max-width: 900px) {
   .task-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Coding desk: "Explain it by voice" (components/CodingVoice.jsx) */
+.voice-task { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--brand-soft); }
+.voice-task-head { display: flex; align-items: center; gap: 12px; }
+.voice-task-head > div { display: grid; gap: 2px; }
+.voice-task-mic { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 0; background: var(--brand); color: #fff; cursor: pointer; }
+.voice-task-mic.on { background: var(--danger); animation: pulse .9s ease-in-out infinite alternate; }
+.voice-task-mic:disabled { opacity: .6; cursor: default; }
+.voice-task-mic .spin { animation: spin 1s linear infinite; }
+.voice-task-hints summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; color: var(--brand-ink); }
+.voice-task-hints ul, .voice-task-done ul { margin: 6px 0; padding-left: 18px; }
+.voice-task-live { padding: 8px 10px; border-radius: 8px; background: var(--surface); }
+.voice-task-live span { color: var(--muted); }
+.voice-task-done { display: grid; gap: 8px; justify-items: start; }
+.voice-task-done .page-note { display: block; margin: 0; }
+
+/* Coding desk: plan first (components/CodingPlan.jsx) */
+.plan-panel { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.plan-panel-head { display: flex; align-items: flex-start; gap: 10px; color: var(--brand-ink); }
+.plan-panel-head > div { display: grid; gap: 2px; color: var(--text); }
+.plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.plan-actions .error { flex-basis: 100%; margin: 0; }
+.plan-progress { display: grid; gap: 10px; justify-items: start; }
+.plan-stages { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.plan-stages li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.plan-stages li.done { color: var(--text); }
+.plan-stages li.done svg { color: var(--brand); }
+.plan-stages li.now { color: var(--text); font-weight: 600; }
+.plan-stages .spin { animation: spin 1s linear infinite; color: var(--brand); }
+.plan-steps { margin: 0; padding: 8px 10px 8px 26px; border-radius: 8px; background: var(--brand-soft); color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.plan-ready { display: grid; gap: 10px; }
+.plan-ready .page-note { margin: 0; }
+.plan-text { max-height: 340px; overflow-y: auto; padding: 12px 14px; border-radius: 8px; background: var(--brand-soft); }
+.plan-text h4 { margin: 10px 0 4px; font-size: 13px; }
+.plan-text h4:first-child { margin-top: 0; }
+.plan-text ul { margin: 0 0 4px; padding-left: 18px; }
+.plan-text p { margin: 0 0 6px; }
+.plan-gate { margin: 0; }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

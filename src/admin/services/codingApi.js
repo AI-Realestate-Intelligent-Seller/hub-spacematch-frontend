@@ -8,6 +8,9 @@ export const codingRequests = {
   create: (data) => ({ url: '/coding/tasks', method: 'POST', data, timeout: SLOW }),
   shot: (file) => ({ url: '/coding/shots', method: 'POST', data: file, headers: { 'Content-Type': file.type }, timeout: 60_000 }),
   act: (id, action, data = {}) => ({ url: task(id) + '/' + action, method: 'POST', data, timeout: SLOW }),
+  plan: (data) => ({ url: '/coding/plans', method: 'POST', data, timeout: 60_000 }),
+  planStatus: (session, file) => ({ url: '/coding/plans/' + encodeURIComponent(session), params: { file }, timeout: 30_000 }),
+  planStop: (session) => ({ url: '/coding/plans/' + encodeURIComponent(session) + '/stop', method: 'POST', timeout: 15_000 }),
 };
 
 export const codingApi = adminApi.enhanceEndpoints({ addTagTypes: ['CodingTasks'] }).injectEndpoints({

@@ -5,8 +5,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import DataTable, { Badge, Cell, Metrics, Segmented } from '../components/common/DataTable';
 import ManagementDialog from '../components/common/ManagementDialog';
 import ManagementList from '../components/common/ManagementList';
+import CodingPlan from '../components/CodingPlan';
+import CodingVoice from '../components/CodingVoice';
 import { routes } from '../routes';
-import { sendRequest } from '../services/api';
 import { codingRequests, dollars, TASK_STATUS, useGetCodingTasksQuery, when } from '../services/codingApi';
 import { openModal } from '../store/modalSlice';
 
@@ -18,14 +19,14 @@ const views = {
   all: ['All', () => true],
 };
 const MAX_SHOTS = 5;
-const MAX_SHOT_BYTES = 4 * 1024 * 1024;
 
 const actions = {
   create: {
     title: 'New coding task', label: 'Start the task', success: 'Task added. The AI is starting on it.', wide: true,
-    describe: () => 'Say what should change, the way you’d tell a person. Nothing reaches the live site until you approve it.',
-    fields: ({ models, budget, maxBudget }) => (
+    describe: () => 'Say what should change, the way you’d tell a person: type it, or tap the mic and explain it out loud. Then build a plan, read it, and start the task. Nothing reaches the live site until you approve it.',
+    fields: ({ models, budget, maxBudget }, { setReady }) => (
       <div className="management-stack">
+        <CodingVoice />
         <label>Title<input name="title" required minLength={3} maxLength={120} autoFocus placeholder="Add a phone filter to New Leads" /></label>
         <label>What should change?
           <textarea name="details" required minLength={10} maxLength={10000} rows={7}
@@ -50,17 +51,20 @@ const actions = {
             <span className="field-hint">The AI stops there and asks you. Most tasks use $1 to $5.</span>
           </label>
         </div>
+        <CodingPlan setReady={setReady} />
       </div>
     ),
-    request: async (_target, form) => {
-      const files = form.getAll('shots').filter((f) => f.size);
-      if (files.length > MAX_SHOTS) throw new Error('Add up to ' + MAX_SHOTS + ' screenshots.');
-      if (files.some((f) => f.size > MAX_SHOT_BYTES)) throw new Error('Each screenshot can be 4 MB at most.');
-      const shotKeys = [];
-      for (const file of files) shotKeys.push((await sendRequest(codingRequests.shot(file))).key);
+    request: async (_target, form, element) => {
+      const planSessionId = form.get('planSessionId');
+      if (!planSessionId) throw new Error('Build the plan and read it first, then start the task.');
+      // The screenshots were uploaded for the plan; the planning session already has them.
+      const shotKeys = JSON.parse(form.get('planShotKeys') || '[]');
+      if (shotKeys.length > MAX_SHOTS) throw new Error('Add up to ' + MAX_SHOTS + ' screenshots.');
+      element?.setAttribute('data-started', '1'); // closing the form now must not stop the AI
       return codingRequests.create({
         title: form.get('title'), details: form.get('details'), doneWhen: form.get('doneWhen') || undefined,
         model: form.get('model'), budgetCents: Math.round(Number(form.get('budget')) * 100), shotKeys,
+        plan: form.get('plan') || undefined, planSessionId,
       });
     },
   },

@@ -1,4 +1,5 @@
 // One coding task: where it is, what the AI did, the preview, and Approve / Ask for changes / Reject.
+import { PlanText } from '../components/CodingPlan';
 import { ArrowLeft, Check, ExternalLink, MessageSquareText, RotateCw, Wallet, X } from 'lucide-react';
 import { useState } from 'react';
 import { useDispatch } from 'react-redux';
@@ -125,6 +126,7 @@ function Task({ task }) {
             <h2>What was asked</h2>
             <p className="task-text">{task.details}</p>
             {task.doneWhen && <><h3>Finished when</h3><p className="task-text">{task.doneWhen}</p></>}
+            {task.plan && <details className="task-files"><summary>The plan you approved</summary><PlanText text={task.plan} /></details>}
             {task.requests.map((r) => <div key={r.at}><h3>Change asked by {r.by}, {when(r.at)}</h3><p className="task-text">{r.text}</p></div>)}
             {task.shots.length > 0 && <div className="task-shots">{task.shots.map((src, i) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={'Screenshot ' + (i + 1)} /></a>)}</div>}
           </section>
