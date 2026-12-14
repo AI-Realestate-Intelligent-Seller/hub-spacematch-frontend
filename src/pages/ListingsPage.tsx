@@ -34,6 +34,16 @@ const statusTone: Record<string, string> = {
   Closed: "bg-[#0A0A0A] text-[#D9BC8C]",
   Withdrawn: "bg-stone-200 text-stone-500",
 };
+// "Under contract" is the Hub's pending status (Zillow PENDING maps to it).
+const statusTabs: { label: string; status: string | null }[] = [
+  { label: "ALL", status: null },
+  { label: "ACTIVE", status: "Active" },
+  { label: "PENDING", status: "Under contract" },
+  { label: "PREPARING", status: "Preparing" },
+  { label: "COMING SOON", status: "Coming soon" },
+  { label: "CLOSED", status: "Closed" },
+  { label: "WITHDRAWN", status: "Withdrawn" },
+];
 export const StatusChip = ({ s }: { s: string }) => <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusTone[s] ?? "bg-stone-100"}`}>{s}</span>;
 
 function NewListing({ staff, onClose }: { staff: boolean; onClose: () => void }) {
@@ -179,6 +189,8 @@ function ListingCardsSkeleton({ count = 4 }: { count?: number }) {
 export function ListingsPage() {
   const [scope, setScope] = useState<"mine" | "all">("all");
   const { data, error, reload } = useListingsData(`listings:list:${scope}`, () => listingsApi.list(scope), { pollMs: 60_000 });
+  const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  const shown = statusFilter ? data?.items.filter(l => l.status === statusFilter) : data?.items;
   const [open, setOpen] = useState(false);
   const [showUnmatched, setShowUnmatched] = useState(false);
   const { user } = useSession();
@@ -192,6 +204,12 @@ export function ListingsPage() {
           <p className="mt-1 max-w-xl text-sm text-stone-600">Each listing gets a private live page for the seller: launch steps, showings, feedback and weekly numbers.</p>
         </div>
         <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white"><Plus className="size-4" /> New listing</button>
+      </div>
+
+      <div role="tablist" aria-label="Filter by status" className="mt-4 flex gap-1.5 overflow-x-auto pb-1 text-xs tracking-wide">
+        {statusTabs.map(t => (
+          <button key={t.label} type="button" role="tab" aria-selected={statusFilter === t.status} onClick={() => setStatusFilter(t.status)} className={`shrink-0 rounded-full px-3.5 py-1.5 ${statusFilter === t.status ? "bg-[#0A0A0A] font-semibold text-white" : "bg-stone-100 text-stone-600"}`}>{t.label}</button>
+        ))}
       </div>
 
       {staff && (
@@ -215,9 +233,11 @@ export function ListingsPage() {
           <p className="mt-1 text-sm text-stone-600">Create one the day you sign the listing agreement so the seller can follow the launch from day one.</p>
           <button onClick={() => setOpen(true)} className="mt-4 rounded-full bg-[#9C7434] px-5 py-2.5 text-sm font-semibold text-white">Create the first listing</button>
         </div>
+      ) : !shown?.length ? (
+        <p className="mt-8 rounded-2xl bg-white p-6 text-center text-sm text-stone-600 ring-1 ring-black/5">No listings with this status.</p>
       ) : (
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {data.items.map(l => (
+          {shown.map(l => (
             <Link key={l._id} to={`/listings/${l._id}`} className="group flex gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5 transition hover:shadow-md">
               <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-[#0A0A0A]">
                 {l.photoUrl ? <img src={l.photoUrl} alt="" className="size-full object-cover" /> : <div className="grid size-full place-items-center"><Building2 className="size-7 text-[#D9BC8C]" /></div>}
