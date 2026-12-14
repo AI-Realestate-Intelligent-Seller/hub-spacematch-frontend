@@ -35,14 +35,15 @@ const statusTone: Record<string, string> = {
   Withdrawn: "bg-stone-200 text-stone-500",
 };
 // "Under contract" is the Hub's pending status (Zillow PENDING maps to it).
-const statusTabs: { label: string; status: string | null }[] = [
-  { label: "ALL", status: null },
-  { label: "ACTIVE", status: "Active" },
-  { label: "PENDING", status: "Under contract" },
-  { label: "PREPARING", status: "Preparing" },
-  { label: "COMING SOON", status: "Coming soon" },
-  { label: "CLOSED", status: "Closed" },
-  { label: "WITHDRAWN", status: "Withdrawn" },
+// selected: light tone of the status color, shown when the tab is selected.
+const statusTabs: { label: string; status: string | null; selected: string }[] = [
+  { label: "ALL", status: null, selected: "bg-[#0A0A0A] text-white" },
+  { label: "ACTIVE", status: "Active", selected: "bg-emerald-100 text-emerald-800" },
+  { label: "PENDING", status: "Under contract", selected: "bg-sky-100 text-sky-800" },
+  { label: "PREPARING", status: "Preparing", selected: "bg-stone-200 text-stone-800 ring-1 ring-stone-400" },
+  { label: "COMING SOON", status: "Coming soon", selected: "bg-amber-100 text-amber-800" },
+  { label: "CLOSED", status: "Closed", selected: "bg-[#D9BC8C]/30 text-[#7A5A26]" },
+  { label: "WITHDRAWN", status: "Withdrawn", selected: "bg-stone-200 text-stone-700 ring-1 ring-stone-400" },
 ];
 export const StatusChip = ({ s }: { s: string }) => <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusTone[s] ?? "bg-stone-100"}`}>{s}</span>;
 
@@ -208,7 +209,7 @@ export function ListingsPage() {
 
       <div role="tablist" aria-label="Filter by status" className="mt-4 flex gap-1.5 overflow-x-auto pb-1 text-xs tracking-wide">
         {statusTabs.map(t => (
-          <button key={t.label} type="button" role="tab" aria-selected={statusFilter === t.status} onClick={() => setStatusFilter(t.status)} className={`shrink-0 rounded-full px-3.5 py-1.5 ${statusFilter === t.status ? "bg-[#0A0A0A] font-semibold text-white" : "bg-stone-100 text-stone-600"}`}>{t.label}</button>
+          <button key={t.label} type="button" role="tab" aria-selected={statusFilter === t.status} onClick={() => setStatusFilter(t.status)} className={`shrink-0 rounded-full px-3.5 py-1.5 ${statusFilter === t.status ? `font-semibold ${t.selected}` : "bg-stone-100 text-stone-600"}`}>{t.label}</button>
         ))}
       </div>
 
