@@ -3,7 +3,7 @@ import { authApi, authErrorMessage } from "@/lib/authApi";
 import { ChevronRight, Loader2, Moon, Palette, Sun, User } from "lucide-react";
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -26,9 +26,11 @@ import { TeamManagementCard } from "@/components/settings/TeamManagementCard";
 import { StripeCard } from "@/components/hub/StripeCard";
 import { toast } from "sonner";
 import { DriveOwnerCard } from "@/components/hub/DriveCards";
+import { useMyHeadshot } from "@/lib/myHeadshot";
 
 export function SettingsPage() {
   const user = useCurrentUser(); // new backend session
+  const headshot = useMyHeadshot(user?._id);
   const { theme, toggleTheme, switchable } = useTheme();
   const { signOut } = useSession();
   const [deleteReason, setDeleteReason] = useState("");
@@ -115,6 +117,7 @@ export function SettingsPage() {
         <CardContent className="-mt-10 pb-6">
           <div className="flex items-end gap-4">
             <Avatar className="size-16 border-4 border-background shadow-lg">
+              {headshot.url && <AvatarImage src={headshot.url} alt="Your headshot" onError={headshot.failed} />}
               <AvatarFallback className="text-xl bg-primary text-primary-foreground">
                 {user?.name?.charAt(0).toUpperCase() || (
                   <User className="size-6" />
