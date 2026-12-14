@@ -68,10 +68,33 @@ function FileIcon({ mimeType, className }: { mimeType: string; className?: strin
   return <Icon className={className} />;
 }
 
+/** An image of the person's (attached, or made by Kohda): loaded with their sign-in; opens full size; can be downloaded. */
+function ChatPicture({ image, size = "small" }: { image: { id: string; name: string }; size?: "small" | "large" }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let made: string | null = null;
+    let live = true;
+    assistantApi.imageUrl(image.id).then(u => { made = u; if (live) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => live && setFailed(true));
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [image.id]);
+  if (failed) return <span className="kohda-file-chip" title={image.name}><FileImage className="size-3.5" /><span className="min-w-0 truncate">{image.name}</span></span>;
+  return (
+    <span className={`kohda-picture kohda-picture-${size}`}>
+      {url ? (
+        <a href={url} target="_blank" rel="noopener noreferrer" title={`${image.name} (open full size)`}><img src={url} alt={image.name} /></a>
+      ) : <span className="kohda-picture-loading" aria-label={`Loading ${image.name}`}><Loader2 className="size-4 animate-spin" /></span>}
+      {size === "large" && url && <a className="kohda-picture-save" href={url} download={image.name}>Download</a>}
+    </span>
+  );
+}
+
 function FileChips({ files }: { files: ChatFile[] }) {
   return (
     <div className="kohda-file-chips">
-      {files.map((file, index) => (
+      {files.map((file, index) => file.id && file.mimeType.startsWith("image/") && !file.mimeType.includes("svg") ? (
+        <ChatPicture key={file.id} image={{ id: file.id, name: file.name }} />
+      ) : (
         <span key={index} className="kohda-file-chip" title={file.name}>
           <FileIcon mimeType={file.mimeType} className="size-3.5" />
           <span className="min-w-0 truncate">{file.name}</span>
@@ -260,9 +283,12 @@ function Bubble({ item, onSpeak, speaking, working, canReply = false, onButton }
           </div>
         )}
         <Formatted text={item.text} />
+        {item.images && item.images.length > 0 && (
+          <div className="kohda-pictures">{item.images.map(image => <ChatPicture key={image.id} image={image} size="large" />)}</div>
+        )}
         {item.sources && item.sources.length > 0 && (
           <div className="kohda-sources">
-            <span>Sources</span>
+            <span title={item.sourcesSearched ? "The pages Kohda read and the top pages its search found" : undefined}>{item.sourcesSearched ? "Searched" : "Sources"}</span>
             <ul>
               {item.sources.filter(s => /^https?:\/\//.test(s.url)).map(s => (
                 <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer" title={`${s.title} (${s.url.split("/")[2].replace(/^www\./, "")})`} aria-label={`${s.title} (opens in a new tab)`}><SiteIcon site={s.url.split("/")[2]} /></a></li>
@@ -567,11 +593,13 @@ export function AssistantPanel() {
     if (decision) { setText(""); void decide(decision); return; }
     if (status?.voice && (spoken || speakAll)) unlockAudio();
     setReplyReadyAt(0);
-    setPending({ text: q, files: files.map(({ name, mimeType }) => ({ name, mimeType })) });
+    setPending({ text: q, files: files.map(({ name, mimeType, id }) => ({ name, mimeType, id })) });
     setText("");
+    // The files go with the question: out of the box at once (they're on the sent message), back if it fails.
+    const sent = files.length ? uploads.filter(u => u.asset) : [];
+    if (sent.length) setUploads(list => list.filter(u => !u.asset));
     try {
       const next = await assistantApi.ask(q, thread?._id, files, setLive);
-      if (files.length) setUploads(list => list.filter(u => !u.asset));
       setThread(next);
       localStorage.setItem(THREAD_KEY, next._id);
       const reply = next.messages.at(-1);
@@ -582,6 +610,7 @@ export function AssistantPanel() {
       if (status?.voice && (spoken || speakAll) && reply?.role === "assistant" && reply.text.trim()) void readAloud(next.messages.length - 1, reply.text);
     } catch (error) {
       setText(q);
+      if (sent.length) setUploads(list => [...sent, ...list.filter(u => !sent.some(s => s.key === u.key))].slice(0, MAX_FILES));
       toast.error(failText(error, `${name} couldn't answer just now. Try again.`));
       if (error instanceof ApiError && error.code === "thread_full") newChat();
     } finally {

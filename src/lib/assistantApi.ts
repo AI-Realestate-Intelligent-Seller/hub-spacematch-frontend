@@ -7,15 +7,18 @@ import { transcriptionSession } from "./voiceFillApi";
 /** files: the paperclip is available (Kohda with file storage). */
 export type AssistantStatus = { enabled: boolean; voice: boolean; files?: boolean; name: string; dailyLimit: number; usedToday: number };
 /** A file attached to a question: already uploaded through Reel Studio, so only its id is sent. */
-export type ChatFile = { name: string; mimeType: string };
+export type ChatFile = { name: string; mimeType: string; id?: string };
+/** An image Kohda made or edited for the person (a chat upload of theirs). */
+export type ChatImage = { id: string; name: string; mimeType: string };
 export type Attachment = ChatFile & { id: string; size?: number };
 export type AssistantThreadSummary = { _id: string; title: string; updatedAt: number };
 /** A button under a reply: reply sends value as the next question; open = a Hub page or https link; copy/text/email share it. */
 export type ChatButton = { label: string; kind: "reply" | "open" | "copy" | "text" | "email"; value: string; subject?: string };
 export type ChatItem =
   | { role: "user"; text: string; at: number; files?: ChatFile[] }
-  /** sources: the web pages the answer cites, when Kohda searched the web. */
-  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[] };
+  /** sources: the web pages the answer cites, when Kohda searched the web. sourcesSearched: it cited none (filtered
+   *  search can't), so these are the pages it read and the top pages its searches found. */
+  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[]; sourcesSearched?: boolean; images?: ChatImage[] };
 /** An action Kohda proposed, waiting for Confirm / Cancel. */
 export type PendingAction = { _id: string; label: string; summary: string; fields: [string, string][] };
 /** What the mic listens for ("auto" detects it). Same list as the backend's LISTEN_LANGUAGES. */
@@ -76,6 +79,8 @@ export const assistantApi = {
   /** Single-use live-transcription socket for the mic button. */
   listen: (language: ListenLanguage = "auto") => transcriptionSession("/assistant/listen", { language }),
   /** An answer read aloud (MP3). */
+  /** An attached or Kohda-made image of the person's, for the chat to show (an object URL; revoke it when done). */
+  imageUrl: async (uploadId: string) => URL.createObjectURL(await api<Blob>(`/assistant/uploads/${encodeURIComponent(uploadId.replace(/^up:/, ""))}/content`, {}, r => r.blob())),
   speak: (text: string) => api<Blob>("/assistant/speak", { method: "POST", body: JSON.stringify({ text }) }, r => r.blob()),
   /** Files picked from the person's own Google Drive: copied into chat storage by the server; same ids as uploads. */
   fromDrive: (fileIds: string[]) => api<{ items: Attachment[] }>("/assistant/uploads/from-drive", { method: "POST", body: JSON.stringify({ fileIds }) }).then(r => r.items),

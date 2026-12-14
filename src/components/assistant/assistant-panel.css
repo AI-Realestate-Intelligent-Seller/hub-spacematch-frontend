@@ -675,3 +675,15 @@
 @media (min-width: 1024px) {
   .kohda-launcher[data-spot="side"] { bottom: 1.25rem; }
 }
+
+/* Images: attached ones on the sent message (small), ones Kohda made under its reply (large, with Download). */
+.kohda-pictures { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+.kohda-picture { display: inline-flex; flex-direction: column; align-items: flex-start; gap: .25rem; max-width: 100%; }
+.kohda-picture a:has(img) { display: block; border-radius: .6rem; overflow: hidden; line-height: 0; }
+.kohda-picture img { display: block; object-fit: cover; background: var(--kohda-tint); }
+.kohda-picture-small img, .kohda-picture-small .kohda-picture-loading { width: 4.5rem; height: 4.5rem; }
+.kohda-picture-large img { width: auto; max-width: min(100%, 18rem); max-height: 18rem; object-fit: contain; }
+.kohda-picture-large .kohda-picture-loading { width: 12rem; height: 9rem; }
+.kohda-picture-loading { display: grid; place-items: center; border-radius: .6rem; background: var(--kohda-tint); color: var(--kohda-ink); }
+.kohda-message-user .kohda-picture-loading { background: #ffffff25; color: inherit; }
+.kohda-picture-save { font-size: .78rem; text-decoration: underline; color: var(--kohda-ink); }

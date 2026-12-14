@@ -12,6 +12,7 @@ import { routes } from '../routes';
 import { codingRequests, dollars, TASK_STATUS, useGetCodingTaskQuery, when } from '../services/codingApi';
 import { openModal } from '../store/modalSlice';
 import { webLink } from '../utils/links';
+import { apiError, sendRequest } from '../services/api';
 
 const BUSY = ['working', 'checking', 'deploying'];
 const REPOS = { frontend: 'Website', backend: 'API' };
@@ -84,6 +85,38 @@ function Result({ label, check, names }) {
   );
 }
 
+/** Where to land on the preview: the admin panel when the change is there, else the Hub's home. */
+const landing = (task) => ((task.repos.frontend?.files ?? []).some((f) => f.path.startsWith('src/admin/')) ? '/admin-panel' : '/');
+
+/**
+ * Opens the preview signed in, in one click: the API makes a 5-minute link that gets past Vercel's login and signs this
+ * admin in on the preview's test database. The tab opens first (a tab opened after waiting is blocked as a pop-up).
+ */
+function OpenPreview({ task, url }) {
+  const [state, setState] = useState({ busy: false, note: null });
+  const go = async () => {
+    const tab = window.open('about:blank', '_blank');
+    setState({ busy: true, note: null });
+    try {
+      const link = await sendRequest(codingRequests.act(task.id, 'preview-link', { to: landing(task) }));
+      if (tab) { tab.opener = null; tab.location.href = link.url; } else window.location.assign(link.url);
+      setState({ busy: false, note: link.vercelLogin ? 'Vercel may still ask you to log in: set CODING_PREVIEW_BYPASS on the backend to skip that.' : null });
+    } catch (error) {
+      // Not set up for one-click yet: the plain preview, with the reason.
+      if (tab) { tab.opener = null; tab.location.href = url; } else window.open(url, '_blank', 'noreferrer');
+      setState({ busy: false, note: apiError(error).message });
+    }
+  };
+  return (
+    <>
+      <button type="button" className={task.status === 'ready' ? 'primary' : undefined} onClick={go} disabled={state.busy}>
+        {state.busy ? <Spinner /> : <ExternalLink size={16} aria-hidden="true" />}Open preview
+      </button>
+      {state.note && <p className="field-hint" role="status">{state.note}</p>}
+    </>
+  );
+}
+
 function Actions({ task }) {
   const dispatch = useDispatch();
   const open = (action) => dispatch(openModal({ scope: 'coding-task', action, task }));
@@ -94,7 +127,7 @@ function Actions({ task }) {
   return (
     <div className="task-actions">
       {preview && task.status !== 'working' && (
-        <a className={task.status === 'ready' ? 'button primary' : 'button'} href={preview} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" />Open preview</a>
+        <OpenPreview task={task} url={preview} />
       )}
       {task.status === 'ready' && <button type="button" onClick={() => open('approve')}><Check size={16} aria-hidden="true" />Approve</button>}
       {canRetry(task) && <button type="button" className="primary" onClick={() => open('retry')}><RotateCw size={16} aria-hidden="true" />{RETRY[task.problem]}</button>}
@@ -117,7 +150,7 @@ function Task({ task }) {
           <p>{task.note || (task.status === 'working' ? 'You can close this page. You’ll get a notification when it’s ready.' : null)}</p>
         </div>
         <Actions task={task} />
-        {task.status === 'ready' && <p className="field-hint">The preview is a separate copy with test data. Sign in there with your test account, not your Hub password.</p>}
+        {task.status === 'ready' && <p className="field-hint">The preview is a separate copy with test data. Open preview signs you in there as yourself, with no password.</p>}
       </section>
       <div className="task-layout">
         <div className="task-column">

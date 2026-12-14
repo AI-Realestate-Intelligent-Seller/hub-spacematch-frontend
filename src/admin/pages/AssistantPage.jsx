@@ -38,9 +38,21 @@ function Count({ name, label, hint, rules, ...props }) {
   );
 }
 
+const SITE_MODES = [
+  ['any', 'Any site'],
+  ['only', 'Only these sites'],
+  ['block', 'Any site except these'],
+];
+
+/** "https://www.Zillow.com/homes/" → "www.zillow.com": the site name Anthropic expects (it covers subdomains). */
+const siteName = (raw) => raw.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^\*\./, '').split(/[/?#]/)[0].replace(/:\d+$/, '');
+const sitesFrom = (text) => [...new Set(String(text ?? '').split(/[\s,]+/).map(siteName).filter(Boolean))];
+
 function SettingsFields({ rules }) {
   const [limitsOn, setLimitsOn] = useState(rules.limitsOn);
   const [webSearch, setWebSearch] = useState(rules.webSearch);
+  const [webFetch, setWebFetch] = useState(rules.webFetch);
+  const [sitesMode, setSitesMode] = useState(rules.sitesMode ?? 'any');
   return (
     <div className="management-stack">
       <section className="form-section">
@@ -63,6 +75,33 @@ function SettingsFields({ rules }) {
           </>
         ) : <p className="field-hint settings-fields">Off: Kohda answers from the Hub and what it already knows.</p>}
       </section>
+      <section className="form-section">
+        <label className="check-label"><input type="checkbox" name="webFetch" checked={webFetch} onChange={(e) => setWebFetch(e.target.checked)} /> Allow reading web pages</label>
+        {webFetch ? (
+          <>
+            <p className="field-hint settings-fields">Kohda can read a whole page: a link someone pastes, or a page its search found. No fee per page, only the text it reads (at most about 25,000 words' worth per page). Links inside Hub data, like a lead's message, are never opened.</p>
+            <div className="form-grid settings-fields">
+              <Count name="fetchesPerQuestion" label="Pages per question" hint="From 1 to 10." rules={rules} max="10" placeholder="3" required />
+            </div>
+          </>
+        ) : <p className="field-hint settings-fields">Off: Kohda can't open links.</p>}
+      </section>
+      {(webSearch || webFetch) && (
+        <section className="form-section">
+          <label className="span-2">Which sites Kohda may use
+            <select name="sitesMode" value={sitesMode} onChange={(e) => setSitesMode(e.target.value)}>
+              {SITE_MODES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+            <span className="field-hint">For both searching and reading pages.</span>
+          </label>
+          {sitesMode !== 'any' && (
+            <label className="span-2">{sitesMode === 'only' ? 'Sites Kohda may use' : 'Sites Kohda must not use'}
+              <textarea name="sites" rows="4" required defaultValue={(rules.sites ?? []).join('\n')} placeholder={'freddiemac.com\nchicago.gov'} />
+              <span className="field-hint">One per line, like zillow.com. A site includes its subdomains (zillow.com covers www.zillow.com). Up to 100.{sitesMode === 'only' ? ' Kohda finds and reads nothing else, so keep the list broad enough.' : ''}</span>
+            </label>
+          )}
+        </section>
+      )}
       {rules.updatedAt && <p className="field-hint">Last saved by {rules.updatedBy}, {formatLastSignIn(rules.updatedAt)}.</p>}
     </div>
   );
@@ -79,7 +118,12 @@ const actions = {
       const data = {
         limitsOn: form.has('limitsOn'), messagesPerDay: number('messagesPerDay'), chatsPerDay: number('chatsPerDay'), messagesPerChat: number('messagesPerChat'),
         webSearch: form.has('webSearch'), searchesPerQuestion: number('searchesPerQuestion'), searchesPerDay: number('searchesPerDay'),
+        webFetch: form.has('webFetch'), fetchesPerQuestion: number('fetchesPerQuestion') ?? 3,
+        sitesMode: form.has('sitesMode') ? form.get('sitesMode') : (rules.sitesMode ?? 'any'),
+        sites: form.has('sites') ? sitesFrom(form.get('sites')) : (rules.sites ?? []),
       };
+      if (data.sitesMode !== 'any' && !data.sites.length) throw new Error('List at least one site, or choose "Any site".');
+      if (data.sites.length > 100) throw new Error('List at most 100 sites.');
       if (data.limitsOn && LIMITS.every(([name]) => data[name] === null)) throw new Error('Fill in at least one limit, or switch the limits off.');
       return { url: '/assistant/admin/settings', method: 'PUT', data };
     },
