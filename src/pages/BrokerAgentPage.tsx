@@ -10,8 +10,8 @@ const ago = (t?: number) => {
   return d <= 0 ? "Today" : d === 1 ? "Yesterday" : `${d} days ago`;
 };
 
-// Brokerage dashboard › one agent: contact, 30-day numbers, their listings (Manage opens the listing page,
-// which brokers can edit for their agents) and their recent leads.
+// Brokerage dashboard › one agent: contact, 30-day numbers, their listings (View opens the listing page,
+// view only for brokers) and their recent leads.
 export function BrokerAgentPage() {
   const { id = "" } = useParams();
   const brokerId = useSearchParams()[0].get("broker") || undefined;
@@ -74,7 +74,7 @@ export function BrokerAgentPage() {
                   <div className="text-xs text-stone-500">{l.sellerName} · {money(l.priceCents)}{l.liveDate ? ` · live ${l.liveDate}` : ""}</div>
                 </div>
                 <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs">{l.status}</span>
-                <Link to={`/listings/${l._id}`} className="inline-flex items-center gap-1 text-sm text-[#9C7434] hover:underline">Manage <ExternalLink className="size-3.5" /></Link>
+                <Link to={`/listings/${l._id}`} className="inline-flex items-center gap-1 text-sm text-[#9C7434] hover:underline">View <ExternalLink className="size-3.5" /></Link>
               </li>
             ))}
           </ul>

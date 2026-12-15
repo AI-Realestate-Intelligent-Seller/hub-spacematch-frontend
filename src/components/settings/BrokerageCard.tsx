@@ -77,7 +77,7 @@ export function BrokerageCard() {
               <p className="text-xs text-muted-foreground">
                 {user.brokerStatus === "pending" ? "Waiting for " : "You're with "}
                 <b>{current ? brokerLabel(current) : "your broker"}</b>
-                {user.brokerStatus === "pending" ? " to approve your request." : ". They can see your listings and leads and help manage your listings."}
+                {user.brokerStatus === "pending" ? " to approve your request." : ". They can see your listings and leads (they can't change them)."}
               </p>
             )}
           </div>

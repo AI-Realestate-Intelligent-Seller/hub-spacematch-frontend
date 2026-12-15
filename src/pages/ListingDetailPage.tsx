@@ -1002,9 +1002,17 @@ export function ListingDetailPage() {
   );
   const l = panel.data?.listing ?? data.listing;
   const pending = panel.data?.pending ?? data.pending ?? 0;
+  // The agent's broker: sees everything, changes nothing (the API refuses changes too).
+  const viewOnly = !!(data as { viewOnly?: boolean }).viewOnly;
+  const tabs = viewOnly ? TABS.filter(([k]) => k !== "next" && k !== "ads") : TABS;
   return (
     <div className="space-y-4">
-      <Link to="/listings" className="inline-flex items-center gap-1 text-sm text-stone-500"><ArrowLeft className="size-4" /> Listings</Link>
+      <Link to={viewOnly ? "/broker?tab=listings" : "/listings"} className="inline-flex items-center gap-1 text-sm text-stone-500"><ArrowLeft className="size-4" /> {viewOnly ? "Team listings" : "Listings"}</Link>
+      {viewOnly && (
+        <p className="rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="listing-view-only">
+          View only: this is {l.agentName}'s listing. As their broker you can see it, but only {l.agentName.split(" ")[0]} can change it.
+        </p>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl">{formatFreeAddress(l.address).split(",")[0]}</h1>
@@ -1012,7 +1020,7 @@ export function ListingDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           <StatusChip s={pendingStatus ?? l.status} />
-          <select
+          {!viewOnly && <select
             aria-label="Status"
             className="rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-sm"
             value={pendingStatus ?? l.status}
@@ -1028,18 +1036,21 @@ export function ListingDetailPage() {
             }}
           >
             {LISTING_STATUSES.map(s => <option key={s}>{s}</option>)}
-          </select>
+          </select>}
         </div>
       </div>
-      <SellerLink l={l} />
-      <Connected l={l} />
-      <PlanCard listingId={l._id} />
-      <Link to={`/presentations?listing=${encodeURIComponent(l._id)}`} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-black/10"><Presentation className="size-4 text-[#9C7434]" /> Listing decks</Link>
+      <fieldset disabled={viewOnly} className="min-w-0 space-y-4">
+        <SellerLink l={l} />
+        <Connected l={l} />
+      </fieldset>
+      {!viewOnly && <PlanCard listingId={l._id} />}
+      {!viewOnly && <Link to={`/presentations?listing=${encodeURIComponent(l._id)}`} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-black/10"><Presentation className="size-4 text-[#9C7434]" /> Listing decks</Link>}
       <div className="flex gap-1 overflow-x-auto rounded-full bg-stone-100 p-1 text-sm [scrollbar-width:none]">
-        {TABS.map(([k, label]) => (
+        {tabs.map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{k === "activity" && pending ? `${label} (${pending})` : label}</button>
         ))}
       </div>
+      <fieldset disabled={viewOnly} className="min-w-0 space-y-4">
       {tab === "steps" && <Steps l={l} />}
       {section && !panel.data && (panel.error
         ? <LoadError error={panel.error} onRetry={() => void panel.reload()} what={tab === "numbers" ? "weekly numbers" : "activity"} />
@@ -1049,6 +1060,7 @@ export function ListingDetailPage() {
       {tab === "ads" && <div className="space-y-4"><ListingAdOrder listingId={l._id} /><AgentAdCampaigns listingId={l._id} /></div>}
       {tab === "activity" && panel.data && <Activity l={l} events={panel.data.events} openHouse={panel.data.openHouse} />}
       {tab === "details" && <Details key={l._id} l={l} />}
+      </fieldset>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { brokerLabel, useBrokers } from "@/lib/authApi";
 import { type BrokerAgent, type Dashboard, brokerApi, money, useBrokerDashboard, useBrokerOverview, useTeamListings } from "@/lib/brokerApi";
 
 // Brokerage dashboard (Profile menu › Brokerage dashboard): the broker's team at a glance, their agents
-// (approve requests, invite, remove) and every listing of the team. Admins/ops pick a broker first.
+// (approve requests, invite, remove) and every listing of the team (view only: only the agent changes a listing). Admins/ops pick a broker first.
 
 const SERIES = [
   { key: "showings", label: "Showings", color: "#257de0" },
@@ -354,7 +354,7 @@ function ListingsTab({ brokerId, agentId }: { brokerId?: string; agentId?: strin
                   <td className="py-2 text-right tabular-nums">{money(l.priceCents)}</td>
                   <td className="py-2 text-stone-600">{l.sellerName}</td>
                   <td className="py-2 text-right">
-                    <Link to={`/listings/${l._id}`} className="inline-flex items-center gap-1 text-[#9C7434] hover:underline">Manage <ExternalLink className="size-3.5" /></Link>
+                    <Link to={`/listings/${l._id}`} className="inline-flex items-center gap-1 text-[#9C7434] hover:underline">View <ExternalLink className="size-3.5" /></Link>
                   </td>
                 </tr>
               ))}
