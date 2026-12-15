@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Globe, Plus, Trash2 } from 'lucide-react';
 import LoadingState, { Spinner } from '../components/common/LoadingState';
 import RequestState from '../components/common/RequestState';
+import ReadAloudVoiceSettings from '../components/ReadAloudVoiceSettings';
 import SlackSettings from '../components/SlackSettings';
 import { useGetLoginDomainsQuery, useUpdateLoginDomainsMutation } from '../services/adminApi';
 
@@ -119,6 +120,7 @@ export default function SettingsPage() {
             : <LoadingState label="Loading login domains…" />
         )}
       </section>
+      <ReadAloudVoiceSettings />
       <SlackSettings />
     </>
   );
