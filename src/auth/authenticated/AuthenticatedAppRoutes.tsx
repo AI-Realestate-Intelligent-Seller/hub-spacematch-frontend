@@ -61,6 +61,8 @@ import { WhyPage } from "@/pages/WhyPage";
 import { WhyToolPage } from "@/pages/WhyToolPage";
 import { DeskPage } from "@/pages/DeskPage";
 import { NewLeadsPage } from "@/pages/NewLeadsPage";
+import { MorningReportPage } from "@/pages/MorningReportPage";
+import { MorningReportsPage } from "@/pages/MorningReportsPage";
 import { AppointmentsPage } from "@/pages/AppointmentsPage";
 import { AgentApptPage } from "@/pages/AgentApptPage";
 import { EmailsPage } from "@/pages/EmailsPage";
@@ -128,6 +130,8 @@ export function AuthenticatedRoutes() {
           <Route path="/why" element={<WhyToolPage />} />
           <Route path="/desk" element={<DeskPage />} />
           <Route path="/new-leads" element={<NewLeadsPage />} />
+          <Route path="/morning-reports" element={<MorningReportsPage />} />
+          <Route path="/morning-reports/:date" element={<MorningReportPage />} />
           <Route path="/appointments" element={<AppointmentsPage />} />
           <Route path="/forms" element={<FormsPage />} />
           <Route path="/inbox" element={<InboxPage />} />

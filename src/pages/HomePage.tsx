@@ -7,6 +7,7 @@ import { DeskTile } from "@/components/hub/DeskTile";
 import { GetHelpDialog } from "@/components/hub/GetHelpDialog";
 import { GlobalSearch } from "@/components/hub/GlobalSearch";
 import { InstallCard } from "@/components/hub/InstallCard";
+import { MorningReportCard } from "@/components/hub/MorningReportCard";
 import { MOMENTS, myTools } from "@/lib/catalog";
 import { PROFILE_APPS, profileAppPath, smsHref, telHref } from "@/lib/hub";
 import { AnnouncementsPreview } from "@/pages/AnnouncementsPage";
@@ -493,6 +494,8 @@ export function HomePage() {
       )}
 
       <StartHere />
+
+      {me?.isStaff && <MorningReportCard />}
 
       {/* Today */}
       <section>
