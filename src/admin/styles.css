@@ -366,6 +366,12 @@ img.avatar { object-fit: cover; }
 .domain-list { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .domain-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #f8f6f2; border-radius: 8px; padding: 4px 6px 4px 12px; overflow-wrap: anywhere; }
 .domain-list button { min-height: 34px; width: 35px; padding: 0; flex: none; }
+.slack-workspaces { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.slack-workspace { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: #f8f6f2; border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; }
+.slack-workspace > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.slack-workspace .muted, .slack-note { font-size: 13px; }
+.slack-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.settings-panel + .settings-panel { margin-top: 16px; }
 .domain-form { display: grid; gap: 5px; }
 .domain-entry { display: flex; gap: 8px; flex-wrap: wrap; }
 .domain-field { position: relative; flex: 1 1 180px; }
