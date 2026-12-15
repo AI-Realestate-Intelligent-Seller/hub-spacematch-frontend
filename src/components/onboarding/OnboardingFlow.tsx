@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { authErrorMessage, usersApi } from "@/lib/authApi";
+import { SIGNUP_AS_KEY, authErrorMessage, brokerLabel, useBrokers, usersApi } from "@/lib/authApi";
 import { headshotChanged } from "@/lib/myHeadshot";
 import { driveApi } from "@/lib/driveApi";
 import { HubTour } from "./HubTour";
@@ -105,13 +105,23 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
     title: user?.title ?? "",
     licenseNo: user?.licenseNo ?? "",
     bio: user?.bio ?? "",
+    brokerId: user?.brokerId ?? "",
+    brokerageName: user?.brokerageName ?? "",
+    brokeragePhone: user?.brokeragePhone ?? "",
   });
+  // Self sign-up chose "joining as" on the sign-up form; invited people keep the role they were invited with.
+  const signupAs = typeof window !== "undefined" ? (sessionStorage.getItem(SIGNUP_AS_KEY) as "agent" | "broker" | null) : null;
+  const canChooseType = !!signupAs && (user?.role === "agent" || user?.role === "broker");
+  const [accountType, setAccountType] = useState<"agent" | "broker">(signupAs ?? (user?.role === "broker" ? "broker" : "agent"));
+  const isBroker = canChooseType ? accountType === "broker" : user?.role === "broker";
+  const placed = user?.brokerStatus === "active"; // invited by (or for) a broker: already under them
+  const brokers = useBrokers(!isBroker && !placed).data;
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
@@ -126,7 +136,12 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
       if (photo) headshotChanged((await usersApi.uploadCmaHeadshot(photo)).url);
       await usersApi.completeOnboarding({
         name: form.name, phone: form.phone, title: form.title || null, licenseNo: form.licenseNo.trim(), bio: form.bio || null,
+        ...(canChooseType ? { accountType } : {}),
+        ...(!isBroker && !placed && form.brokerId ? { brokerId: form.brokerId } : {}),
+        brokerageName: form.brokerageName.trim() || null,
+        brokeragePhone: form.brokeragePhone.trim() || null,
       });
+      sessionStorage.removeItem(SIGNUP_AS_KEY);
       navigate(SIGNED_IN_HOME, { replace: true });
       await onDone();
     } catch (err) {
@@ -179,8 +194,27 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
           <Label htmlFor="ob-name">Full name</Label>
           <Input id="ob-name" value={form.name} onChange={set("name")} autoComplete="name" maxLength={120} required className="h-11" />
         </div>
+        {canChooseType && (
+          <fieldset className="space-y-1.5 sm:col-span-2" data-testid="onboarding-account-type">
+            <legend className="text-sm font-medium">I'm joining as</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(["agent", "broker"] as const).map(t => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={accountType === t}
+                  onClick={() => setAccountType(t)}
+                  className={`rounded-lg border px-3 py-2 text-left text-sm ${accountType === t ? "border-[#9C7434] bg-[#F4ECDE] font-semibold" : "border-input hover:bg-muted"}`}
+                >
+                  {t === "agent" ? "An agent" : "A broker"}
+                  <span className="block text-xs font-normal text-muted-foreground">{t === "agent" ? "I list and sell" : "I manage a team of agents"}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="space-y-1.5">
-          <Label htmlFor="ob-phone">Cell phone</Label>
+          <Label htmlFor="ob-phone">Personal cell phone</Label>
           <Input id="ob-phone" value={form.phone} onChange={set("phone")} type="tel" autoComplete="tel" maxLength={40} placeholder="(312) 555-0123" required className="h-11" />
         </div>
         <div className="space-y-1.5">
@@ -190,6 +224,37 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="ob-lic">License number</Label>
           <Input id="ob-lic" value={form.licenseNo} onChange={set("licenseNo")} maxLength={60} minLength={3} required placeholder="e.g. 475.123456" className="h-11" />
+        </div>
+        <div className="space-y-3 rounded-xl border border-dashed border-[#D9BC8C] p-3 sm:col-span-2" data-testid="onboarding-brokerage">
+          <div className="text-sm font-semibold">
+            Brokerage <span className="font-normal text-muted-foreground">(optional)</span>
+          </div>
+          {isBroker ? (
+            <p className="text-xs text-muted-foreground">Agents pick your brokerage when they join. You approve them from your Brokerage dashboard.</p>
+          ) : placed ? (
+            <p className="text-sm">You're joining <b>{user?.brokerageName || "your broker's brokerage"}</b>.</p>
+          ) : (
+            <div className="space-y-1.5">
+              <Label htmlFor="ob-broker">Your broker</Label>
+              <select id="ob-broker" value={form.brokerId} onChange={set("brokerId")} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                <option value="">Not listed / independent</option>
+                {brokers?.map(b => (
+                  <option key={b.id} value={b.id}>{brokerLabel(b)}</option>
+                ))}
+              </select>
+              {form.brokerId && <p className="text-xs text-muted-foreground">Your broker approves the request from their dashboard.</p>}
+            </div>
+          )}
+          {!placed && !(form.brokerId && !isBroker) && (
+            <div className="space-y-1.5">
+              <Label htmlFor="ob-brokerage-name">Brokerage name</Label>
+              <Input id="ob-brokerage-name" value={form.brokerageName} onChange={set("brokerageName")} maxLength={160} placeholder="SpaceMatch Realty" className="h-11" />
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="ob-brokerage-phone">Brokerage office phone</Label>
+            <Input id="ob-brokerage-phone" value={form.brokeragePhone} onChange={set("brokeragePhone")} type="tel" maxLength={40} placeholder="(312) 555-0100" className="h-11" />
+          </div>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="ob-bio">Short bio <span className="font-normal text-muted-foreground">(optional)</span></Label>

@@ -2,6 +2,7 @@ export const roleLabels = {
   admin: 'Administrator',
   ops: 'Operations',
   agent: 'Agent',
+  broker: 'Broker',
   guest: 'Guest',
 };
 

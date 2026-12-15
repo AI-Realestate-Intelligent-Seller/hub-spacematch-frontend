@@ -1,7 +1,7 @@
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useSession } from "@/auth/session";
-import { ALLOWED_EMAIL_DOMAIN, authApi, authErrorMessage, domainsLabel, isAllowedSignupEmail, useLoginDomains } from "@/lib/authApi";
+import { ALLOWED_EMAIL_DOMAIN, SIGNUP_AS_KEY, authApi, authErrorMessage, domainsLabel, isAllowedSignupEmail, useLoginDomains } from "@/lib/authApi";
 import { CodeHeader, CodeInput, resendLabel, useCodeTimer } from "./SignIn";
 import { Button } from "./ui/button";
 import { Card, CardContent } from "./ui/card";
@@ -18,6 +18,7 @@ export function SignUp() {
   const { refresh } = useSession();
   const domains = useLoginDomains();
   const [step, setStep] = useState<Step>("signUp");
+  const [joinAs, setJoinAs] = useState<"agent" | "broker">(() => (sessionStorage.getItem(SIGNUP_AS_KEY) as "broker" | null) ?? "agent");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
@@ -47,6 +48,7 @@ export function SignUp() {
               setLoading(true);
               try {
                 await authApi.signUp(name, email, password);
+                sessionStorage.setItem(SIGNUP_AS_KEY, joinAs); // applied on the "your details" step
                 timer.restart(); // code just sent: start the 10-minute countdown
                 setStep({ email, password });
               } catch (err) {
@@ -57,6 +59,23 @@ export function SignUp() {
             }}
             className="space-y-4"
           >
+            <fieldset className="space-y-2" data-testid="signup-join-as">
+              <legend className="text-sm font-medium">I'm joining as</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {(["agent", "broker"] as const).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={joinAs === t}
+                    onClick={() => setJoinAs(t)}
+                    className={`rounded-lg border px-3 py-2 text-left text-sm transition ${joinAs === t ? "border-primary bg-primary/5 font-semibold" : "border-input hover:bg-muted"}`}
+                  >
+                    {t === "agent" ? "Agent" : "Broker"}
+                    <span className="block text-xs font-normal text-muted-foreground">{t === "agent" ? "I list and sell" : "I manage agents"}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <div className="space-y-2">
               <Label htmlFor="name">Name</Label>
               <Input id="name" name="name" type="text" placeholder="Your name" autoComplete="name" className="h-11" required />

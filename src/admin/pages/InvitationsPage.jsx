@@ -9,6 +9,21 @@ import { useGetInvitationsQuery } from '../services/adminApi';
 import { managementRequests } from '../services/apiRequests';
 import { openModal } from '../store/modalSlice';
 import { formatLastSignIn, roleLabels } from '../utils/users';
+import { useEffect, useState } from 'react';
+import { brokerLabel, usersApi } from '@/lib/authApi';
+
+// Agents can be invited straight into a broker's brokerage.
+function BrokerField() {
+  const [brokers, setBrokers] = useState([]);
+  useEffect(() => { usersApi.brokers().then(setBrokers).catch(() => {}); }, []);
+  if (!brokers.length) return null;
+  return (
+    <label>Broker (agents only)<select name="brokerId" defaultValue="">
+      <option value="">No broker</option>
+      {brokers.map((b) => <option key={b.id} value={b.id}>{brokerLabel(b)}</option>)}
+    </select></label>
+  );
+}
 
 const scope = 'invitations';
 const actions = {
@@ -24,12 +39,16 @@ const actions = {
         <label>Role<select name="role" defaultValue="agent">
           {Object.entries(roleLabels).map(([role, label]) => <option key={role} value={role}>{label}</option>)}
         </select></label>
+        <BrokerField />
         <label>Note <textarea name="note" maxLength={500} rows={3} /></label>
       </>
     ),
     request: (_target, form) => ({
       url: managementRequests.invitations, method: 'POST',
-      data: { email: form.get('email').trim().toLowerCase(), role: form.get('role'), name: form.get('name').trim() || undefined, note: form.get('note').trim() },
+      data: {
+        email: form.get('email').trim().toLowerCase(), role: form.get('role'), name: form.get('name').trim() || undefined, note: form.get('note').trim(),
+        ...(form.get('role') === 'agent' && form.get('brokerId') ? { brokerId: form.get('brokerId') } : {}),
+      },
     }),
     result: (response) => linkResult(response),
   },

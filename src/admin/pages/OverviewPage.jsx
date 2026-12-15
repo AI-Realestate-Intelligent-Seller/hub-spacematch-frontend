@@ -13,7 +13,7 @@ const listingColors = {
   Active: '#9c7434', Preparing: '#d0ac72', 'Coming soon': '#bc9460',
   'Under contract': '#547269', Closed: '#7a8063', Withdrawn: '#aca495',
 };
-const roleColors = { admin: '#9c7434', ops: '#547269', agent: '#d0ac72', guest: '#8c8273' };
+const roleColors = { admin: '#9c7434', ops: '#547269', agent: '#d0ac72', broker: '#3f5f8a', guest: '#8c8273' };
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function breakdown(items, key, labels, colors) {

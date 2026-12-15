@@ -42,7 +42,7 @@ export function ProfileCard() {
 
   if (!user) return null;
   const whySlug = user.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-  const showsOnPage = user.role === "agent" || user.role === "admin";
+  const showsOnPage = user.role === "agent" || user.role === "broker" || user.role === "admin";
   const dirty = JSON.stringify(form) !== JSON.stringify(initial());
   const set = (k: keyof Form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }));
   const orNull = (v: string) => (v.trim() ? v.trim() : null);

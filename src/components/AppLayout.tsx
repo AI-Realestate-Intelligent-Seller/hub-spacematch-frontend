@@ -1,21 +1,5 @@
 import { useCurrentUser, useSession } from "@/auth/session";
-import {
-  FileBarChart,
-  KeyRound,
-  LifeBuoy,
-  Lightbulb,
-  LogOut,
-  Megaphone,
-  Settings,
-  Type,
-  Clapperboard,
-  ListChecks,
-  BarChart3,
-  Headset,
-  ChevronLeft,
-  Inbox,
-  Grid2x2,
-  PenLine, UsersRound, ShieldCheck, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, BarChart3, Building2, ChevronLeft, Clapperboard, FileBarChart, Grid2x2, Headset, Inbox, KeyRound, LifeBuoy, Lightbulb, ListChecks, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Type, UsersRound } from "lucide-react";
 import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
@@ -100,6 +84,13 @@ function UserMenu() {
           <Link to="/tools" data-testid="menu-all-tools"><Grid2x2 className="size-4" /> All tools</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        {(user?.role === "broker" || isStaff) && (
+          <DropdownMenuItem asChild>
+            <Link to="/broker" data-testid="menu-broker-dashboard" className={user?.role === "broker" ? "font-semibold" : undefined}>
+              <Building2 className="size-4" /> {user?.role === "broker" ? "Brokerage dashboard" : "Brokerages"}
+            </Link>
+          </DropdownMenuItem>
+        )}
         {isAdmin && (
           <DropdownMenuItem asChild>
             <Link to={ADMIN_PANEL} data-testid="menu-admin-panel" className="font-semibold"><ShieldCheck className="size-4" /> Admin panel</Link>

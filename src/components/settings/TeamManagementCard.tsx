@@ -17,11 +17,13 @@ import {
   isAllowedSignupEmail,
   ROLE_LABEL,
   type Role,
+  brokerLabel,
+  useBrokers,
   useLoginDomains,
   usersApi,
 } from "@/lib/authApi";
 
-const ROLES: Role[] = ["agent", "ops", "admin", "guest"];
+const ROLES: Role[] = ["agent", "broker", "ops", "admin", "guest"];
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "never");
 
 function RoleSelect({ value, onChange, disabled, id }: { value: Role; onChange: (r: Role) => void; disabled?: boolean; id?: string }) {
@@ -54,6 +56,8 @@ export function TeamManagementCard() {
 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<Role>("agent");
+  const [inviteBroker, setInviteBroker] = useState("");
+  const brokers = useBrokers().data;
   const [inviting, setInviting] = useState(false);
   const [inviteError, setInviteError] = useState("");
 
@@ -72,7 +76,7 @@ export function TeamManagementCard() {
     void load();
   }, [load]);
 
-  const updateUser = async (u: HubUser, patch: { role?: Role; status?: "active" | "removed" }, done: string) => {
+  const updateUser = async (u: HubUser, patch: { role?: Role; status?: "active" | "removed"; brokerId?: string | null }, done: string) => {
     setBusy(u.id);
     try {
       const updated = await usersApi.update(u.id, patch);
@@ -114,7 +118,7 @@ export function TeamManagementCard() {
             }
             setInviting(true);
             try {
-              const inv = await usersApi.invite(email, inviteRole);
+              const inv = await usersApi.invite(email, inviteRole, undefined, undefined, inviteRole === "agent" ? inviteBroker || undefined : undefined);
               setInvites(list => [inv, ...list.filter(i => i.email !== inv.email)]);
               setInviteEmail("");
               if (inv.emailSent) toast.success(`Invite emailed to ${email} as ${ROLE_LABEL[inviteRole]}. They join from the link.`);
@@ -141,6 +145,17 @@ export function TeamManagementCard() {
               required
             />
             <RoleSelect id="invite-role" value={inviteRole} onChange={setInviteRole} />
+            {inviteRole === "agent" && !!brokers?.length && (
+              <select
+                aria-label="Broker"
+                value={inviteBroker}
+                onChange={e => setInviteBroker(e.target.value)}
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              >
+                <option value="">No broker</option>
+                {brokers.map(b => <option key={b.id} value={b.id}>{brokerLabel(b)}</option>)}
+              </select>
+            )}
             <Button type="submit" size="sm" className="h-9" disabled={inviting}>
               {inviting ? <Loader2 className="size-4 animate-spin" /> : <MailPlus className="size-4" />}
               {inviting ? "Inviting..." : "Invite"}
@@ -193,11 +208,29 @@ export function TeamManagementCard() {
                       Removed
                     </Badge>
                   ) : (
+                    <>
+                    {u.role === "agent" && !!brokers?.length && (
+                      <select
+                        aria-label={`Broker for ${u.name}`}
+                        value={u.brokerId ?? ""}
+                        disabled={busy === u.id}
+                        onChange={e => {
+                          const b = brokers.find(x => x.id === e.target.value);
+                          void updateUser(u, { brokerId: e.target.value || null }, b ? `${u.name} is now under ${brokerLabel(b)}` : `${u.name} has no broker now`);
+                        }}
+                        className="h-9 max-w-[160px] rounded-md border border-input bg-background px-2 text-sm"
+                        title={u.brokerStatus === "pending" ? "Waiting for the broker to approve" : undefined}
+                      >
+                        <option value="">No broker</option>
+                        {brokers.map(b => <option key={b.id} value={b.id}>{brokerLabel(b)}{u.brokerId === b.id && u.brokerStatus === "pending" ? " (pending)" : ""}</option>)}
+                      </select>
+                    )}
                     <RoleSelect
                       value={u.role}
                       disabled={isMe || busy === u.id}
                       onChange={r => void updateUser(u, { role: r }, `${u.name} is now ${ROLE_LABEL[r]}`)}
                     />
+                    </>
                   )}
                   {!isMe &&
                     (removed ? (

@@ -21,6 +21,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { AppConnectionsCard } from "@/components/settings/AppConnectionsCard";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { ProfileCard } from "@/components/settings/ProfileCard";
+import { BrokerageCard } from "@/components/settings/BrokerageCard";
 import { MyVoiceCard } from "@/components/settings/MyVoiceCard";
 import { TeamManagementCard } from "@/components/settings/TeamManagementCard";
 import { StripeCard } from "@/components/hub/StripeCard";
@@ -133,6 +134,8 @@ export function SettingsPage() {
       </Card>
 
       <ProfileCard />
+
+      <BrokerageCard />
 
       <AppConnectionsCard />
 
