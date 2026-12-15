@@ -721,6 +721,10 @@ dialog.wide { width: min(860px, calc(100% - 32px)); }
 .plan-text ul { margin: 0 0 4px; padding-left: 18px; }
 .plan-text p { margin: 0 0 6px; }
 .plan-gate { margin: 0; }
+
+/* Knowledge (Kohda RAG) */
+.kb-pre { margin: 8px 0 0; max-height: 320px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+button.link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

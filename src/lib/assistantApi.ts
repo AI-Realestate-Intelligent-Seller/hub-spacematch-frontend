@@ -20,7 +20,7 @@ export type ChatItem =
   | { role: "user"; text: string; at: number; files?: ChatFile[] }
   /** sources: the web pages the answer cites, when Kohda searched the web. sourcesSearched: it cited none (filtered
    *  search can't), so these are the pages it read and the top pages its searches found. */
-  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[]; sourcesSearched?: boolean; images?: ChatImage[]; coding?: CodingWatch[] };
+  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[]; sourcesSearched?: boolean; references?: { n: number; title: string; url?: string }[]; images?: ChatImage[]; coding?: CodingWatch[] };
 /** A Coding desk plan or task Kohda started in this reply: the chat follows it live (CodingWatch.tsx). */
 export type CodingWatch =
   | { kind: "plan"; session: string; file: string; title: string }

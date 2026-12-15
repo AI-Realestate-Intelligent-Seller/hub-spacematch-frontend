@@ -1,13 +1,14 @@
-import { AlertTriangle, Check, ExternalLink, Loader2, MailPlus, Phone, UserMinus, Users, X } from "lucide-react";
+import { AlertTriangle, Check, ExternalLink, Loader2, Mail, MessageSquare, MailPlus, Phone, UserMinus, Users, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/auth/session";
+import { smsHref, telHref } from "@/lib/hub";
 import { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/apiData";
 import { brokerLabel, useBrokers } from "@/lib/authApi";
-import { type BrokerAgent, type Dashboard, brokerApi, money, useBrokerDashboard, useBrokerOverview, useTeamListings } from "@/lib/brokerApi";
+import { type BrokerLead, type BrokerAgent, type Dashboard, brokerApi, money, useBrokerDashboard, useBrokerOverview, useTeamListings } from "@/lib/brokerApi";
 
 // Brokerage dashboard (Profile menu › Brokerage dashboard): the broker's team at a glance, their agents
 // (approve requests, invite, remove) and every listing of the team (view only: only the agent changes a listing). Admins/ops pick a broker first.
@@ -135,7 +136,7 @@ function Charts({ d }: { d: Dashboard }) {
         ) : (
           <p className="py-8 text-center text-sm text-stone-500">No new leads in this period.</p>
         )}
-        <p className="mt-2 text-xs text-stone-400">Lofty leads are kept for 14 days; Lead Desk leads for the whole period.</p>
+        <p className="mt-2 text-xs text-stone-400">Lofty leads cover up to 14 days. Form and Lead Desk leads cover the full selected period.</p>
       </Card>
       <Card title="Recent activity" className="lg:col-span-2">
         {d.recentActivity.length ? (
@@ -366,19 +367,68 @@ function ListingsTab({ brokerId, agentId }: { brokerId?: string; agentId?: strin
   );
 }
 
+function LeadsTab({ rows, brokerId }: { rows: BrokerLead[]; brokerId?: string }) {
+  const [urgentOnly, setUrgentOnly] = useState(false);
+  const shown = urgentOnly ? rows.filter(l => l.urgent) : rows;
+  const action = "inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium hover:bg-stone-50";
+  return (
+    <Card title={`Leads (${shown.length})`} action={
+      <label className="flex items-center gap-2 text-sm text-stone-600">
+        <input type="checkbox" checked={urgentOnly} onChange={e => setUrgentOnly(e.target.checked)} /> Needs follow-up
+      </label>
+    }>
+      {!shown.length && <p className="py-8 text-center text-sm text-stone-500">{urgentOnly ? "No leads need follow-up in this period." : "No leads for this selection."}</p>}
+      <ul className="divide-y divide-stone-100">
+        {shown.map(l => {
+          const a = l.agent;
+          const own = a._id === brokerId;
+          const message = `Hi ${a.name}, please follow up with ${l.name} from ${l.source} and let me know when you've reached out. Thanks!`;
+          const phone = a.phone?.trim();
+          return (
+            <li key={`${l.origin}-${l._id}`} className="grid items-center gap-3 py-4 text-sm md:grid-cols-[1fr_1fr_auto]">
+              <div className="min-w-0 break-words">
+                <div className="font-semibold">{l.name}</div>
+                <div className="text-stone-600">{{ form: "Form", lofty: "Lofty", desk: "Lead Desk" }[l.origin]} · {l.source}</div>
+                <div className="mt-1 text-xs text-stone-500">{new Date(l.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</div>
+              </div>
+              <div>
+                <p>Assigned to <strong>{a.name}</strong></p>
+                <span className={`mt-1 inline-block rounded-full px-2 py-1 text-xs first-letter:uppercase ${l.urgent ? "bg-amber-50 text-amber-900" : "bg-stone-100 text-stone-700"}`}>{l.status.replaceAll("_", " ")}</span>
+              </div>
+              {own ? <span className="text-stone-500">Broker lead</span> : (
+                <div role="group" aria-label={`Remind ${a.name} about ${l.name}`}>
+                  <div className="mb-1 text-xs text-stone-500">Remind agent</div>
+                  <div className="flex flex-wrap gap-2">
+                    <a className={action} href={`mailto:${a.email}?subject=${encodeURIComponent("Lead follow-up: " + l.name.replace(/[\r\n]/g, " "))}&body=${encodeURIComponent(message)}`}><Mail className="size-4" /> Email</a>
+                    {phone && <>
+                      <a className={action} href={telHref(phone)}><Phone className="size-4" /> Call</a>
+                      <a className={action} href={smsHref(phone, message)}><MessageSquare className="size-4" /> Text</a>
+                    </>}
+                  </div>
+                  {!phone && <p className="mt-1 text-xs text-stone-500">No agent phone on file</p>}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 export function BrokerDashboardPage() {
   const user = useCurrentUser();
   const staff = user?.role === "admin" || user?.role === "ops";
   const [params, setParams] = useSearchParams();
   const brokers = useBrokers(!!staff).data;
   const brokerId = staff ? params.get("broker") || brokers?.[0]?.id : undefined;
-  const tab = (params.get("tab") as "overview" | "agents" | "listings") || "overview";
+  const tab = (params.get("tab") as "overview" | "agents" | "listings" | "leads") || "overview";
   const agentId = params.get("agent") || undefined;
   const days = Number(params.get("days")) || 30;
   const set = (k: string, v?: string) => setParams(p => { const n = new URLSearchParams(p); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   const ready = !staff || !!brokerId;
   const { data: overview } = useBrokerOverview(brokerId, ready);
-  const { data: d, error } = useBrokerDashboard({ brokerId, agentId, days }, ready);
+  const { data: d, error } = useBrokerDashboard({ brokerId, agentId, days, includeLeads: tab === "leads" ? 1 : undefined }, ready);
   const navigate = useNavigate();
   const openAgent = (id: string) => navigate(`/broker/agents/${id}${brokerId && staff ? `?broker=${brokerId}` : ""}`);
 
@@ -416,8 +466,8 @@ export function BrokerDashboardPage() {
         </div>
       </div>
 
-      <div className="flex gap-1 border-b border-stone-200" role="tablist">
-        {(["overview", "agents", "listings"] as const).map(t => (
+      <div className="flex gap-1 overflow-x-auto border-b border-stone-200" role="tablist">
+        {(["overview", "agents", "listings", "leads"] as const).map(t => (
           <button
             key={t}
             role="tab"
@@ -446,6 +496,8 @@ export function BrokerDashboardPage() {
         <p className="py-10 text-center text-stone-600">{apiErrorMessage(error)}</p>
       ) : !d ? (
         <p className="py-10 text-center text-stone-500">Loading…</p>
+      ) : tab === "leads" ? (
+        <LeadsTab rows={d.leadRows ?? []} brokerId={brokerId ?? user?._id} />
       ) : (
         <Overview d={d} onAgent={openAgent} />
       )}

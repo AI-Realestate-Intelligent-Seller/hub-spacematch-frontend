@@ -188,13 +188,15 @@ function ListingCardsSkeleton({ count = 4 }: { count?: number }) {
 }
 
 export function ListingsPage() {
-  const [scope, setScope] = useState<"mine" | "all">("all");
+  const { user } = useSession();
+  const broker = user?.role === "broker";
+  const [selected, setSelected] = useState<"mine" | "all" | "team">("all");
+  const scope = broker && selected === "all" ? "mine" : selected;
   const { data, error, reload } = useListingsData(`listings:list:${scope}`, () => listingsApi.list(scope), { pollMs: 60_000 });
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const shown = statusFilter ? data?.items.filter(l => l.status === statusFilter) : data?.items;
   const [open, setOpen] = useState(false);
   const [showUnmatched, setShowUnmatched] = useState(false);
-  const { user } = useSession();
   const staff = data?.me.staff ?? (user?.role === "admin" || user?.role === "ops");
   return (
     <div>
@@ -207,6 +209,18 @@ export function ListingsPage() {
         <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white"><Plus className="size-4" /> New listing</button>
       </div>
 
+      {broker && (
+        <div role="tablist" aria-label="Listing ownership" className="mt-4 inline-flex rounded-full bg-stone-100 p-1 text-sm">
+          {(["mine", "team"] as const).map(s => (
+            <button key={s} type="button" role="tab" aria-selected={scope === s}
+              onClick={() => { setSelected(s); setStatusFilter(null); }}
+              className={`rounded-full px-5 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>
+              {s === "mine" ? "Mine" : "Team"}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div role="tablist" aria-label="Filter by status" className="mt-4 flex gap-1.5 overflow-x-auto pb-1 text-xs tracking-wide">
         {statusTabs.map(t => (
           <button key={t.label} type="button" role="tab" aria-selected={statusFilter === t.status} onClick={() => setStatusFilter(t.status)} className={`shrink-0 rounded-full px-3.5 py-1.5 ${statusFilter === t.status ? `font-semibold ${t.selected}` : "bg-stone-100 text-stone-600"}`}>{t.label}</button>
@@ -216,7 +230,7 @@ export function ListingsPage() {
       {staff && (
         <div className="mt-4 inline-flex rounded-full bg-stone-100 p-1 text-sm">
           {(["all", "mine"] as const).map(s => (
-            <button key={s} onClick={() => setScope(s)} className={`rounded-full px-4 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{s === "all" ? "Whole team" : "Mine"}</button>
+            <button key={s} onClick={() => setSelected(s)} className={`rounded-full px-4 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{s === "all" ? "Whole team" : "Mine"}</button>
           ))}
         </div>
       )}
@@ -227,6 +241,8 @@ export function ListingsPage() {
         </div>
       ) : data === undefined ? (
         <ListingCardsSkeleton />
+      ) : scope === "team" && data.items.length === 0 ? (
+        <p className="mt-8 rounded-2xl bg-white p-6 text-center text-sm text-stone-600 ring-1 ring-black/5">Your team has no listings yet.</p>
       ) : data.items.length === 0 ? (
         <div className="mt-8 rounded-3xl border-2 border-dashed border-stone-200 p-10 text-center">
           <Building2 className="mx-auto size-10 text-[#9C7434]" />

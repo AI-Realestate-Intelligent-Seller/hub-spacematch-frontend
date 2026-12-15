@@ -21,6 +21,7 @@ export const routes = {
   mailers: '/admin-panel/mailers',
   cardPayments: '/admin-panel/card-payments',
   assistant: '/admin-panel/kohda',
+  knowledge: '/admin-panel/knowledge',
   coding: '/admin-panel/coding',
   emailTemplates: '/admin-panel/email-templates',
   vendors: '/admin-panel/vendors',

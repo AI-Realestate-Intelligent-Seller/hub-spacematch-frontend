@@ -17,7 +17,12 @@ export type Kpis = {
   agents: number; pendingRequests: number; activeListings: number; listVolumeCents: number; newListings: number; closedListings: number;
   avgDaysOnMarket?: number; newLeads: number; urgentLeads: number; showings: number; feedback: number; offers: number; cmas: number; zillowViews: number;
 };
+export type BrokerLead = AgentDetail["leads"][number] & {
+  urgent: boolean;
+  agent: Pick<BrokerAgent, "_id" | "name" | "email" | "phone">;
+};
 export type Dashboard = {
+  leadRows?: BrokerLead[];
   period: { days: number; start: number; end: number };
   kpis: Kpis;
   listingsByStatus: { status: string; count: number }[];
@@ -38,7 +43,7 @@ export type TeamListing = {
 export type AgentDetail = {
   agent: BrokerAgent;
   listings: Omit<TeamListing, "agentId" | "agentName">[];
-  leads: { _id: string; origin: "lofty" | "desk"; name: string; source: string; at: number; status: string }[];
+  leads: { _id: string; origin: "lofty" | "desk" | "form"; name: string; source: string; at: number; status: string }[];
 };
 
 const qs = (q: Record<string, string | number | undefined>) => {
@@ -49,7 +54,7 @@ const enc = encodeURIComponent;
 
 export const brokerApi = {
   overview: (brokerId?: string) => apiGet<BrokerOverview>(`/broker/overview${qs({ brokerId })}`),
-  dashboard: (q: { brokerId?: string; agentId?: string; days: number }) => apiGet<Dashboard>(`/broker/dashboard${qs(q)}`),
+  dashboard: (q: { brokerId?: string; agentId?: string; days: number; includeLeads?: 1 }) => apiGet<Dashboard>(`/broker/dashboard${qs(q)}`),
   listings: (q: { brokerId?: string; agentId?: string; status?: string }) => apiGet<{ rows: TeamListing[] }>(`/broker/listings${qs(q)}`).then(r => r.rows),
   agent: (id: string, brokerId?: string) => apiGet<AgentDetail>(`/broker/agents/${enc(id)}${qs({ brokerId })}`),
   approve: (id: string, brokerId?: string) => apiSend<{ ok: true }>("POST", `/broker/agents/${enc(id)}/approve${qs({ brokerId })}`),
@@ -61,8 +66,8 @@ export const brokerApi = {
 
 export const useBrokerOverview = (brokerId?: string, enabled = true) =>
   useApiData(enabled ? `broker:overview:${brokerId ?? "me"}` : null, () => brokerApi.overview(brokerId));
-export const useBrokerDashboard = (q: { brokerId?: string; agentId?: string; days: number }, enabled = true) =>
-  useApiData(enabled ? `broker:dash:${q.brokerId ?? "me"}:${q.agentId ?? "all"}:${q.days}` : null, () => brokerApi.dashboard(q), { keep: true });
+export const useBrokerDashboard = (q: { brokerId?: string; agentId?: string; days: number; includeLeads?: 1 }, enabled = true) =>
+  useApiData(enabled ? `broker:dash:${q.brokerId ?? "me"}:${q.agentId ?? "all"}:${q.days}:${q.includeLeads ?? 0}` : null, () => brokerApi.dashboard(q), { keep: !q.includeLeads, pollMs: q.includeLeads ? 60000 : undefined });
 export const useTeamListings = (q: { brokerId?: string; agentId?: string; status?: string }, enabled = true) =>
   useApiData(enabled ? `broker:listings:${q.brokerId ?? "me"}:${q.agentId ?? "all"}:${q.status ?? ""}` : null, () => brokerApi.listings(q), { keep: true });
 export const useBrokerAgent = (id: string, brokerId?: string) => useApiData(`broker:agent:${brokerId ?? "me"}:${id}`, () => brokerApi.agent(id, brokerId));

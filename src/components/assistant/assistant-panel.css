@@ -419,12 +419,31 @@
 .kohda-message-assistant { border: 1px solid var(--kohda-line); border-start-start-radius: .3rem; background: var(--kohda-surface); }
 .kohda-formatted > * + * { margin-top: .55rem; }
 .kohda-formatted li::marker { color: var(--kohda-accent); }
+.kohda-formatted .kohda-h1 { font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+.kohda-formatted .kohda-h2 { font-size: 1.07rem; font-weight: 700; line-height: 1.35; }
+.kohda-formatted .kohda-h3 { font-size: 1rem; font-weight: 600; }
+.kohda-formatted .kohda-h4 { font-size: .95rem; font-weight: 600; color: var(--kohda-muted); }
+.kohda-formatted * + :is(.kohda-h1, .kohda-h2, .kohda-h3) { margin-top: .9rem; }
+.kohda-formatted em { font-style: italic; }
+.kohda-formatted a { color: var(--kohda-accent); text-decoration: underline; text-underline-offset: 2px; }
+.kohda-code { padding: .05rem .3rem; border-radius: .3rem; background: var(--kohda-tint); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85em; }
+.kohda-pre { overflow-x: auto; padding: .6rem .7rem; border-radius: .5rem; background: var(--kohda-tint); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; line-height: 1.45; white-space: pre; }
+.kohda-rule { border: 0; border-top: 1px solid var(--kohda-line); }
+.kohda-table-wrap { overflow-x: auto; }
+.kohda-table { border-collapse: collapse; font-size: .85rem; min-width: 100%; }
+.kohda-table :is(th, td) { padding: .3rem .5rem; border: 1px solid var(--kohda-line); text-align: left; vertical-align: top; }
+.kohda-table th { background: var(--kohda-tint); font-weight: 600; }
 .kohda-read { margin-top: .2rem; font-size: .8rem; }
 .kohda-steps { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .35rem; }
 
 .kohda-sources { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; font-size: .8rem; color: var(--kohda-muted); }
 .kohda-sources ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
 .kohda-sources a { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--kohda-line); border-radius: 50%; background: #fff; color: var(--kohda-accent); }
+.kohda-references { margin-top: .5rem; font-size: .8rem; color: var(--kohda-muted); }
+.kohda-references ol { display: grid; gap: .2rem; margin: .25rem 0 0; padding: 0; list-style: none; }
+.kohda-references li { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
+.kohda-reference-n { flex: none; font-size: .7rem; font-weight: 600; color: var(--kohda-accent); }
+.kohda-references button { padding: 0; border: 0; background: none; color: var(--kohda-accent); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .kohda-sources a:hover { border-color: var(--kohda-accent); }
 .kohda-sources img { border-radius: .2rem; }
 

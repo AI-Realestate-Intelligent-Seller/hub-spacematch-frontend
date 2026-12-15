@@ -36,6 +36,7 @@ const GrowthScorePage = lazy(() => import('./pages/GrowthScorePage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
 const LearningPage = lazy(() => import('./pages/LearningPage'));
 const AssistantPage = lazy(() => import('./pages/AssistantPage'));
+const KnowledgePage = lazy(() => import('./pages/KnowledgePage'));
 const CodingDeskPage = lazy(() => import('./pages/CodingDeskPage'));
 const CodingTaskPage = lazy(() => import('./pages/CodingTaskPage'));
 
@@ -76,6 +77,7 @@ export default function AdminPanel() {
             <Route path={at(routes.notifications)} element={<NotificationsPage />} />
             <Route path={at(routes.learning)} element={<LearningPage />} />
             <Route path={at(routes.assistant)} element={<AssistantPage />} />
+            <Route path={at(routes.knowledge)} element={<KnowledgePage />} />
             <Route path={at(routes.coding)} element={<CodingDeskPage />} />
             <Route path={at(routes.coding) + '/:id'} element={<CodingTaskPage />} />
             <Route path={at(routes.settings)} element={<SettingsPage />} />

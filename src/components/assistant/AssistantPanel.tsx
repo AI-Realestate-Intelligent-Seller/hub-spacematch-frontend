@@ -212,13 +212,32 @@ function Buttons({ buttons, canReply, onButton }: { buttons: ChatButton[]; canRe
 }
 
 /** **bold** inside a line. */
+/** **bold**, *italic*, `code` and [links](https://…) inside a line. Plain text otherwise: never HTML. */
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>,
-  );
+  const out: ReactNode[] = [];
+  const re = /(\*\*[^*]+\*\*|__[^_]+__|`[^`]+`|\[[^\]]+\]\((?:https?:\/\/|\/)[^\s)]+\)|\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))/g;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > last) out.push(<Fragment key={out.length}>{text.slice(last, m.index)}</Fragment>);
+    const t = m[0];
+    if (t.startsWith("**") || t.startsWith("__")) out.push(<strong key={out.length}>{t.slice(2, -2)}</strong>);
+    else if (t.startsWith("`")) out.push(<code key={out.length} className="kohda-code">{t.slice(1, -1)}</code>);
+    else if (t.startsWith("[")) {
+      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(t)!;
+      out.push(<a key={out.length} href={link[2]} target={link[2]!.startsWith("/") ? undefined : "_blank"} rel="noopener noreferrer">{link[1]}</a>);
+    } else out.push(<em key={out.length}>{t.slice(1, -1)}</em>);
+    last = m.index + t.length;
+  }
+  if (last < text.length) out.push(<Fragment key={out.length}>{text.slice(last)}</Fragment>);
+  return out;
 }
 
-/** Small, safe formatter for replies: paragraphs, "- " bullets, "1. " lists, **bold**, "## " headings. No HTML. */
+const tableCells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+const isTableDivider = (line: string) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+const HEADING_CLASS = ["kohda-h1", "kohda-h2", "kohda-h3", "kohda-h4"];
+
+/** Small, safe formatter for replies: paragraphs, "#"–"####" headings (sized), "- " bullets, "1. " lists, **bold**,
+ * *italic*, `code`, ``` blocks, | tables |, "---" rules and links. No HTML. */
 function Formatted({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
@@ -230,11 +249,35 @@ function Formatted({ text }: { text: string }) {
       : <ul key={blocks.length} className="ml-5 list-disc space-y-1">{items}</ul>);
     list = null;
   };
-  for (const raw of text.split("\n")) {
-    const line = raw.trimEnd();
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trimEnd();
+    if (/^\s*```/.test(line)) {
+      flush();
+      const code: string[] = [];
+      for (i++; i < lines.length && !/^\s*```/.test(lines[i]!); i++) code.push(lines[i]!);
+      blocks.push(<pre key={blocks.length} className="kohda-pre"><code>{code.join("\n")}</code></pre>);
+      continue;
+    }
+    if (/^\s*\|.*\|\s*$/.test(line)) {
+      flush();
+      const rows: string[][] = [];
+      for (; i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i]!.trimEnd()); i++) if (!isTableDivider(lines[i]!)) rows.push(tableCells(lines[i]!));
+      i--;
+      const [head, ...body] = rows;
+      blocks.push(
+        <div key={blocks.length} className="kohda-table-wrap">
+          <table className="kohda-table">
+            {head && <thead><tr>{head.map((c, k) => <th key={k}>{inline(c)}</th>)}</tr></thead>}
+            <tbody>{body.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{inline(c)}</td>)}</tr>)}</tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
     const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
     const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (bullet || numbered) {
+    if ((bullet || numbered) && !/^\s*(-{3,}|\*{3,})\s*$/.test(line)) {
       const ordered = Boolean(numbered);
       if (list && list.ordered !== ordered) flush();
       list ??= { ordered, items: [] };
@@ -243,9 +286,10 @@ function Formatted({ text }: { text: string }) {
     }
     flush();
     if (!line.trim()) continue;
-    const heading = /^#{1,4}\s+(.*)$/.exec(line);
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) { blocks.push(<hr key={blocks.length} className="kohda-rule" />); continue; }
+    const heading = /^(#{1,4})\s+(.*)$/.exec(line);
     blocks.push(heading
-      ? <p key={blocks.length} className="font-semibold">{inline(heading[1]!)}</p>
+      ? <p key={blocks.length} className={HEADING_CLASS[heading[1]!.length - 1]} role="heading" aria-level={heading[1]!.length + 2}>{inline(heading[2]!)}</p>
       : <p key={blocks.length}>{inline(line)}</p>);
   }
   flush();
@@ -300,6 +344,21 @@ function Bubble({ item, onSpeak, speaking, working, canReply = false, canAct = f
                 <li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer" title={`${s.title} (${s.url.split("/")[2].replace(/^www\./, "")})`} aria-label={`${s.title} (opens in a new tab)`}><SiteIcon site={s.url.split("/")[2]} /></a></li>
               ))}
             </ul>
+          </div>
+        )}
+        {item.references && item.references.length > 0 && (
+          <div className="kohda-references">
+            <span>From the Hub</span>
+            <ol>
+              {item.references.map(ref => (
+                <li key={ref.n}>
+                  <span className="kohda-reference-n">S{ref.n}</span>
+                  {ref.url?.startsWith("/") && onButton
+                    ? <button type="button" onClick={() => onButton({ label: ref.title, kind: "open", value: ref.url! })}>{ref.title}</button>
+                    : <span>{ref.title}</span>}
+                </li>
+              ))}
+            </ol>
           </div>
         )}
         {item.buttons && onButton && <Buttons buttons={item.buttons} canReply={canReply} onButton={onButton} />}

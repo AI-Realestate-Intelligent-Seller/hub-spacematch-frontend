@@ -236,7 +236,7 @@ const enc = encodeURIComponent;
 // ---------- Calls ----------
 
 export const listingsApi = {
-  list: (scope: "mine" | "all") => get<{ items: ListingSummary[]; me: { email: string; staff: boolean } }>(`/listings?scope=${scope}`),
+  list: (scope: "mine" | "all" | "team") => get<{ items: ListingSummary[]; me: { email: string; staff: boolean } }>(`/listings?scope=${scope}`),
   get: (id: string, section?: "summary" | "numbers" | "activity") => get<ListingDetail>(`/listings/${enc(id)}${section ? `?section=${section}` : ""}`),
   deck: (id: string) => get<{ sellerName: string; address: string; agent: { email: string; name: string; phone: string; title: string } }>(`/listings/${enc(id)}/deck`),
   pick: () => get<{ items: PickedListing[] }>("/listings/pick"),
