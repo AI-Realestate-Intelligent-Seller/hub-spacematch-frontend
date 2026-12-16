@@ -224,3 +224,9 @@ body { line-height: 1.5; }
 
 /* 2. Faded white on dark panels gets brighter */
 .text-white\/50, .text-white\/60 { color: rgb(255 255 255 / 0.85); }
+
+/* Settings sections the Home search links to (/settings#notifications): clear the header, skip empty ones, flash on arrival. */
+.settings-section { scroll-margin-top: 6rem; border-radius: var(--radius, .75rem); transition: box-shadow .3s ease; }
+div.settings-section:empty { display: none; }
+.settings-flash { box-shadow: 0 0 0 3px rgb(156 116 52 / .55); }
+@media (prefers-reduced-motion: reduce) { .settings-section { transition: none; } }

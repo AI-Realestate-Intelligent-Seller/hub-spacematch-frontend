@@ -24,6 +24,7 @@ import { useApiData } from "../../lib/apiData";
 import { assistantApi, idOf, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type ListenLanguage, type LiveAnswer, type PendingAction } from "../../lib/assistantApi";
 import { useRealtimeTranscription } from "../../lib/viktor-speech/useRealtimeTranscription";
 import { spokenDecision } from "../../lib/spokenDecision";
+import { OPEN_ASSISTANT_EVENT } from "../../lib/assistantEvents";
 import { isViewingAs } from "../../lib/viewAs";
 import { KohdaFace, type KohdaExpression } from "./KohdaFace";
 import { KohdaAvatar, type KohdaAvatarState } from "./KohdaAvatar";
@@ -628,6 +629,12 @@ export function AssistantPanel() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
+  // The Home search's "Ask Kohda" result opens the chat.
+  useEffect(() => {
+    const show = () => { setSize(value => (value === "min" ? "normal" : value)); setOpen(true); };
+    window.addEventListener(OPEN_ASSISTANT_EVENT, show);
+    return () => window.removeEventListener(OPEN_ASSISTANT_EVENT, show);
+  }, []);
 
   if (!status?.enabled) return null;
   const name = status.name;

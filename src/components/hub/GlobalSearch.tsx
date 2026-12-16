@@ -6,14 +6,22 @@ import {
   ClipboardList,
   FileBarChart,
   FileText,
+  Compass,
   Inbox,
+  LayoutGrid,
+  Plug,
   Search,
+  Settings,
+  ShieldCheck,
   User,
   Wrench,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { DOCS, TEAM, TOOLS, toolHref } from "@/lib/hub";
+import { ASSISTANT, canSeePlace, SEARCH_PLACES, type SearchPlace } from "@/lib/searchCatalog";
+import { OPEN_ASSISTANT_EVENT } from "@/lib/assistantEvents";
+import { useCurrentUser } from "@/auth/session";
 import { PLAYBOOKS } from "@/lib/playbooks";
 import { SCRIPTS, TEMPLATES } from "@/lib/templates";
 import { useApiData } from "@/lib/apiData";
@@ -24,6 +32,7 @@ import { formatAddress } from "../../../convex/address";
 import { FORMS } from "../../../convex/formDefs";
 
 type Hit = {
+  to?: string; // in-app destination: two hits for the same page show once
   kind: string;
   title: string;
   sub: string;
@@ -32,8 +41,8 @@ type Hit = {
   icon: React.ComponentType<{ className?: string }>;
 };
 
-// Keyword shortcuts — the "ask box" works without AI.
-const INTENTS: { re: RegExp; title: string; sub: string; to: string }[] = [
+// Keyword shortcuts — the "ask box" works without AI. `weight` overrides the usual 120 (catch-alls rank lower).
+const INTENTS: { re: RegExp; title: string; sub: string; to: string; weight?: number }[] = [
   {
     re: /\b(all tools|every tool|tools? list|list of tools|what tools|all (the )?pages|menu|everything)\b/i,
     title: "All tools",
@@ -69,6 +78,7 @@ const INTENTS: { re: RegExp; title: string; sub: string; to: string }[] = [
     title: "Hub Guide",
     sub: "Which tool to use for every situation",
     to: "/guide",
+    weight: 90,
   },
   {
     re: /\b(cma|comps?|value|worth|pric)/i,
@@ -224,8 +234,17 @@ const INTENTS: { re: RegExp; title: string; sub: string; to: string }[] = [
 
 const norm = (s: string) => s.toLowerCase();
 
+// Words that say nothing about the destination: "where is my profile" searches "profile".
+const FILLER = new Set("a an and the my me i to of for in on is are do does how where what can find open go page show".split(" "));
+/** The search words: filler dropped, plurals cut ("apps" finds "App connections"). */
+function queryWords(q: string) {
+  const words = norm(q).split(/[\s,.?!/]+/).filter(Boolean);
+  const kept = words.filter(w => !FILLER.has(w));
+  return (kept.length ? kept : words).map(w => (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w));
+}
+
 function score(q: string, ...fields: (string | undefined)[]) {
-  const words = norm(q).split(/\s+/).filter(Boolean);
+  const words = queryWords(q);
   const hay = norm(fields.filter(Boolean).join(" "));
   let s = 0;
   for (const w of words) {
@@ -235,10 +254,20 @@ function score(q: string, ...fields: (string | undefined)[]) {
   return s;
 }
 
+const PLACE_ICONS: Record<SearchPlace["kind"], Hit["icon"]> = { Page: LayoutGrid, Settings, Connect: Plug, Guide: Compass, Admin: ShieldCheck };
+/** A Hub place: every word in its name beats a keyword match; only the curated shortcuts (120) rank above. */
+function placeScore(q: string, p: SearchPlace) {
+  const s = score(q, p.title, p.sub, p.keys, p.kind);
+  if (!s) return 0;
+  const inTitle = queryWords(q).every(w => norm(p.title).includes(w));
+  return s + (inTitle ? 112 : 4) + (p.kind === "Admin" ? -2 : 0);
+}
+
 export function GlobalSearch({ big = false }: { big?: boolean }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
+  const user = useCurrentUser();
   const vendors = useApiData("vendors:list", () => vendorsApi.list()).data; // new backend
   const rentals = useApiData("rentals:list", () => rentalsApi.list()).data; // new backend
   const requests = useApiData("cma:list", () => cmaApi.list()).data; // new backend
@@ -250,13 +279,28 @@ export function GlobalSearch({ big = false }: { big?: boolean }) {
     for (const it of INTENTS)
       if (it.re.test(q))
         out.push({
+          to: it.to,
           kind: "Do it",
           title: it.title,
           sub: it.sub,
           go: () => nav(it.to),
-          score: 100,
+          score: it.weight ?? 120,
           icon: ArrowRight,
         });
+    for (const p of SEARCH_PLACES) {
+      if (!canSeePlace(p, user)) continue;
+      const s = placeScore(q, p);
+      if (s)
+        out.push({
+          to: p.to,
+          kind: p.kind,
+          title: p.title,
+          sub: p.sub,
+          go: () => (p.to === ASSISTANT ? window.dispatchEvent(new Event(OPEN_ASSISTANT_EVENT)) : nav(p.to)),
+          score: s,
+          icon: PLACE_ICONS[p.kind],
+        });
+    }
     for (const f of FORMS) {
       const s = score(q, f.title, f.blurb, f.group);
       if (s)
@@ -411,8 +455,12 @@ export function GlobalSearch({ big = false }: { big?: boolean }) {
           icon: Inbox,
         });
     }
-    return out.sort((a, b) => b.score - a.score).slice(0, 9);
-  }, [q, vendors, rentals, requests, inbox, nav]);
+    const seen = new Set<string>();
+    return out
+      .sort((a, b) => b.score - a.score)
+      .filter(h => !h.to || h.to.includes("#") || (seen.has(h.to) ? false : (seen.add(h.to), true)))
+      .slice(0, 9);
+  }, [q, vendors, rentals, requests, inbox, nav, user]);
 
   return (
     <div className="relative">
@@ -431,7 +479,7 @@ export function GlobalSearch({ big = false }: { big?: boolean }) {
           onKeyDown={e => {
             if (e.key === "Enter" && hits[0]) hits[0].go();
           }}
-          placeholder="Search forms, vendors, docs, clients… or type “CMA”, “lender”, “signs”"
+          placeholder="Search any page, setting, form, vendor or client… try “profile”, “connect Lofty”, “CMA”"
           className={`w-full bg-transparent outline-none placeholder:text-stone-400 text-[#0A0A0A] ${big ? "text-lg" : "text-base"}`}
           aria-label="Search the hub"
         />
@@ -462,8 +510,9 @@ export function GlobalSearch({ big = false }: { big?: boolean }) {
       )}
       {open && q.trim().length >= 2 && hits.length === 0 && (
         <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl bg-white p-4 text-sm text-stone-500 shadow-xl">
-          Nothing found for “{q}”. Try a client name, a vendor type or a form
-          name.
+          Nothing found for “{q}”. Try a page or setting (“profile”, “notifications”), a client
+          name, a vendor type or a form name, or open{" "}
+          <button type="button" onMouseDown={() => nav("/tools")} className="font-semibold text-[#9C7434] underline">All tools</button>.
         </div>
       )}
     </div>

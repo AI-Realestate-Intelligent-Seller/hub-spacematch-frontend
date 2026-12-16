@@ -1,7 +1,7 @@
 import { useCurrentUser, useSession } from "@/auth/session";
 import { authApi, authErrorMessage } from "@/lib/authApi";
 import { ChevronRight, Loader2, Moon, Palette, Sun, User } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,24 @@ export function SettingsPage() {
   const { signOut } = useSession();
   const [deleteReason, setDeleteReason] = useState("");
   const navigate = useNavigate();
-  const isProfile = useLocation().pathname === "/profile";
+  const location = useLocation();
+  const isProfile = location.pathname === "/profile";
+  // "/settings#notifications" (from the Home search): scroll to that card once it has loaded, and flash it.
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      const el = document.getElementById(id);
+      if (!el?.firstElementChild && ++tries < 25) return;
+      window.clearInterval(timer);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      el.classList.add("settings-flash");
+      window.setTimeout(() => el.classList.remove("settings-flash"), 1600);
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, [location.hash, location.key]);
   const emailPasswordAvailable = true; // email + password is the new backend's sign-in
 
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
@@ -134,28 +151,28 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <ProfileCard />
+      <div id="profile" className="settings-section"><ProfileCard /></div>
 
-      <BrokerageCard />
+      <div id="brokerage" className="settings-section"><BrokerageCard /></div>
 
       <AppConnectionsCard />
 
-      <NotificationsCard />
+      <div id="notifications" className="settings-section"><NotificationsCard /></div>
 
-      <Card>
+      <Card id="install" className="settings-section">
         <CardHeader><CardTitle>Hub on your phone</CardTitle></CardHeader>
         <CardContent><InstallCard dismissible={false} /></CardContent>
       </Card>
 
-      <MyVoiceCard />
+      <div id="voice" className="settings-section"><MyVoiceCard /></div>
 
-      {user?.role === "admin" && <TeamManagementCard />}
-      {!isProfile && user?.role === "admin" && <DriveOwnerCard />}
+      {user?.role === "admin" && <div id="team" className="settings-section"><TeamManagementCard /></div>}
+      {!isProfile && user?.role === "admin" && <div id="drive" className="settings-section"><DriveOwnerCard /></div>}
 
-      <StripeCard />
+      <div id="payments" className="settings-section"><StripeCard /></div>
 
 
-      <Card>
+      <Card id="appearance" className="settings-section">
         <CardHeader className="pb-4">
           <CardTitle className="flex items-center gap-2 text-base">
             <Palette className="size-4 text-muted-foreground" />
@@ -196,7 +213,7 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="account" className="settings-section">
         <CardHeader className="pb-4">
           <CardTitle className="flex items-center gap-2 text-base">
             <User className="size-4 text-muted-foreground" />
