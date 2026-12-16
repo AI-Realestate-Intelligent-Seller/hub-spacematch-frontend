@@ -148,7 +148,7 @@ function CallDialog({ onClose }: { onClose: () => void }) {
             {!myPhone && (
               <p className="mt-1.5 text-center text-[12px] text-[#bdb6aa]">
                 To call from your own number, add it in{" "}
-                <Link to="/profile" onClick={onClose} className="font-semibold text-[#D9BC8C] underline">Profile & settings</Link>.
+                <Link to="/settings" onClick={onClose} className="font-semibold text-[#D9BC8C] underline">Settings</Link>.
               </p>
             )}
 

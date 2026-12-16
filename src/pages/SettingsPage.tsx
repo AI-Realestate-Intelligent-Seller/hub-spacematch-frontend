@@ -38,7 +38,6 @@ export function SettingsPage() {
   const [deleteReason, setDeleteReason] = useState("");
   const navigate = useNavigate();
   const location = useLocation();
-  const isProfile = location.pathname === "/profile";
   // "/settings#notifications" (from the Home search): scroll to that card once it has loaded, and flash it.
   useEffect(() => {
     const id = decodeURIComponent(location.hash.slice(1));
@@ -126,9 +125,9 @@ export function SettingsPage() {
     <div className="space-y-8 max-w-2xl mx-auto">
       <div>
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-          {isProfile ? "Profile" : "Settings"}
+          Settings
         </h1>
-        <p className="text-muted-foreground mt-1">Your account and connected tools</p>
+        <p className="text-muted-foreground mt-1">Your profile, account and connected tools</p>
       </div>
 
       <Card className="overflow-hidden">
@@ -167,7 +166,7 @@ export function SettingsPage() {
       <div id="voice" className="settings-section"><MyVoiceCard /></div>
 
       {user?.role === "admin" && <div id="team" className="settings-section"><TeamManagementCard /></div>}
-      {!isProfile && user?.role === "admin" && <div id="drive" className="settings-section"><DriveOwnerCard /></div>}
+      {user?.role === "admin" && <div id="drive" className="settings-section"><DriveOwnerCard /></div>}
 
       <div id="payments" className="settings-section"><StripeCard /></div>
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import { hasConvexDeployment } from "@/auth/convexClient";
 import { OAUTH_CALLBACK_PATH } from "@/auth/oauthReturn";
 import { SpaceSession } from "@/auth/SpaceSession";
@@ -179,7 +179,7 @@ export function AuthenticatedRoutes() {
           <Route path="/requests" element={<RequestsPage />} />
           <Route path="/requests/:id/edit" element={<NewRequestPage />} />
           <Route path="/pay/return" element={<PayReturnPage />} />
-          <Route path="/profile" element={<SettingsPage />} />
+          <Route path="/profile" element={<ProfileRedirect />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
@@ -198,4 +198,10 @@ export function AuthenticatedAppRoutes() {
       </SpaceSession>
     </SessionProvider>
   );
+}
+
+/** Profile and Settings are one page: old /profile links (with ?app= or #section) land on /settings. */
+function ProfileRedirect() {
+  const { search, hash } = useLocation();
+  return <Navigate to={`/settings${search}${hash}`} replace />;
 }

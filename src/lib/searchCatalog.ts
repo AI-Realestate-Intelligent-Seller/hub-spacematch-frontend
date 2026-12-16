@@ -49,7 +49,7 @@ const MORE_PAGES: SearchPlace[] = [
 ];
 
 const SETTINGS: SearchPlace[] = [
-  { kind: "Settings", title: "Profile", sub: "Headshot, name, phone, title, license and bio", to: "/profile#profile", keys: "profile photo picture headshot avatar name phone number title license bio about me edit details" },
+  { kind: "Settings", title: "Profile", sub: "Headshot, name, phone, title, license and bio", to: "/settings#profile", keys: "profile photo picture headshot avatar name phone number title license bio about me edit details" },
   { kind: "Settings", title: "Brokerage", sub: "Your broker, brokerage name and office phone", to: "/settings#brokerage", keys: "broker brokerage office", access: "agentOrBroker" },
   { kind: "Settings", title: "App connections", sub: "Connect Lofty, Follow Up Boss, dotloop, Google Drive and more", to: "/settings#connections", keys: "connect connection connections integration integrations apps link crm lofty fub follow up boss dotloop google drive showingtime canva mls" },
   { kind: "Settings", title: "Notifications", sub: "Phone and browser alerts for new leads and replies", to: "/settings#notifications", keys: "notification notifications alerts push sound bell" },

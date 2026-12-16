@@ -157,7 +157,7 @@ function UserMenu() {
           <Link to="/feedback"><Lightbulb className="size-4" /> Suggest a fix</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/profile"><Settings className="size-4" /> Profile & settings</Link>
+          <Link to="/settings"><Settings className="size-4" /> Settings</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={e => { e.preventDefault(); toggleLarge(); }}>
           <Type className="size-4" /> Larger text

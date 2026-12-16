@@ -30,7 +30,7 @@ export const PROFILE_APPS = TOOLS.map(tool => tool.name === "Team Drive"
   ? { ...tool, name: "Google Drive", href: "https://drive.google.com/drive/my-drive", note: "Your personal Google Drive" }
   : tool);
 export const appSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-export const profileAppPath = (name: string) => `/profile?app=${appSlug(name)}`;
+export const profileAppPath = (name: string) => `/settings?app=${appSlug(name)}`;
 
 export type Doc = { name: string; href: string; note: string; tags?: string };
 

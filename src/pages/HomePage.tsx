@@ -256,7 +256,7 @@ function StartHere() {
             )}
             {open === s.id && s.id === "tools" && (
               <div className="px-4 pb-4 text-[#0A0A0A]">
-                <Link to="/profile?app=connections" className="inline-flex rounded-lg bg-white px-3 py-2 text-sm font-semibold">Open app connections</Link>
+                <Link to="/settings?app=connections" className="inline-flex rounded-lg bg-white px-3 py-2 text-sm font-semibold">Open app connections</Link>
               </div>
             )}
           </li>
