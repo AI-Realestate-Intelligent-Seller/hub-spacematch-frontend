@@ -9,8 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { authErrorMessage, ROLE_LABEL, usersApi } from "@/lib/authApi";
 import { headshotChanged } from "@/lib/myHeadshot";
+import { DEFAULT_LANGUAGES } from "@/lib/languages";
+import { LanguagePicker } from "./LanguagePicker";
 
-type Form = { name: string; phone: string; title: string; licenseNo: string; bio: string };
+type Form = { name: string; phone: string; title: string; licenseNo: string; bio: string; languages: string[] };
 
 // Edit your own profile on the new backend (PATCH /api/v1/users/me).
 export function ProfileCard() {
@@ -21,6 +23,7 @@ export function ProfileCard() {
     title: user?.title ?? "",
     licenseNo: user?.licenseNo ?? "",
     bio: user?.bio ?? "",
+    languages: user?.preferredLanguages?.length ? user.preferredLanguages : DEFAULT_LANGUAGES,
   });
   const [form, setForm] = useState<Form>(initial);
   const [saving, setSaving] = useState(false);
@@ -112,6 +115,7 @@ export function ProfileCard() {
                 title: orNull(form.title),
                 licenseNo: orNull(form.licenseNo),
                 bio: orNull(form.bio),
+                preferredLanguages: form.languages,
               });
               await refresh(); // header name/initials update straight away
               toast.success("Profile saved");
@@ -146,6 +150,11 @@ export function ProfileCard() {
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="profile-license">License no.</Label>
               <Input id="profile-license" value={form.licenseNo} onChange={set("licenseNo")} maxLength={60} />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="profile-languages">Preferred languages</Label>
+              <LanguagePicker id="profile-languages" value={form.languages} onChange={languages => setForm(f => ({ ...f, languages }))} />
+              <p className="text-xs text-muted-foreground">Kohda talks with you in these. The first one is your main language.</p>
             </div>
             <div className="space-y-2 sm:col-span-2">
               <Label htmlFor="profile-bio">Bio</Label>

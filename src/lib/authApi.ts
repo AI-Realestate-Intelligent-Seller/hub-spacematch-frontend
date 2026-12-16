@@ -39,6 +39,8 @@ export interface HubUser {
   phone: string | null;
   title: string | null;
   licenseNo: string | null;
+  /** Languages Kohda uses with them, main one first (default ["en"]). */
+  preferredLanguages?: string[];
   bio: string | null;
   lastLoginAt: string | null;
   /** Set once they finish the "your details" step after joining (null = show it). */
@@ -97,6 +99,7 @@ export interface ProfilePatch {
   bio?: string | null;
   brokerageName?: string | null;
   brokeragePhone?: string | null;
+  preferredLanguages?: string[];
 }
 
 export interface Invitation {
@@ -133,6 +136,7 @@ export interface OnboardingDetails {
   brokerId?: string | null;
   brokerageName?: string | null;
   brokeragePhone?: string | null;
+  preferredLanguages?: string[];
 }
 
 export const usersApi = {

@@ -5,6 +5,8 @@
 // People already on the Hub were marked done by migration 0031, so they never see this.
 import { Camera, Check, FolderPlus, Loader2, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { LanguagePicker } from "@/components/settings/LanguagePicker";
+import { DEFAULT_LANGUAGES } from "@/lib/languages";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { SIGNED_IN_HOME, useSession } from "@/auth/session";
@@ -116,6 +118,7 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
   const isBroker = canChooseType ? accountType === "broker" : user?.role === "broker";
   const placed = user?.brokerStatus === "active"; // invited by (or for) a broker: already under them
   const brokers = useBrokers(!isBroker && !placed).data;
+  const [languages, setLanguages] = useState<string[]>(user?.preferredLanguages?.length ? user.preferredLanguages : DEFAULT_LANGUAGES);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -140,6 +143,7 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
         ...(!isBroker && !placed && form.brokerId ? { brokerId: form.brokerId } : {}),
         brokerageName: form.brokerageName.trim() || null,
         brokeragePhone: form.brokeragePhone.trim() || null,
+        preferredLanguages: languages,
       });
       sessionStorage.removeItem(SIGNUP_AS_KEY);
       navigate(SIGNED_IN_HOME, { replace: true });
@@ -255,6 +259,11 @@ function DetailsStep({ onDone }: { onDone: () => Promise<void> }) {
             <Label htmlFor="ob-brokerage-phone">Brokerage office phone</Label>
             <Input id="ob-brokerage-phone" value={form.brokeragePhone} onChange={set("brokeragePhone")} type="tel" maxLength={40} placeholder="(312) 555-0100" className="h-11" />
           </div>
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="ob-languages">Preferred languages</Label>
+          <LanguagePicker id="ob-languages" value={languages} onChange={setLanguages} />
+          <p className="text-xs text-muted-foreground">Kohda, your Hub assistant, talks with you in these. Change them any time in Settings.</p>
         </div>
         <div className="space-y-1.5 sm:col-span-2">
           <Label htmlFor="ob-bio">Short bio <span className="font-normal text-muted-foreground">(optional)</span></Label>

@@ -13,15 +13,16 @@
 // Files (paperclip, Kohda only): any file uploads straight to storage as it's picked (POST /assistant/uploads); the
 // question then carries only its id, and Kohda hands that id to the feature that needs it (Reel, headshot, CMA, …).
 import { Globe, ArrowDownRight, ArrowRight, ArrowUp, AudioLines, MicOff, CalendarDays, ClipboardList, Copy, ExternalLink, Film, FileText, Inbox, LayoutGrid, ListTodo, Mail, MessageSquare, Check, Calculator, Lightbulb, Maximize2, Minimize2, Minus, UserRound, File as FileGeneric, FileAudio, FileImage, FileVideo, HardDrive, History, Loader2, Mic, Monitor, Paperclip, ShieldCheck, Plus, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { driveResultToast } from "../hub/DriveCards";
 import { driveApi, pickFromMyDrive } from "../../lib/driveApi";
 import { toast } from "sonner";
-import { useCurrentUser } from "../../auth/session";
+import { useCurrentUser, useSession } from "../../auth/session";
+import { DEFAULT_LANGUAGES, LANGUAGE_OPTIONS } from "../../lib/languages";
 import { ApiError } from "../../lib/api";
 import { useApiData } from "../../lib/apiData";
-import { assistantApi, idOf, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type ListenLanguage, type LiveAnswer, type PendingAction } from "../../lib/assistantApi";
+import { assistantApi, idOf, type AssistantThread, type Attachment, type ChatButton, type ChatFile, type ChatItem, type LiveAnswer, type PendingAction } from "../../lib/assistantApi";
 import { useRealtimeTranscription } from "../../lib/viktor-speech/useRealtimeTranscription";
 import { spokenDecision } from "../../lib/spokenDecision";
 import { OPEN_ASSISTANT_EVENT } from "../../lib/assistantEvents";
@@ -37,16 +38,23 @@ const SPEAK_KEY = "hub-assistant-speak";
 /** Once per browser session: the spoken hello. */
 const INTRO_KEY = "hub-assistant-intro";
 /** What they speak, for the mic: remembered on this device. "Auto" often hears Urdu as Hindi, so Urdu can be picked. */
-const LANGUAGE_KEY = "hub-assistant-language";
-const LANGUAGES: { id: ListenLanguage; short: string; label: string }[] = [
-  { id: "auto", short: "Auto", label: "Detect my language" },
-  { id: "en", short: "EN", label: "English" },
-  { id: "ur", short: "اردو", label: "اردو (Urdu)" },
-  { id: "hi", short: "हिं", label: "हिन्दी (Hindi)" },
-];
-function savedLanguage(): ListenLanguage {
+const LANGUAGE_KEY = "hub-assistant-mic-language"; // renamed: choices saved before "Any of my languages" start fresh
+const ANY_MINE = "mine";
+type MicLanguage = { id: string; short: string; label: string };
+/** The mic's languages: only the ones they chose in Settings › Profile (main first). With more than one, the default
+ *  is "Any of my languages": ElevenLabs detects which, but only among theirs (the backend limits it). */
+function micLanguages(codes: string[] | undefined): MicLanguage[] {
+  const list = (codes?.length ? codes : DEFAULT_LANGUAGES).map(code => {
+    const o = LANGUAGE_OPTIONS.find(l => l.code === code);
+    const label = o ? (o.native && o.native !== o.name ? `${o.native} (${o.name})` : o.name) : code;
+    return { id: code, short: code.toUpperCase(), label };
+  });
+  return list.length > 1 ? [{ id: ANY_MINE, short: "Auto", label: "Any of my languages" }, ...list] : list;
+}
+/** The language last picked on this device, if it's still one of theirs; else their main one. */
+function savedLanguage(list: MicLanguage[]): string {
   const saved = localStorage.getItem(LANGUAGE_KEY);
-  return LANGUAGES.find(l => l.id === saved)?.id ?? (navigator.languages?.some(l => /^ur\b/i.test(l)) ? "ur" : "auto");
+  return list.find(l => l.id === saved)?.id ?? list[0].id;
 }
 /** An empty WAV: played on a tap so phones allow the answer's audio to play later (autoplay rules). */
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
@@ -479,7 +487,13 @@ export function AssistantPanel() {
   const sendTimer = useRef<number | null>(null);
   const askRef = useRef<(q: string, spoken: boolean) => void>(() => {});
   const clearSendTimer = () => { if (sendTimer.current) window.clearTimeout(sendTimer.current); sendTimer.current = null; };
-  const [language, setLanguage] = useState<ListenLanguage>(savedLanguage);
+  const { user: me } = useSession();
+  const prefs = (me?.preferredLanguages ?? []).join(",");
+  const languages = useMemo(() => micLanguages(prefs ? prefs.split(",") : undefined), [prefs]);
+  const [language, setLanguage] = useState<string>(() => savedLanguage(languages));
+  // Their languages changed in Settings: keep the mic on one of them.
+  useEffect(() => { if (!languages.some(l => l.id === language)) setLanguage(languages[0].id); }, [languages, language]);
+  const spoken = languages.find(l => l.id === language) ?? languages[0];
   // Voice mode: listen → send on a pause → answer aloud → listen again, until they pause it or leave.
   const [voice, setVoice] = useState(false);
   const [voiceMuted, setVoiceMuted] = useState(false);
@@ -489,7 +503,7 @@ export function AssistantPanel() {
   const readSeq = useRef(0); // a newer read (or a stop) wins over a voice still loading
   const t = useRealtimeTranscription({
     vadSilenceSeconds: 1.2,
-    getSession: () => assistantApi.listen(language),
+    getSession: () => assistantApi.listen(language === ANY_MINE ? undefined : language),
     onAudioLevel: rms => {
       const level = Math.min(1, Math.max(0, (rms - 0.008) / 0.12));
       avatarRef.current?.style.setProperty("--kohda-voice-level", String(level));
@@ -970,12 +984,13 @@ export function AssistantPanel() {
               <div className="kohda-voice-top">
                 <div className="kohda-attach">
                   <button type="button" className="kohda-voice-chip" onClick={() => setMenu(value => (value === "language" ? null : "language"))}
-                    aria-haspopup="menu" aria-expanded={menu === "language"} title="Language you speak">
-                    {LANGUAGES.find(l => l.id === language)!.label}
+                    disabled={languages.length < 2} aria-haspopup="menu" aria-expanded={menu === "language"}
+                    title={languages.length < 2 ? "Add languages in Settings › Profile" : "Language you speak"}>
+                    {spoken.label}
                   </button>
                   {menu === "language" && (
                     <div role="menu" className="kohda-actions-menu kohda-voice-language-menu">
-                      {LANGUAGES.map(l => (
+                      {languages.map(l => (
                         <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === language}
                           onClick={() => { setLanguage(l.id); localStorage.setItem(LANGUAGE_KEY, l.id); setMenu(null); stopMic(); }}>
                           <Check className="size-4" aria-hidden="true" style={{ opacity: l.id === language ? 1 : 0 }} /><span>{l.label}</span>
@@ -1155,16 +1170,16 @@ export function AssistantPanel() {
                       </div>
                     </>
                   )}
-                  {status.voice && t.isSupported && (
+                  {status.voice && t.isSupported && languages.length > 1 && (
                     <div className="kohda-attach">
                       <button type="button" disabled={mic !== "idle"} onClick={() => setMenu(value => (value === "language" ? null : "language"))}
                         aria-haspopup="menu" aria-expanded={menu === "language"} className="kohda-input-button kohda-language"
-                        aria-label={`Language you speak: ${LANGUAGES.find(l => l.id === language)!.label}`} title="Language you speak">
-                        {LANGUAGES.find(l => l.id === language)!.short}
+                        aria-label={`Language you speak: ${spoken.label}`} title="Language you speak">
+                        {spoken.short}
                       </button>
                       {menu === "language" && (
                         <div role="menu" className="kohda-actions-menu kohda-attach-menu">
-                          {LANGUAGES.map(l => (
+                          {languages.map(l => (
                             <button key={l.id} type="button" role="menuitemradio" aria-checked={l.id === language}
                               onClick={() => { setLanguage(l.id); localStorage.setItem(LANGUAGE_KEY, l.id); setMenu(null); }}>
                               <Check className="size-4" aria-hidden="true" style={{ opacity: l.id === language ? 1 : 0 }} /><span>{l.label}</span>

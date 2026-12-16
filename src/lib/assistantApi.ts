@@ -27,8 +27,8 @@ export type CodingWatch =
   | { kind: "task"; id?: string; _id?: string; number?: number; title: string };
 /** An action Kohda proposed, waiting for Confirm / Cancel. */
 export type PendingAction = { _id: string; label: string; summary: string; fields: [string, string][] };
-/** What the mic listens for ("auto" detects it). Same list as the backend's LISTEN_LANGUAGES. */
-export type ListenLanguage = "auto" | "en" | "ur" | "hi";
+/** What the mic listens for: a language code from their preferred languages (the backend checks it). */
+export type ListenLanguage = string;
 export type AssistantThread = { _id: string; title: string; messages: ChatItem[]; pending: PendingAction[] };
 
 /** An answer while it's being written. */
@@ -83,7 +83,7 @@ export const assistantApi = {
   },
   cancel: (threadId: string) => apiSend<AssistantThread>("POST", `/assistant/threads/${encodeURIComponent(threadId)}/cancel`, undefined, false),
   /** Single-use live-transcription socket for the mic button. */
-  listen: (language: ListenLanguage = "auto") => transcriptionSession("/assistant/listen", { language }),
+  listen: (language?: ListenLanguage) => transcriptionSession("/assistant/listen", { language }),
   /** An answer read aloud (MP3). */
   /** An attached or Kohda-made image of the person's, for the chat to show (an object URL; revoke it when done). */
   imageUrl: async (uploadId: string) => URL.createObjectURL(await api<Blob>(`/assistant/uploads/${encodeURIComponent(uploadId.replace(/^up:/, ""))}/content`, {}, r => r.blob())),
