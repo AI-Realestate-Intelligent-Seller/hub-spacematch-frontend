@@ -650,14 +650,12 @@
   color: var(--kohda-paper);
 }
 
-/* Window sizes: max fills most of the screen (desktop); min leaves just the header bar. */
+/* Window sizes: max is a tall panel docked on the right (desktop); min leaves just the header bar. */
 @media (min-width: 640px) {
   .kohda-panel[data-size="max"] {
-    inset: 1.25rem;
-    width: auto;
+    inset: .75rem .75rem .75rem auto;
+    width: min(42rem, calc(100vw - 1.5rem));
     height: auto;
-    max-width: 72rem;
-    margin-inline: auto;
   }
 }
 
@@ -733,25 +731,49 @@
 .kohda-coding-plan-short { max-height: 11rem; overflow: hidden; mask-image: linear-gradient(to bottom, #000 70%, transparent); }
 .kohda-coding-more { margin-top: .3rem; padding: 0; border: 0; background: none; color: var(--kohda-accent); font-size: .82rem; font-weight: 600; text-decoration: underline; }
 
-/* Voice mode (KohdaAvatar.tsx): no messages or typing box, just the assistant listening and speaking. */
+/* Voice mode: only the animated assistant (KohdaAvatar.tsx) that listens and speaks, its status, and call-style controls. */
 .kohda-voice {
-  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
-  min-height: 0; padding: 1.25rem 1rem; overflow: auto; text-align: center;
-  background: radial-gradient(ellipse at 50% 38%, var(--kohda-tint), var(--kohda-paper) 70%);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .85rem;
+  padding: .85rem 1rem max(1rem, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse 80% 45% at 50% 22%, var(--kohda-tint), transparent 75%), var(--kohda-paper);
 }
-.kohda-voice-figure-wrap { width: min(17rem, 72%, 42dvh); }
+.kohda-voice-top { margin-bottom: auto; }
+.kohda-voice-controls { margin-top: auto; }
+.kohda-voice-top { align-self: stretch; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
+.kohda-voice-chip {
+  display: inline-flex; align-items: center; gap: .35rem; height: 2rem; padding: 0 .75rem;
+  border: 1px solid var(--kohda-line); border-radius: 999px; background: var(--kohda-surface);
+  color: var(--kohda-muted); font-size: .8rem; font-weight: 600; cursor: pointer;
+}
+.kohda-voice-chip[aria-pressed="true"] { color: var(--kohda-ink); border-color: var(--kohda-accent); }
+.kohda-voice-language-menu { inset-inline-start: auto; inset-inline-end: 0; top: calc(100% + .35rem); width: min(13rem, 70vw); }
+
+.kohda-voice-figure-wrap { flex: none; width: min(16rem, 70%, 38dvh); }
 .kohda-voice-figure {
   display: grid; place-items: center; width: 100%; aspect-ratio: 200 / 220;
-  padding: 0; border: 0; border-radius: 1.5rem; background: none;
+  padding: 0; border: 0; border-radius: 1.5rem; background: none; cursor: pointer;
 }
-.kohda-panel .kohda-voice-figure:disabled { cursor: default; opacity: 1; }
-.kohda-voice-status { font-size: 1.05rem; font-weight: 700; color: var(--kohda-ink); }
-.kohda-voice-hint { max-width: 20rem; margin-top: -.4rem; color: var(--kohda-muted); font-size: .86rem; }
-.kohda-voice-chat {
-  display: inline-flex; align-items: center; gap: .45rem; min-height: 2.6rem; padding: .45rem 1.1rem;
-  border-radius: 999px; background: var(--kohda-header); color: var(--kohda-on-header); font-weight: 650;
+.kohda-voice-figure:focus-visible { outline: 3px solid var(--kohda-accent); outline-offset: 5px; }
+.kohda-voice[data-state="paused"] .kohda-avatar { filter: grayscale(.75) brightness(.97); }
+
+.kohda-voice-caption { min-height: 3rem; max-width: 28rem; margin: 0; text-align: center; font-size: 1.02rem; color: var(--kohda-ink); overflow-wrap: anywhere; }
+.kohda-voice-hint { max-width: 20rem; margin: -.5rem 0 0; color: var(--kohda-muted); font-size: .86rem; text-align: center; }
+.kohda-voice .kohda-confirm { align-self: stretch; }
+
+.kohda-voice-controls { flex: none; display: flex; align-items: center; justify-content: center; gap: .75rem; }
+.kohda-voice-control {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
+  height: 3rem; min-width: 3rem; padding: 0 1.1rem; border: 1px solid var(--kohda-line); border-radius: 999px;
+  background: var(--kohda-surface); color: var(--kohda-ink); font-size: .88rem; font-weight: 650; cursor: pointer;
 }
-.kohda-voice-chat:hover { background: #493523; }
+.kohda-voice-control:focus-visible { outline: 2px solid var(--kohda-accent); outline-offset: 2px; }
+.kohda-voice-control[aria-pressed="true"] { background: var(--kohda-ink); border-color: var(--kohda-ink); color: var(--kohda-paper); }
+.kohda-voice-end { width: 3rem; padding: 0; background: #b42318; border-color: #b42318; color: #fff; }
 
 .kohda-avatar { width: 100%; height: 100%; overflow: visible; }
 .kohda-avatar-ring { fill: #edc58a; opacity: .16; transform-box: fill-box; transform-origin: center; transition: transform 110ms ease-out, opacity 200ms; }
