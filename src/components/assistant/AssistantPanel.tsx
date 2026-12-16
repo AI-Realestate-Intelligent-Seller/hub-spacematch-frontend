@@ -5,9 +5,9 @@
 // Voice first (when the ElevenLabs key is set): answers are read aloud by default (the speaker toggles it), Kohda says
 // hello in voice the first time it's opened in a session.
 // Voice mode (the button next to send, when the ElevenLabs key is set): a hands-free conversation like a call. Kohda
-// listens, sends when you pause, answers aloud, then listens again; the screen shows a bubble and the transcript, and
-// "Go to chat" returns to the same conversation in text. "Yes" / "cancel" answers a Confirm card. The speaker toggle
-// reads every typed answer aloud too.
+// listens, sends when you pause, answers aloud, then listens again; the screen shows only Kohda's animated figure
+// (KohdaAvatar: listening, thinking, speaking), no messages or typing box, and "Go to chat" shows the same conversation
+// in text. "Yes" / "cancel" answers a Confirm card. The speaker toggle reads every typed answer aloud too.
 // Buttons (Kohda's show_buttons): choices under a reply (tap = send it as the next message, only on the latest reply)
 // and links (open a page, copy, text, email). Actions (header menu + the welcome screen) start a guided flow.
 // Files (paperclip, Kohda only): any file uploads straight to storage as it's picked (POST /assistant/uploads); the
@@ -26,6 +26,7 @@ import { useRealtimeTranscription } from "../../lib/viktor-speech/useRealtimeTra
 import { spokenDecision } from "../../lib/spokenDecision";
 import { isViewingAs } from "../../lib/viewAs";
 import { KohdaFace, type KohdaExpression } from "./KohdaFace";
+import { KohdaAvatar, type KohdaAvatarState } from "./KohdaAvatar";
 import { CodingWatch } from "./CodingWatch";
 import { listingsApi, useListingsData } from "../../lib/listingsApi";
 import "./assistant-panel.css";
@@ -375,12 +376,6 @@ function Bubble({ item, onSpeak, speaking, working, canReply = false, canAct = f
 }
 
 /** What Kohda wants to do, with Confirm / Cancel. */
-/** Answer text for the voice transcript: the words without Markdown marks. */
-function plain(text: string) {
-  return text.replace(/```[\s\S]*?```/g, "").replace(/^#{1,6}\s+/gm, "").replace(/\*\*|__|`/g, "").replace(/^\s*[-*]\s+/gm, "• ")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
-}
-
 function ConfirmCard({ actions, busy, onConfirm, onCancel }: {
   actions: PendingAction[]; busy: "confirm" | "cancel" | null; onConfirm: () => void; onCancel: () => void;
 }) {
@@ -487,10 +482,8 @@ export function AssistantPanel() {
   // Voice mode: listen → send on a pause → answer aloud → listen again, until they pause it or leave.
   const [voice, setVoice] = useState(false);
   const [voiceMuted, setVoiceMuted] = useState(false);
-  const [showVoiceTranscript, setShowVoiceTranscript] = useState(true);
-  const orbRef = useRef<HTMLSpanElement>(null);
+  const avatarRef = useRef<HTMLDivElement>(null);
   const waveformRef = useRef<HTMLSpanElement>(null); // the composer mic's level bars
-  const voiceListRef = useRef<HTMLDivElement>(null);
   const emptyTurns = useRef(0);
   const readSeq = useRef(0); // a newer read (or a stop) wins over a voice still loading
   const t = useRealtimeTranscription({
@@ -498,7 +491,7 @@ export function AssistantPanel() {
     getSession: () => assistantApi.listen(language),
     onAudioLevel: rms => {
       const level = Math.min(1, Math.max(0, (rms - 0.008) / 0.12));
-      orbRef.current?.style.setProperty("--kohda-voice-level", String(level));
+      avatarRef.current?.style.setProperty("--kohda-voice-level", String(level));
       waveformRef.current?.style.setProperty("--kohda-voice-level", String(level));
     },
     onFinal: () => { clearSendTimer(); sendTimer.current = window.setTimeout(() => finishMicRef.current(), SEND_AFTER_MS); },
@@ -601,11 +594,6 @@ export function AssistantPanel() {
     const timer = window.setTimeout(() => { stopMic(); setVoiceMuted(true); }, VOICE_IDLE_MS);
     return () => window.clearTimeout(timer);
   }, [voice, mic, t.transcript, t.partial]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Keep the newest words in view.
-  useEffect(() => {
-    const list = voiceListRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [voice, showVoiceTranscript, thread?.messages.length, pending, live?.text, t.transcript]);
 
   // Reopen the last conversation when the panel opens.
   useEffect(() => {
@@ -806,7 +794,7 @@ export function AssistantPanel() {
     stopMic();
     setVoiceMuted(true);
   }
-  /** The bubble: speaking → stop and listen; hearing words → send now; paused → listen. */
+  /** The figure: speaking → stop and listen; hearing words → send now; paused → listen. */
   function tapOrb() {
     if (speakingAt !== null || loadingVoice) { stopAudio(); setVoiceMuted(false); return; }
     if (mic === "talking") { if (t.transcript.trim()) finishMicRef.current(); return; }
@@ -877,13 +865,19 @@ export function AssistantPanel() {
     : working || mic === "sending" ? "thinking"
     : mic === "talking" ? (t.isListening ? "listening" : "connecting")
     : voiceMuted ? "paused" : "connecting";
-  const heardNow = voiceState === "listening" && Boolean(t.transcript.trim());
-  const caption = voiceState === "listening" ? (t.transcript.trim() || "Listening…")
+  const avatarState: KohdaAvatarState = voiceState === "speaking" && !loadingVoice ? "speaking"
+    : voiceState === "thinking" || loadingVoice ? "thinking"
+    : voiceState === "listening" ? "listening" : "idle";
+  // Only what Kohda is doing: the words themselves stay out of voice mode (they're in the chat).
+  const caption = voiceState === "listening" ? (t.transcript.trim() ? "Listening… pause when you’re done" : "Listening…")
     : voiceState === "connecting" ? "Connecting the microphone…"
     : voiceState === "thinking" ? (mic === "sending" ? "Got it…" : live?.steps.at(-1) ?? "Thinking…")
-    : voiceState === "speaking" ? (loadingVoice ? "Getting the voice ready…" : "Tap the bubble to interrupt")
-    : thread?.pending.length ? "Paused. Tap Confirm or Cancel, or tap the bubble and say yes or cancel."
-    : "Paused. Tap the bubble to talk.";
+    : voiceState === "speaking" ? (loadingVoice ? "Getting the voice ready…" : `Tap ${name} to interrupt`)
+    : thread?.pending.length ? `Paused. Tap Confirm or Cancel, or tap ${name} and say yes or cancel.`
+    : `Paused. Tap ${name} to talk.`;
+  const lastReply = messages.at(-1);
+  const voiceHint = voiceState !== "thinking" && lastReply?.role === "assistant" && (lastReply.buttons?.length || lastReply.images?.length || lastReply.coding?.length)
+    ? "There’s something to open in the chat." : "";
   const orbLabel = voiceState === "speaking" ? "Stop speaking" : voiceState === "listening" ? "Send what I said" : voiceState === "paused" ? "Start listening" : `${name} voice`;
   const canAsk = left > 0 && !uploading && mic === "idle" && !pending && !deciding;
 
@@ -965,11 +959,8 @@ export function AssistantPanel() {
           </header>
 
           {voice ? (
-            <div className="kohda-voice" data-state={voiceState} data-transcript={showVoiceTranscript}>
+            <div className="kohda-voice" data-state={voiceState}>
               <div className="kohda-voice-top">
-                <button type="button" className="kohda-voice-chip" aria-pressed={showVoiceTranscript} onClick={() => setShowVoiceTranscript(value => !value)}>
-                  <MessageSquare className="size-3.5" aria-hidden="true" />Transcript
-                </button>
                 <div className="kohda-attach">
                   <button type="button" className="kohda-voice-chip" onClick={() => setMenu(value => (value === "language" ? null : "language"))}
                     aria-haspopup="menu" aria-expanded={menu === "language"} title="Language you speak">
@@ -987,25 +978,15 @@ export function AssistantPanel() {
                   )}
                 </div>
               </div>
-              <button type="button" className="kohda-orb" onClick={tapOrb} aria-label={orbLabel}>
-                <span ref={orbRef} className="kohda-orb-core" aria-hidden="true" />
-              </button>
-              <p className="kohda-voice-caption" role="status" aria-live="polite" data-faint={!heardNow}>{caption}</p>
+              <div ref={avatarRef} className="kohda-voice-figure-wrap">
+                <button type="button" className="kohda-voice-figure" onClick={tapOrb} aria-label={orbLabel}>
+                  <KohdaAvatar state={avatarState} />
+                </button>
+              </div>
+              <p className="kohda-voice-caption" role="status" aria-live="polite">{caption}</p>
+              {voiceHint && <p className="kohda-voice-hint">{voiceHint}</p>}
               {!pending && thread && thread.pending.length > 0 && (
                 <ConfirmCard actions={thread.pending} busy={deciding} onConfirm={() => void decide("confirm")} onCancel={() => void decide("cancel")} />
-              )}
-              {showVoiceTranscript && (
-                <div ref={voiceListRef} className="kohda-voice-transcript" aria-label="Transcript">
-                  {messages.length === 0 && !pending ? <p className="kohda-voice-empty">What you say and {name}'s answers show here.</p> : null}
-                  {messages.map((message, index) => (message.text.trim() ? (
-                    <div key={index} className="kohda-voice-turn" data-role={message.role}>
-                      <b>{message.role === "user" ? "You" : name}</b>
-                      <p dir="auto">{plain(message.text)}</p>
-                    </div>
-                  ) : null))}
-                  {pending && <div className="kohda-voice-turn" data-role="user"><b>You</b><p dir="auto">{pending.text}</p></div>}
-                  {live?.text && <div className="kohda-voice-turn" data-role="assistant"><b>{name}</b><p dir="auto">{plain(live.text)}</p></div>}
-                </div>
               )}
               <div className="kohda-voice-controls">
                 <button type="button" className="kohda-voice-control" onClick={toggleVoiceMute} aria-pressed={voiceMuted}
