@@ -78,10 +78,10 @@ export default function AuthenticatedLayout() {
             <div><strong>{user.name}</strong><span>Administrator</span></div>
           </div>
           <div className="page-actions">
-            <Link className="button" to="/home"><ArrowLeft size={16} aria-hidden="true" /> Back to the Hub</Link>
-            <button type="button" disabled={isSigningOut} onClick={() => void signOut()}>
+            <Link className="button" to="/home" aria-label="Back to the Hub"><ArrowLeft size={16} aria-hidden="true" /> <span className="button-label">Back to the Hub</span></Link>
+            <button type="button" disabled={isSigningOut} onClick={() => void signOut()} aria-label={isSigningOut ? 'Signing out' : 'Sign out'}>
               {isSigningOut ? <Spinner /> : <LogOut size={16} aria-hidden="true" />}
-              {isSigningOut ? 'Signing out…' : 'Sign out'}
+              <span className="button-label">{isSigningOut ? 'Signing out…' : 'Sign out'}</span>
             </button>
           </div>
         </header>

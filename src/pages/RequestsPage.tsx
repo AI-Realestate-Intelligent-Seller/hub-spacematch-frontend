@@ -264,14 +264,14 @@ export function RequestsPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
             {me?.isAdmin ? "All agents" : "Your requests"}
           </p>
           <h1 className="text-3xl font-bold">CMA requests</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
             <Link to="/lease">
               <Plus className="size-4" /> Lease CMA

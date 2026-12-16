@@ -1,4 +1,5 @@
 import { useCurrentUser, useSession } from "@/auth/session";
+import { InstallBanner } from "@/components/hub/InstallBanner";
 import { ArrowUpRight, BarChart3, Building2, ChevronLeft, Clapperboard, FileBarChart, Grid2x2, Headset, Inbox, KeyRound, LifeBuoy, Lightbulb, ListChecks, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Type, UsersRound } from "lucide-react";
 import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
@@ -290,6 +291,8 @@ export function AppLayout() {
         <BackBar path={path} />
         <Outlet context={setInboxBadge} />
       </main>
+
+      <InstallBanner />
 
       {/* Phone tab bar — feels like a native app once added to the home screen */}
       <nav

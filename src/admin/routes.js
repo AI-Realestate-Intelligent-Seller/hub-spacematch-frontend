@@ -1,6 +1,7 @@
 export const routes = {
   overview: '/admin-panel',
   settings: '/admin-panel/settings',
+  apiKeys: '/admin-panel/api-keys',
   users: '/admin-panel/users',
   newLeads: '/admin-panel/new-leads',
   listings: '/admin-panel/listings',

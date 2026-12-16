@@ -725,6 +725,22 @@ dialog.wide { width: min(860px, calc(100% - 32px)); }
 /* Knowledge (Kohda RAG) */
 .kb-pre { margin: 8px 0 0; max-height: 320px; overflow: auto; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 button.link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* Phones (and the installed home-screen app): clear the notch / home bar, keep headers left-aligned,
+   and let the top bar fit on one line with icon-only buttons. */
+@media (max-width: 730px) {
+  .sidebar { padding-top: max(13px, env(safe-area-inset-top)); }
+  .content { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .sidebar nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sidebar nav a { flex-shrink: 0; }
+}
+@media (max-width: 500px) {
+  .page-header { align-items: flex-start; }
+  .page-header .page-actions { justify-content: flex-start; }
+  .topbar .page-actions { flex-wrap: nowrap; }
+  .topbar .button-label { display: none; }
+  .topbar .page-actions :is(.button, button) { min-width: 40px; justify-content: center; }
+  .identity strong { overflow-wrap: anywhere; }
+}
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

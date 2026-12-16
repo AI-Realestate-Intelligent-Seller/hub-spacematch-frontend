@@ -20,6 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/contexts/ThemeContext";
 import { AppConnectionsCard } from "@/components/settings/AppConnectionsCard";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
+import { InstallCard } from "@/components/hub/InstallCard";
 import { ProfileCard } from "@/components/settings/ProfileCard";
 import { BrokerageCard } from "@/components/settings/BrokerageCard";
 import { MyVoiceCard } from "@/components/settings/MyVoiceCard";
@@ -140,6 +141,11 @@ export function SettingsPage() {
       <AppConnectionsCard />
 
       <NotificationsCard />
+
+      <Card>
+        <CardHeader><CardTitle>Hub on your phone</CardTitle></CardHeader>
+        <CardContent><InstallCard dismissible={false} /></CardContent>
+      </Card>
 
       <MyVoiceCard />
 

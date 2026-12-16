@@ -63,7 +63,7 @@ export const navGroups = [
     ],
   },
   { label: 'Coding desk', Icon: CodeXml, items: [{ to: routes.coding, label: 'Coding desk', Icon: CodeXml }] },
-  { label: 'Settings', Icon: Settings, items: [{ to: routes.settings, label: 'Settings', Icon: Settings }] },
+  { label: 'Settings', Icon: Settings, items: [{ to: routes.settings, label: 'Settings', Icon: Settings }, { to: routes.apiKeys, label: 'API keys', Icon: KeyRound }] },
 ];
 
 const owns = (item, path) => (item.end ? path === item.to : path === item.to || path.startsWith(item.to + '/'));

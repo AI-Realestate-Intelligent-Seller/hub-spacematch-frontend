@@ -2,11 +2,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App";
+import { initInstall } from "./lib/install";
 import { captureViewAsToken } from "./lib/viewAs";
 import "./index.css";
 
 // Admin "View as" tab: take the token out of the URL before anything else runs.
 captureViewAsToken();
+// Catch the browser's one-time install offer before any page that shows "Install" has mounted.
+initInstall();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
