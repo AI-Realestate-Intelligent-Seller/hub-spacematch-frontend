@@ -71,6 +71,7 @@ import { EmailsPage } from "@/pages/EmailsPage";
 import { NetSheetPage } from "@/pages/NetSheetPage";
 import { SignaturePage } from "@/pages/SignaturePage";
 import { JoinPage } from "@/pages/JoinPage";
+import { LegalPage } from "@/pages/LegalPage";
 import { Skeleton } from "@/components/hub/FormState";
 
 // The admin panel (src/admin/): its own layout and sidebar, loaded only when an admin opens it.
@@ -89,6 +90,9 @@ export function AuthenticatedRoutes() {
         <Route path="/" element={<RootRoute />} />
         {/* Invite / new-password email link: choose a password, then signed in (works signed in or out). */}
         <Route path="/join/:token" element={<JoinPage />} />
+        {/* Privacy Policy and Terms of Use (one document): public, linked from Google sign-in. */}
+        <Route path="/privacy" element={<LegalPage />} />
+        <Route path="/terms" element={<LegalPage />} />
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
