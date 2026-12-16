@@ -732,3 +732,87 @@
 .kohda-coding-plan { margin-top: .5rem; padding: .55rem .65rem; border-radius: .6rem; background: var(--kohda-surface); font-size: .86rem; }
 .kohda-coding-plan-short { max-height: 11rem; overflow: hidden; mask-image: linear-gradient(to bottom, #000 70%, transparent); }
 .kohda-coding-more { margin-top: .3rem; padding: 0; border: 0; background: none; color: var(--kohda-accent); font-size: .82rem; font-weight: 600; text-decoration: underline; }
+
+/* Voice mode (KohdaAvatar.tsx): no messages or typing box, just the assistant listening and speaking. */
+.kohda-voice {
+  display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
+  min-height: 0; padding: 1.25rem 1rem; overflow: auto; text-align: center;
+  background: radial-gradient(ellipse at 50% 38%, var(--kohda-tint), var(--kohda-paper) 70%);
+}
+.kohda-voice-figure-wrap { width: min(17rem, 72%, 42dvh); }
+.kohda-voice-figure {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 200 / 220;
+  padding: 0; border: 0; border-radius: 1.5rem; background: none;
+}
+.kohda-panel .kohda-voice-figure:disabled { cursor: default; opacity: 1; }
+.kohda-voice-status { font-size: 1.05rem; font-weight: 700; color: var(--kohda-ink); }
+.kohda-voice-hint { max-width: 20rem; margin-top: -.4rem; color: var(--kohda-muted); font-size: .86rem; }
+.kohda-voice-chat {
+  display: inline-flex; align-items: center; gap: .45rem; min-height: 2.6rem; padding: .45rem 1.1rem;
+  border-radius: 999px; background: var(--kohda-header); color: var(--kohda-on-header); font-weight: 650;
+}
+.kohda-voice-chat:hover { background: #493523; }
+
+.kohda-avatar { width: 100%; height: 100%; overflow: visible; }
+.kohda-avatar-ring { fill: #edc58a; opacity: .16; transform-box: fill-box; transform-origin: center; transition: transform 110ms ease-out, opacity 200ms; }
+.kohda-avatar-ring-outer { opacity: 0; }
+.kohda-avatar-jacket { fill: #271f18; }
+.kohda-avatar-shirt { fill: #fffdf9; }
+.kohda-avatar-lapel { fill: none; stroke: #4b3725; stroke-width: 3; stroke-linecap: round; }
+.kohda-avatar-skin { fill: #f1c9a0; }
+.kohda-avatar-skin-shade { fill: #dcac80; }
+.kohda-avatar-hair { fill: #3b2a1d; }
+.kohda-avatar-brow { fill: none; stroke: #3b2a1d; stroke-width: 3; stroke-linecap: round; transition: transform 200ms; }
+.kohda-avatar-eyes { fill: #271f18; transition: transform 250ms; }
+.kohda-avatar-eyes ellipse { transform-box: fill-box; transform-origin: center; }
+.kohda-avatar-smile { fill: none; stroke: #8a3b2e; stroke-width: 3; stroke-linecap: round; }
+.kohda-avatar-mouth { fill: #8a3b2e; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.kohda-avatar-headset { fill: none; stroke: #79501f; stroke-width: 4.5; stroke-linecap: round; }
+.kohda-avatar-earpiece, .kohda-avatar-mic { fill: #79501f; }
+.kohda-avatar-head { transform-box: view-box; transform-origin: 100px 140px; transition: transform 300ms ease-out; }
+.kohda-avatar-waves { fill: none; stroke: var(--kohda-accent); stroke-width: 4; stroke-linecap: round; opacity: 0; }
+.kohda-avatar-dots { fill: var(--kohda-accent); opacity: 0; }
+.kohda-avatar-dots circle { transform-box: fill-box; transform-origin: center; }
+
+/* Listening: leans in, brows up, the rings grow with their voice. */
+.kohda-avatar[data-state="listening"] .kohda-avatar-head { transform: rotate(-5deg) translateY(2px); }
+.kohda-avatar[data-state="listening"] .kohda-avatar-brow { transform: translateY(-3px); }
+.kohda-avatar[data-state="listening"] .kohda-avatar-ring { opacity: calc(.22 + var(--kohda-voice-level, 0) * .4); transform: scale(calc(1 + var(--kohda-voice-level, 0) * .08)); }
+.kohda-avatar[data-state="listening"] .kohda-avatar-ring-outer { opacity: calc(var(--kohda-voice-level, 0) * .3); transform: scale(calc(.96 + var(--kohda-voice-level, 0) * .1)); }
+.kohda-avatar[data-state="listening"] .kohda-avatar-mic { fill: #c0392b; }
+
+/* Thinking: looks up to the side, dots. */
+.kohda-avatar[data-state="thinking"] .kohda-avatar-eyes { transform: translate(3px, -3px); }
+.kohda-avatar[data-state="thinking"] .kohda-avatar-head { transform: rotate(3deg); }
+.kohda-avatar[data-state="thinking"] .kohda-avatar-dots { opacity: 1; }
+
+/* Speaking: the mouth opens and closes, sound waves. */
+.kohda-avatar[data-state="speaking"] .kohda-avatar-smile { opacity: 0; }
+.kohda-avatar[data-state="speaking"] .kohda-avatar-mouth { opacity: 1; }
+.kohda-avatar[data-state="speaking"] .kohda-avatar-waves { opacity: .7; }
+.kohda-avatar[data-state="speaking"] .kohda-avatar-ring { opacity: .26; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .kohda-avatar-body { animation: kohda-avatar-breathe 4.5s ease-in-out infinite; }
+  .kohda-avatar-eyes ellipse { animation: kohda-face-blink 5s ease-in-out infinite; }
+  .kohda-avatar[data-state="speaking"] .kohda-avatar-mouth { animation: kohda-avatar-talk 900ms ease-in-out infinite; }
+  .kohda-avatar[data-state="speaking"] .kohda-avatar-head { animation: kohda-avatar-nod 1.8s ease-in-out infinite; }
+  .kohda-avatar[data-state="speaking"] .kohda-avatar-waves { animation: kohda-avatar-waves 1.2s ease-in-out infinite; }
+  .kohda-avatar[data-state="thinking"] .kohda-avatar-dots circle { animation: kohda-avatar-dot 1.2s ease-in-out infinite; }
+  .kohda-avatar-dots circle:nth-child(2) { animation-delay: .15s !important; }
+  .kohda-avatar-dots circle:nth-child(3) { animation-delay: .3s !important; }
+  .kohda-avatar[data-state="listening"] .kohda-avatar-ring:not(.kohda-avatar-ring-outer) { animation: kohda-avatar-pulse 2s ease-in-out infinite; }
+}
+
+@keyframes kohda-avatar-breathe { 50% { transform: translateY(-2px); } }
+@keyframes kohda-avatar-talk {
+  0%, 100% { transform: scaleY(.25); }
+  20% { transform: scaleY(1); }
+  40% { transform: scaleY(.45); }
+  60% { transform: scaleY(.9); }
+  80% { transform: scaleY(.35); }
+}
+@keyframes kohda-avatar-nod { 50% { transform: rotate(1.5deg) translateY(1px); } }
+@keyframes kohda-avatar-waves { 50% { opacity: .25; } }
+@keyframes kohda-avatar-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
+@keyframes kohda-avatar-pulse { 50% { stroke: #edc58a; stroke-width: 3; } }
