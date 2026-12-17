@@ -1,8 +1,9 @@
-import { BadgeCheck, Contact, EyeOff, Globe, Loader2, Lock, Mail, MessageSquare, Pencil, Phone, Plus, Search, SearchX, Star, Store, Trash2 } from "lucide-react";
+import { BadgeCheck, Contact, EyeOff, Globe, Loader2, Lock, Mail, MessageSquare, MoreVertical, Pencil, Phone, Plus, Search, SearchX, Star, StickyNote, Store, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, FieldError, LoadError, errorBorder } from "@/components/hub/FormState";
 import { apiErrorMessage, fieldErrors, useApiData } from "@/lib/apiData";
@@ -129,6 +130,71 @@ function VendorForm({ initial, id, onClose }: { initial: Draft; id?: string; onC
   );
 }
 
+function AddNoteDialog({ v, onClose }: { v: Vendor; onClose: () => void }) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!note.trim()) { setError("Write a note first."); return; }
+    setBusy(true);
+    try {
+      await vendorsApi.addNote(v._id, note.trim());
+      toast.success("Note added");
+      onClose();
+    } catch (x) {
+      setError(fieldErrors(x).note ?? "");
+      toast.error(apiErrorMessage(x));
+    } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={o => !o && !busy && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader><DialogTitle className="font-['Playfair_Display'] text-xl">Add a note: {v.company || v.name}</DialogTitle></DialogHeader>
+        <form onSubmit={save} noValidate className="space-y-3 text-sm font-medium" data-testid="vendor-note-form">
+          <label className="block">Note
+            <textarea value={note} onChange={e => { setNote(e.target.value); if (error) setError(""); }} maxLength={2000} autoFocus aria-invalid={!!error} className={`${inputCls} min-h-[120px] ${errorBorder(error)}`} />
+            <span className="mt-0.5 block text-right text-[11px] font-normal text-stone-400">{note.length}/2000</span>
+            <FieldError msg={error} />
+          </label>
+          <button disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0A0A0A] py-3 font-semibold text-white disabled:opacity-60">
+            {busy && <Loader2 className="size-4 animate-spin" />}{busy ? "Saving…" : "Save note"}
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const noteWhen = (t: number) => new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+function NotesDialog({ v, onClose }: { v: Vendor; onClose: () => void }) {
+  const { data, error, reload } = useApiData(`vendors:notes:${v._id}`, () => vendorsApi.notes(v._id));
+  return (
+    <Dialog open onOpenChange={o => !o && onClose()}>
+      <DialogContent className="max-w-lg max-h-[90svh] overflow-y-auto">
+        <DialogHeader><DialogTitle className="font-['Playfair_Display'] text-xl">Notes: {v.company || v.name}</DialogTitle></DialogHeader>
+        {data === undefined && !error ? (
+          <div role="status" aria-label="Loading notes" className="space-y-2"><Skeleton className="h-16 w-full bg-stone-200" /><Skeleton className="h-16 w-full bg-stone-200" /></div>
+        ) : data === undefined ? (
+          <LoadError error={error} onRetry={() => void reload()} what="notes" />
+        ) : data.items.length === 0 ? (
+          <p className="text-sm text-stone-500">No notes yet.</p>
+        ) : (
+          <ul className="space-y-2" data-testid="vendor-notes">
+            {data.items.map(n => (
+              <li key={n._id} className="rounded-xl bg-[#F7F5F1] p-3 ring-1 ring-[#E6E1D8]">
+                <p className="whitespace-pre-wrap break-words text-[15px] text-[#3A3833]">{n.note}</p>
+                <div className="mt-1 text-xs text-stone-500">{n.by} · {noteWhen(n.createdAt)}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function vcard(v: Vendor) {
   const lines = ["BEGIN:VCARD", "VERSION:3.0", `FN:${v.name}`, v.company ? `ORG:${v.company}` : "", v.phone ? `TEL;TYPE=CELL:${v.phone}` : "", v.email ? `EMAIL:${v.email}` : "", v.website ? `URL:${v.website}` : "", `NOTE:${[v.category, v.subcategory, v.description].filter(Boolean).join(" · ")} (via SpaceMatch)`, "END:VCARD"].filter(Boolean);
   const blob = new Blob([lines.join("\r\n")], { type: "text/vcard" });
@@ -140,6 +206,7 @@ function vcard(v: Vendor) {
 
 function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isAdmin: boolean; myEmail: string; onEdit: () => void; highlight: boolean }) {
   const [busy, setBusy] = useState(false);
+  const [noteBox, setNoteBox] = useState<"add" | "list" | null>(null);
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
     try { await fn(); if (ok) toast.success(ok); } catch (e) { toast.error(apiErrorMessage(e)); } finally { setBusy(false); }
@@ -161,6 +228,16 @@ function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isA
           <div className="text-sm text-[#2B2A27] font-semibold mt-0.5">{v.category}{v.subcategory ? ` · ${v.subcategory}` : ""}</div>
         </div>
         {v.rating != null && <div className="flex items-center gap-0.5 text-sm font-semibold"><Star className="size-4 fill-[#9C7434] text-[#9C7434]" />{v.rating.toFixed(1)}<span className="text-xs text-stone-400 font-normal">({v.ratingCount})</span></div>}
+        {isAdmin && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label={`More for ${v.name}`} className="-mr-1 rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700"><MoreVertical className="size-4" /></button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setNoteBox("add")}><StickyNote className="size-4" />Add note</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
       {v.description && <p className="mt-2 text-[15px] text-[#3A3833] leading-relaxed">{v.description}</p>}
       {(v.phone || v.email) && (
@@ -191,6 +268,7 @@ function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isA
       </div>
       <div className="mt-2 flex items-center gap-2 text-[11px] text-stone-400">
         <span>Added by {v.addedByName}</span>
+        {v.noteCount > 0 && <button type="button" onClick={() => setNoteBox("list")} className="inline-flex items-center gap-1 rounded-full bg-[#F7F5F1] px-2 py-0.5 font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8] hover:text-[#9C7434]" data-testid="vendor-notes-label"><StickyNote className="size-3" />Notes {v.noteCount}</button>}
         {(own || isAdmin) && <button type="button" onClick={onEdit} className="ml-auto inline-flex items-center gap-0.5 hover:text-stone-700"><Pencil className="size-3" />Edit</button>}
         {busy && <Loader2 className="size-3 animate-spin" />}
         {isAdmin && <button type="button" disabled={busy} onClick={() => moderate({ id: v._id, preferred: !v.preferred })} className="inline-flex items-center gap-0.5 hover:text-stone-700"><BadgeCheck className="size-3" />{v.preferred ? "Unprefer" : "Preferred"}</button>}
@@ -198,6 +276,8 @@ function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isA
         {isAdmin && <button type="button" disabled={busy} onClick={() => moderate({ id: v._id, hidden: !v.hidden })} className="inline-flex items-center gap-0.5 hover:text-stone-700"><EyeOff className="size-3" />{v.hidden ? "Show" : "Hide"}</button>}
         {(own || isAdmin) && <button type="button" disabled={busy} aria-label={`Remove ${v.name}`} onClick={() => confirm(`Remove ${v.name}?`) && moderate({ id: v._id, remove: true })} className="inline-flex items-center gap-0.5 hover:text-red-600"><Trash2 className="size-3" /></button>}
       </div>
+      {noteBox === "add" && <AddNoteDialog v={v} onClose={() => setNoteBox(null)} />}
+      {noteBox === "list" && <NotesDialog v={v} onClose={() => setNoteBox(null)} />}
     </div>
   );
 }
