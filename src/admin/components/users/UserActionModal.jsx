@@ -27,7 +27,7 @@ const actions = {
   },
   delete: {
     title: 'Delete this account permanently?',
-    describe: (name) => name + '’s login, profile, headshot, notification settings and personal connections (Follow Up Boss, dotloop, own Drive, past clients) are deleted. This can’t be undone. Team records they worked on (listings, CMAs, leads, orders) stay.',
+    describe: (name) => name + '’s login, profile, headshot, notification settings and personal connections (Follow Up Boss, dotloop, own Drive, Google Calendar, past clients) are deleted, along with their files in storage (photos, chat uploads, documents, Reel Studio photos, clips and voice recordings, personal name-bar videos) and their cloned voice. This can’t be undone. Team records they worked on (listings, CMAs, leads, orders) stay.',
     label: 'Delete permanently',
     success: (name) => 'Deleted ' + name + '’s account.',
   },
