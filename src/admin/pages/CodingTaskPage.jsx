@@ -34,17 +34,13 @@ const actions = {
       <div className="management-stack">
         {task.cautions.map((text) => <p className="page-note warn" key={text}>{text}</p>)}
         {task.databaseChange ? (
-          <section className="form-section">
-            <p>This task changes the database. Update the live database first, from the backend folder:</p>
-            <pre className="task-code">{'git fetch\ngit checkout ' + task.branch + '\nnpm run db:migrate:run\ngit checkout main'}</pre>
-            <label className="check-label settings-fields"><input type="checkbox" name="databaseUpdated" required /> I’ve updated the live database</label>
-          </section>
+          <p className="page-note">This task adds to the database (for example a new table). Approving adds it to the live database too, then puts the code live.</p>
         ) : null}
         <label className="check-label"><input type="checkbox" required /> I’ve tried it on the preview</label>
       </div>
     ),
-    request: ({ task }, form) => codingRequests.act(task.id, 'approve', {
-      heads: Object.fromEntries(changedRepos(task).map((r) => [r, task.repos[r].head])), databaseUpdated: form.has('databaseUpdated'),
+    request: ({ task }) => codingRequests.act(task.id, 'approve', {
+      heads: Object.fromEntries(changedRepos(task).map((r) => [r, task.repos[r].head])),
     }),
   },
   changes: {
@@ -70,7 +66,8 @@ const actions = {
   },
   reject: {
     title: 'Reject this task?', label: 'Reject task', danger: true, success: 'Task rejected. The live site wasn’t changed.',
-    describe: ({ task }) => 'The AI stops and its code for “' + task.title + '” is thrown away. The live site isn’t affected. This can’t be undone.',
+    describe: ({ task }) => 'The AI stops and its code for “' + task.title + '” is thrown away' +
+      (task.databaseChange ? ', and what it added to the preview’s test database is removed' : '') + '. The live site isn’t affected. This can’t be undone.',
     request: ({ task }) => codingRequests.act(task.id, 'reject'),
   },
 };

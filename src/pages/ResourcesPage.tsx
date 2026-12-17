@@ -1,8 +1,9 @@
-import { BadgeCheck, Contact, EyeOff, Globe, Loader2, Lock, Mail, MessageSquare, Pencil, Phone, Plus, Search, SearchX, Star, StickyNote, Store, Trash2 } from "lucide-react";
+import { BadgeCheck, Contact, EyeOff, Gift, Globe, Languages, Loader2, Lock, Mail, MapPin, MessageSquare, MoreHorizontal, Pencil, Phone, Plus, Search, SearchX, Send, Star, StickyNote, Store, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, FieldError, LoadError, errorBorder } from "@/components/hub/FormState";
 import { apiErrorMessage, fieldErrors, useApiData } from "@/lib/apiData";
@@ -178,56 +179,95 @@ function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isA
     run(() => (remove ? vendorsApi.remove(id) : vendorsApi.moderate(id, patch)), remove ? "Vendor removed" : "Saved");
   const share = `${v.name}${v.company ? ` (${v.company})` : ""} — ${v.category}${v.phone ? `, ${v.phone}` : ""}${v.email ? `, ${v.email}` : ""}. Recommended by SpaceMatch.`;
   const own = v.addedByEmail === myEmail;
+  const title = v.company || v.name;
+  const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("");
+  const site = v.website ? (v.website.startsWith("http") ? v.website : `https://${v.website}`) : null;
+  const quick = [
+    v.phone && { label: "Call", icon: Phone, href: telHref(v.phone) },
+    v.phone && { label: "Text", icon: MessageSquare, href: smsHref(v.phone) },
+    v.email && { label: "Email", icon: Mail, href: `mailto:${v.email}` },
+    site && { label: "Website", icon: Globe, href: site, external: true },
+  ].filter(Boolean) as { label: string; icon: typeof Phone; href: string; external?: boolean }[];
+  const tile = "flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-xs font-semibold text-[#3A3833] ring-1 ring-[#E6E1D8] transition-colors hover:bg-[#F7F5F1] hover:text-[#9C7434]";
   return (
-    <div id={v._id} className={`rounded-2xl bg-white p-4 ring-1 ${highlight ? "ring-2 ring-[#9C7434]" : "ring-[#ebe5da]"} ${v.hidden ? "opacity-50" : ""}`}>
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-lg font-bold text-[#1F1E1B]">{v.company || v.name}</span>
-            {v.preferred && <span className="inline-flex items-center gap-0.5 rounded-full bg-[#9C7434] px-2 py-0.5 text-xs font-bold text-white"><BadgeCheck className="size-3.5" />Preferred</span>}
-            {v.private && <Lock className="size-3.5 text-stone-400" />}
+    <div id={v._id} className={`group flex h-full flex-col rounded-2xl bg-white shadow-[0_1px_2px_rgba(31,30,27,0.04)] ring-1 transition-shadow hover:shadow-[0_6px_20px_rgba(31,30,27,0.07)] ${highlight ? "ring-2 ring-[#9C7434]" : "ring-[#ebe5da]"} ${v.hidden ? "opacity-60" : ""}`}>
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-start gap-3">
+          <div aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#F3ECE0] font-['Playfair_Display'] text-base font-bold text-[#9C7434]">{initials || "?"}</div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <h3 className="truncate text-[17px] font-bold leading-tight text-[#1F1E1B]" title={title}>{title}</h3>
+              {v.private && <Lock className="size-3.5 shrink-0 text-stone-400" aria-label="Private" />}
+            </div>
+            {v.company && <div className="truncate text-sm text-stone-500">{v.name}</div>}
           </div>
-          {v.company && <div className="text-sm text-stone-600">{v.name}</div>}
-          <div className="text-sm text-[#2B2A27] font-semibold mt-0.5">{v.category}{v.subcategory ? ` · ${v.subcategory}` : ""}</div>
+          {isAdmin || own ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" disabled={busy} aria-label={`Manage ${title}`} className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 disabled:opacity-50">
+                  {busy ? <Loader2 className="size-4 animate-spin" /> : <MoreHorizontal className="size-4" />}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onSelect={onEdit}><Pencil />Edit</DropdownMenuItem>
+                {isAdmin && <DropdownMenuItem onSelect={() => moderate({ id: v._id, preferred: !v.preferred })}><BadgeCheck />{v.preferred ? "Remove Preferred" : "Mark as Preferred"}</DropdownMenuItem>}
+                {isAdmin && !v.private && <DropdownMenuItem onSelect={() => moderate({ id: v._id, onWebsite: v.onWebsite === false })}><Globe />{v.onWebsite === false ? "Show on website" : "Remove from website"}</DropdownMenuItem>}
+                {isAdmin && <DropdownMenuItem onSelect={() => moderate({ id: v._id, hidden: !v.hidden })}><EyeOff />{v.hidden ? "Show to the team" : "Hide from the team"}</DropdownMenuItem>}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => confirm(`Remove ${v.name}?`) && moderate({ id: v._id, remove: true })}><Trash2 />Remove</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
-        {v.rating != null && <div className="flex items-center gap-0.5 text-sm font-semibold"><Star className="size-4 fill-[#9C7434] text-[#9C7434]" />{v.rating.toFixed(1)}<span className="text-xs text-stone-400 font-normal">({v.ratingCount})</span></div>}
-      </div>
-      {v.description && <p className="mt-2 text-[15px] text-[#3A3833] leading-relaxed">{v.description}</p>}
-      {(v.phone || v.email) && (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[15px]">
-          {v.phone && <a href={telHref(v.phone)} className="inline-flex items-center gap-1.5 font-semibold text-[#1F1E1B] hover:text-[#9C7434]" data-testid="vendor-phone"><Phone className="size-4 text-[#9C7434]" />{v.phone}</a>}
-          {v.email && <a href={`mailto:${v.email}`} className="inline-flex min-w-0 items-center gap-1.5 text-[#3A3833] hover:text-[#9C7434]"><Mail className="size-4 shrink-0 text-[#9C7434]" /><span className="truncate">{v.email}</span></a>}
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-[#F7F5F1] px-2.5 py-0.5 text-xs font-semibold text-[#3A3833] ring-1 ring-[#E6E1D8]">{v.category}{v.subcategory ? ` · ${v.subcategory}` : ""}</span>
+          {v.preferred && <span className="inline-flex items-center gap-1 rounded-full bg-[#9C7434] px-2.5 py-0.5 text-xs font-semibold text-white"><BadgeCheck className="size-3.5" />Preferred</span>}
+          {isAdmin && v.hidden && <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold text-stone-500">Hidden</span>}
+          {v.rating != null && <span className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-[#1F1E1B]"><Star className="size-4 fill-[#9C7434] text-[#9C7434]" />{v.rating.toFixed(1)}<span className="text-xs font-normal text-stone-400">({v.ratingCount})</span></span>}
         </div>
-      )}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-500">
-        {v.areas && <span>📍 {v.areas}</span>}
-        {v.languages && <span>🗣 {v.languages}</span>}
-        {v.perk && <span className="text-emerald-700 font-medium">★ {v.perk}</span>}
+
+        {v.description && <p className="mt-3 line-clamp-3 text-[15px] leading-relaxed text-[#3A3833]" title={v.description}>{v.description}</p>}
+
+        <dl className="mt-3 space-y-1.5 text-sm">
+          {v.phone && <div className="flex items-center gap-2"><dt className="sr-only">Phone</dt><Phone className="size-4 shrink-0 text-stone-400" /><dd><a href={telHref(v.phone)} className="font-semibold text-[#1F1E1B] hover:text-[#9C7434]" data-testid="vendor-phone">{v.phone}</a></dd></div>}
+          {v.email && <div className="flex items-center gap-2"><dt className="sr-only">Email</dt><Mail className="size-4 shrink-0 text-stone-400" /><dd className="min-w-0"><a href={`mailto:${v.email}`} className="block truncate text-[#3A3833] hover:text-[#9C7434]">{v.email}</a></dd></div>}
+          {v.areas && <div className="flex items-center gap-2"><dt className="sr-only">Areas</dt><MapPin className="size-4 shrink-0 text-stone-400" /><dd className="text-stone-600">{v.areas}</dd></div>}
+          {v.languages && <div className="flex items-center gap-2"><dt className="sr-only">Languages</dt><Languages className="size-4 shrink-0 text-stone-400" /><dd className="text-stone-600">{v.languages}</dd></div>}
+        </dl>
+
+        {v.perk && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 ring-1 ring-emerald-100"><Gift className="size-4 shrink-0" />{v.perk}</div>}
+
+        <div className="mt-auto pt-4">
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${quick.length + 1}, minmax(0, 1fr))` }}>
+            {quick.map(q => (
+              <a key={q.label} href={q.href} {...(q.external ? { target: "_blank", rel: "noreferrer" } : {})} className={tile}><q.icon className="size-4" />{q.label}</a>
+            ))}
+            <button type="button" onClick={() => vcard(v)} className={tile} title="Save contact card"><Contact className="size-4" />Save</button>
+          </div>
+          <a href={`sms:?&body=${encodeURIComponent(share)}`} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#9C7434] py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#87632B]"><Send className="size-4" />Send to client</a>
+        </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {v.phone && <a href={telHref(v.phone)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F5F1] px-3.5 py-2.5 text-sm font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8]"><Phone className="size-4" />Call</a>}
-        {v.phone && <a href={smsHref(v.phone)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F5F1] px-3.5 py-2.5 text-sm font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8]"><MessageSquare className="size-4" />Text</a>}
-        {v.email && <a href={`mailto:${v.email}`} className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F5F1] px-3.5 py-2.5 text-sm font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8]"><Mail className="size-4" />Email</a>}
-        {v.website && <a href={v.website.startsWith("http") ? v.website : `https://${v.website}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F5F1] px-3.5 py-2.5 text-sm font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8]"><Globe className="size-4" />Website</a>}
-        <button type="button" onClick={() => vcard(v)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#F7F5F1] px-3.5 py-2.5 text-sm font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8]" title="Save contact card"><Contact className="size-4" />Save contact</button>
-        <a href={`sms:?&body=${encodeURIComponent(share)}`} className="inline-flex items-center gap-1.5 rounded-xl bg-[#9C7434] px-3.5 py-2.5 text-sm font-semibold text-white">Send to client</a>
-        <div className="ml-auto flex items-center gap-1 pt-1">
-          {[1, 2, 3, 4, 5].map(n => (
-            <button key={n} type="button" disabled={busy} onClick={() => run(() => vendorsApi.rate(v._id, n), "Thanks for rating")} aria-label={`Rate ${n}`} aria-pressed={(v.myRating ?? 0) >= n} className="disabled:opacity-50">
-              <Star className={`size-5 ${(v.myRating ?? 0) >= n ? "fill-[#D9BC8C] text-[#D9BC8C]" : "text-stone-300"}`} />
+
+      <div className="space-y-2 border-t border-[#F0EBE2] px-5 py-3 text-xs text-stone-500">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Your rating">
+            {[1, 2, 3, 4, 5].map(n => (
+              <button key={n} type="button" disabled={busy} onClick={() => run(() => vendorsApi.rate(v._id, n), "Thanks for rating")} aria-label={`Rate ${n}`} aria-pressed={(v.myRating ?? 0) >= n} className="rounded p-0.5 transition-transform hover:scale-110 disabled:opacity-50">
+                <Star className={`size-4 ${(v.myRating ?? 0) >= n ? "fill-[#D9BC8C] text-[#D9BC8C]" : "text-stone-300"}`} />
+              </button>
+            ))}
+          </div>
+          {v.noteCount > 0 && (
+            <button type="button" onClick={() => setShowNotes(true)} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F7F5F1] px-2.5 py-1 font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8] hover:text-[#9C7434]" data-testid="vendor-notes-label">
+              <StickyNote className="size-3.5" />{v.noteCount} {v.noteCount === 1 ? "note" : "notes"}
             </button>
-          ))}
+          )}
         </div>
-      </div>
-      <div className="mt-2 flex items-center gap-2 text-[11px] text-stone-400">
-        <span>Added by {v.addedByName}</span>
-        {v.noteCount > 0 && <button type="button" onClick={() => setShowNotes(true)} className="inline-flex items-center gap-1 rounded-full bg-[#F7F5F1] px-2 py-0.5 font-semibold text-[#2B2A27] ring-1 ring-[#E6E1D8] hover:text-[#9C7434]" data-testid="vendor-notes-label"><StickyNote className="size-3" />Notes {v.noteCount}</button>}
-        {(own || isAdmin) && <button type="button" onClick={onEdit} className="ml-auto inline-flex items-center gap-0.5 hover:text-stone-700"><Pencil className="size-3" />Edit</button>}
-        {busy && <Loader2 className="size-3 animate-spin" />}
-        {isAdmin && <button type="button" disabled={busy} onClick={() => moderate({ id: v._id, preferred: !v.preferred })} className="inline-flex items-center gap-0.5 hover:text-stone-700"><BadgeCheck className="size-3" />{v.preferred ? "Unprefer" : "Preferred"}</button>}
-        {isAdmin && !v.private && <button type="button" disabled={busy} onClick={() => moderate({ id: v._id, onWebsite: v.onWebsite === false })} className="inline-flex items-center gap-0.5 hover:text-stone-700" title="Show on spacematchinc.com Trusted Local Pros"><Globe className="size-3" />{v.onWebsite === false ? "Add to website" : "On website ✓"}</button>}
-        {isAdmin && <button type="button" disabled={busy} onClick={() => moderate({ id: v._id, hidden: !v.hidden })} className="inline-flex items-center gap-0.5 hover:text-stone-700"><EyeOff className="size-3" />{v.hidden ? "Show" : "Hide"}</button>}
-        {(own || isAdmin) && <button type="button" disabled={busy} aria-label={`Remove ${v.name}`} onClick={() => confirm(`Remove ${v.name}?`) && moderate({ id: v._id, remove: true })} className="inline-flex items-center gap-0.5 hover:text-red-600"><Trash2 className="size-3" /></button>}
+        <div className="flex items-center justify-between gap-3 text-[11px] text-stone-400">
+          <span className="min-w-0 truncate" title={`Added by ${v.addedByName}`}>Added by {v.addedByName}</span>
+          {isAdmin && !v.private && v.onWebsite !== false && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-emerald-700"><Globe className="size-3" />On website</span>}
+        </div>
       </div>
       {showNotes && <NotesDialog v={v} onClose={() => setShowNotes(false)} />}
     </div>
