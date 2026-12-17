@@ -6,6 +6,7 @@ export const vendorRequests = {
   list: '/vendors',
   one: (id) => '/vendors/' + enc(id),
   moderation: (id) => '/vendors/' + enc(id) + '/moderation',
+  notes: (id) => '/vendors/' + enc(id) + '/notes',
 };
 export const buildingRequests = {
   list: '/commission-buildings',
