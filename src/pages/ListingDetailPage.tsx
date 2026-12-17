@@ -27,7 +27,7 @@ function SellerLink({ l }: { l: Listing }) {
   const url = `${window.location.origin}/s/${l.token}`;
   const [params, setParams] = useSearchParams();
   const [emailOpen, setEmailOpen] = useState(false);
-  const { data: google, error: googleError } = useApiData(emailOpen ? "google-mail:account" : null, () => backendApi<{ configured: boolean; email: string | null }>("/google-mail"));
+  const { data: google, error: googleError } = useApiData("google-mail:account", () => backendApi<{ configured: boolean; email: string | null }>("/google-mail"));
   const googleUrl = `/api/v1/google-mail/seller/${encodeURIComponent(l._id)}`;
   const googleResult = params.get("googleMail");
   useEffect(() => {
@@ -64,6 +64,7 @@ function SellerLink({ l }: { l: Listing }) {
           {google?.configured && google.email && <a href={`${googleUrl}?switch=1`} target="_blank" rel="noreferrer" className="underline">Switch Gmail account</a>}
         </div>
       )}
+      {google?.configured && google.email && <div className="mt-2 flex items-center gap-1 text-xs text-white/60" data-testid="gmail-connected"><Check className="size-3 text-emerald-400" /> Gmail connected: {google.email}</div>}
       <button onClick={() => confirm("Make a new link? The old one stops working.") && listingsApi.rotateLink(l._id).then(() => toast.success("New link made")).catch(err => toast.error(errMsg(err)))} className="mt-2 flex items-center gap-1 text-xs text-white/50 hover:text-white"><RefreshCw className="size-3" /> Reset link</button>
     </section>
   );
