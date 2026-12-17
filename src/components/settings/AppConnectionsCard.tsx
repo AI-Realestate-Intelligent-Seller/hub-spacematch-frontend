@@ -9,6 +9,7 @@ import { toolSetupApi, useToolSetup } from "@/lib/toolSetupApi";
 import { useDriveConnectResult } from "@/components/hub/DriveCards";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { CalendarConnectionRow } from "./CalendarConnectionRow";
 import { DotloopConnectionRow } from "./DotloopConnectionRow";
 import { FubConnectionRow } from "./FubConnectionRow";
 
@@ -99,6 +100,10 @@ export function AppConnectionsCard() {
             </div>
           );
         })}
+        <CalendarConnectionRow
+          register={node => { if (node) rows.current.set("google-calendar", node); else rows.current.delete("google-calendar"); }}
+          linkClass={linkClass}
+        />
       </CardContent>
     </Card>
   );

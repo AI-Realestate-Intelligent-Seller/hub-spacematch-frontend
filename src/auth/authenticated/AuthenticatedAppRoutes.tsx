@@ -67,6 +67,7 @@ import { BrokerDashboardPage } from "@/pages/BrokerDashboardPage";
 import { MorningReportsPage } from "@/pages/MorningReportsPage";
 import { AppointmentsPage } from "@/pages/AppointmentsPage";
 import { AgentApptPage } from "@/pages/AgentApptPage";
+import { ConnectedPage } from "@/pages/ConnectedPage";
 import { EmailsPage } from "@/pages/EmailsPage";
 import { NetSheetPage } from "@/pages/NetSheetPage";
 import { SignaturePage } from "@/pages/SignaturePage";
@@ -114,6 +115,8 @@ export function AuthenticatedRoutes() {
       <Route path="/c/:slug" element={<PublicCardPage />} />
       {/* Lead Desk one-tap link for the booked agent (token, no login) */}
       <Route path="/a/:token" element={<AgentApptPage />} />
+      {/* End of a one-time connect link (Google Drive / Calendar, often from Slack): no login */}
+      <Route path="/connected" element={<ConnectedPage />} />
 
       <Route path={OAUTH_CALLBACK_PATH} element={hasConvexDeployment ? <ViktorOAuthCallbackPage /> : <Navigate to="/login" replace />} />
 
