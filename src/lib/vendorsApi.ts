@@ -25,6 +25,7 @@ export interface Vendor {
   ratingCount: number;
   myRating?: number;
   notes: { by: string; note: string; rating: number }[];
+  noteCount: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -45,6 +46,14 @@ export interface VendorInput {
   private: boolean;
 }
 
+/** An admin note on a vendor. */
+export interface VendorNote {
+  _id: string;
+  note: string;
+  by: string;
+  createdAt: number;
+}
+
 const enc = encodeURIComponent;
 
 export const vendorsApi = {
@@ -54,4 +63,6 @@ export const vendorsApi = {
   remove: (id: string) => apiSend<{ ok: true }>("DELETE", `/vendors/${enc(id)}`),
   moderate: (id: string, patch: { preferred?: boolean; hidden?: boolean; onWebsite?: boolean }) => apiSend<Vendor>("PATCH", `/vendors/${enc(id)}/moderation`, patch),
   rate: (id: string, rating: number, note?: string | null) => apiSend<{ ok: true }>("PUT", `/vendors/${enc(id)}/rating`, note === undefined ? { rating } : { rating, note }),
+  notes: (id: string) => apiGet<{ items: VendorNote[] }>(`/vendors/${enc(id)}/notes`),
+  addNote: (id: string, note: string) => apiSend<VendorNote>("POST", `/vendors/${enc(id)}/notes`, { note }),
 };
