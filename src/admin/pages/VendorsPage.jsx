@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Globe, GlobeLock, Lock, Pencil, Star, StarOff, Store, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, Globe, GlobeLock, Lock, Pencil, Star, StarOff, StickyNote, Store, Trash2 } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router';
 import DataTable, { Badge, Cell, Metrics, Segmented } from '../components/common/DataTable';
@@ -70,6 +70,12 @@ const actions = {
       },
     }),
   },
+  note: {
+    title: 'Add a note', label: 'Save note', success: 'Note added.',
+    describe: ({ name }) => 'Agents who can see ' + name + ' can read it on the Resources page, with your name and the date.',
+    fields: () => <label>Note<textarea name="note" rows={5} maxLength={2000} required /></label>,
+    request: ({ id }, form) => ({ url: vendorRequests.notes(id), method: 'POST', data: { note: val(form, 'note') } }),
+  },
   remove: {
     title: 'Delete this vendor?', label: 'Delete vendor', danger: true, success: 'Vendor deleted.',
     describe: ({ name }) => name + ' and its ratings are deleted for good. To take it down but keep it, use Hide instead.',
@@ -111,7 +117,7 @@ export default function VendorsPage() {
             && (!term || [v.name, v.company, v.subcategory, v.areas, v.addedByName].some((x) => x?.toLowerCase().includes(term))));
           return (
             <>
-              {!viewer.isAdmin && <p className="page-note warn">Only admins can mark Preferred, hide vendors or change the website list.</p>}
+              {!viewer.isAdmin && <p className="page-note warn">Only admins can mark Preferred, hide vendors, change the website list or add notes.</p>}
               <div className="toolbar">
                 <Segmented label="Vendor views" value={view} onChange={(next) => set('view', next === 'all' ? '' : next)}
                   options={Object.entries(views).map(([key, [label, test]]) => [key, label, items.filter(test).length])} />
@@ -131,6 +137,7 @@ export default function VendorsPage() {
                     {!v.private && <button type="button" onClick={() => open(v.onWebsite ? 'siteOff' : 'siteOn', v, close)}>{v.onWebsite ? <GlobeLock size={16} /> : <Globe size={16} />} {v.onWebsite ? 'Take off website' : 'Show on website'}</button>}
                     <button type="button" onClick={() => open(v.hidden ? 'unhide' : 'hide', v, close)}>{v.hidden ? <Eye size={16} /> : <EyeOff size={16} />} {v.hidden ? 'Unhide' : 'Hide'}</button>
                     <hr />
+                    {viewer.isAdmin && <button type="button" onClick={() => open('note', v, close)}><StickyNote size={16} /> Add note…</button>}
                     <button type="button" onClick={() => open('edit', v, close)}><Pencil size={16} /> Edit…</button>
                     <button className="danger-text" type="button" onClick={() => open('remove', v, close)}><Trash2 size={16} /> Delete…</button>
                   </>
@@ -143,6 +150,7 @@ export default function VendorsPage() {
                         {v.areas && <p className="muted">Areas: {v.areas}{v.languages ? ' · Languages: ' + v.languages : ''}</p>}
                         {v.perk && <p className="muted">Team perk: {v.perk}</p>}
                       </details>}
+                      {v.noteCount > 0 && <p className="muted">Notes: {v.noteCount}</p>}
                     </Cell>
                   ) },
                   { header: 'Contact', cell: (v) => (

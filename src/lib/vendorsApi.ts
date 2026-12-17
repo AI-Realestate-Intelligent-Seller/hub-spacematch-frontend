@@ -64,5 +64,4 @@ export const vendorsApi = {
   moderate: (id: string, patch: { preferred?: boolean; hidden?: boolean; onWebsite?: boolean }) => apiSend<Vendor>("PATCH", `/vendors/${enc(id)}/moderation`, patch),
   rate: (id: string, rating: number, note?: string | null) => apiSend<{ ok: true }>("PUT", `/vendors/${enc(id)}/rating`, note === undefined ? { rating } : { rating, note }),
   notes: (id: string) => apiGet<{ items: VendorNote[] }>(`/vendors/${enc(id)}/notes`),
-  addNote: (id: string, note: string) => apiSend<VendorNote>("POST", `/vendors/${enc(id)}/notes`, { note }),
 };
