@@ -466,7 +466,7 @@ export function HomePage() {
       {/* Greeting + search */}
       <section className="relative -mx-4 -mt-5 lg:-mx-6">
         <div
-          className="bg-cover bg-center px-5 pt-6 pb-12 text-white md:px-10 md:pt-9 md:pb-14"
+          className="bg-cover bg-center px-5 pt-6 pb-12 text-white sm:pb-16 md:px-10 md:pt-9"
           style={{
             backgroundImage:
               "linear-gradient(90deg,rgba(10,10,10,.94),rgba(10,10,10,.78) 60%,rgba(10,10,10,.5)),url(/hero.jpg)",

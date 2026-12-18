@@ -51,7 +51,7 @@ const MORE_PAGES: SearchPlace[] = [
 const SETTINGS: SearchPlace[] = [
   { kind: "Settings", title: "Profile", sub: "Headshot, name, phone, title, license and bio", to: "/settings#profile", keys: "profile photo picture headshot avatar name phone number title license bio about me edit details" },
   { kind: "Settings", title: "Brokerage", sub: "Your broker, brokerage name and office phone", to: "/settings#brokerage", keys: "broker brokerage office", access: "agentOrBroker" },
-  { kind: "Settings", title: "App connections", sub: "Connect Lofty, Follow Up Boss, dotloop, Google Drive and more", to: "/settings#connections", keys: "connect connection connections integration integrations apps link crm lofty fub follow up boss dotloop google drive showingtime canva mls" },
+  { kind: "Settings", title: "App connections", sub: "Connect Google Calendar, Google Drive, Lofty, Follow Up Boss, dotloop and more", to: "/settings#connections", keys: "connect connection connections integration integrations apps link crm lofty fub follow up boss dotloop google drive showingtime canva mls" },
   { kind: "Settings", title: "Notifications", sub: "Phone and browser alerts for new leads and replies", to: "/settings#notifications", keys: "notification notifications alerts push sound bell" },
   { kind: "Settings", title: "Hub on your phone", sub: "Add the Hub to your home screen like an app", to: "/settings#install", keys: "install app phone mobile home screen pwa iphone android" },
   { kind: "Settings", title: "My voice", sub: "Record your voice for the assistant and videos", to: "/settings#voice", keys: "voice clone recording audio speak" },
@@ -63,12 +63,20 @@ const SETTINGS: SearchPlace[] = [
   { kind: "Settings", title: "Delete my account", sub: "Account · close your Hub account", to: "/settings#account", keys: "delete remove close account deactivate" },
 ];
 
-const CONNECTIONS: SearchPlace[] = PROFILE_APPS.map(app => ({
+// Calendar has a dedicated Settings row and no external launcher in PROFILE_APPS.
+const CONNECTIONS: SearchPlace[] = [
+  ...PROFILE_APPS,
+  {
+    name: "Google Calendar",
+    note: "Sync Hub appointments and open houses with your calendar",
+    tags: "gcal g cal schedule events scheduling",
+  },
+].map(app => ({
   kind: "Connect",
   title: `Connect ${app.name}`,
   sub: `Settings › App connections · ${app.note}`,
   to: profileAppPath(app.name),
-  keys: `${app.name} ${app.tags ?? ""} connect connection integration app setup`,
+  keys: `${app.name} ${app.tags ?? ""} connect connection integration app setup link`,
 }));
 
 const GUIDES: SearchPlace[] = MOMENTS.map(m => ({

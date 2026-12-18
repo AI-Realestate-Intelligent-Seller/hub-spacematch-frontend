@@ -10,13 +10,17 @@ import {
   Inbox,
   LayoutGrid,
   Plug,
+  Loader2,
+  Mic,
   Search,
+  Square,
   Settings,
   ShieldCheck,
   User,
   Wrench,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useRealtimeTranscription } from "@/lib/viktor-speech/useRealtimeTranscription";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { DOCS, TEAM, TOOLS, toolHref } from "@/lib/hub";
 import { ASSISTANT, canSeePlace, SEARCH_PLACES, type SearchPlace } from "@/lib/searchCatalog";
@@ -266,6 +270,27 @@ function placeScore(q: string, p: SearchPlace) {
 export function GlobalSearch({ big = false }: { big?: boolean }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const voice = useRealtimeTranscription({
+    keyterms: ["CMA", "Lofty", "SpaceMatch", "Kohda", "MLS"],
+    vadSilenceSeconds: 1.2,
+  });
+  const { transcript, isListening, stop } = voice;
+  const micLabel = isListening ? "Stop listening" : voice.state === "stopping" ? "Finishing transcription"
+    : voice.isActive ? "Cancel voice search" : "Search by voice";
+
+  // Feed partials and the final correction through the same ranking as typed text.
+  useEffect(() => {
+    const query = transcript.trim().replace(/[.!?]+$/, "");
+    if (query) setQ(query);
+  }, [transcript]);
+
+  useEffect(() => {
+    if (!isListening) return;
+    const timer = window.setTimeout(() => void stop(), transcript ? 2500 : 10000);
+    return () => window.clearTimeout(timer);
+  }, [isListening, transcript, stop]);
+
   const nav = useNavigate();
   const user = useCurrentUser();
   const vendors = useApiData("vendors:list", () => vendorsApi.list()).data; // new backend
@@ -463,58 +488,103 @@ export function GlobalSearch({ big = false }: { big?: boolean }) {
   }, [q, vendors, rentals, requests, inbox, nav, user]);
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onBlur={event => {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        setOpen(false);
+        if (voice.isActive) void stop();
+      }}
+      onKeyDown={event => {
+        if (event.key === "Escape") {
+          setOpen(false);
+          if (voice.isActive) void stop();
+        }
+      }}
+    >
       <div
-        className={`flex items-center gap-3 rounded-2xl bg-white shadow-[0_16px_40px_rgba(0,0,0,.14)] ring-1 ring-black/5 ${big ? "px-5 py-4" : "px-4 py-3"}`}
+        className={`flex items-center gap-2 sm:gap-3 rounded-2xl bg-white shadow-[0_12px_30px_rgba(0,0,0,.12)] ring-1 ring-black/5 ${big ? "h-[68px] px-4 sm:h-[84px] sm:px-[22px]" : "px-4 py-3"}`}
       >
         <Search className="size-5 text-[#9C7434] shrink-0" />
         <input
+          ref={input}
           value={q}
+          readOnly={voice.isActive}
           onChange={e => {
             setQ(e.target.value);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 180)}
           onKeyDown={e => {
             if (e.key === "Enter" && hits[0]) hits[0].go();
           }}
-          placeholder="Search any page, setting, form, vendor or client… try “profile”, “connect Lofty”, “CMA”"
-          className={`w-full bg-transparent outline-none placeholder:text-stone-400 text-[#0A0A0A] ${big ? "text-lg" : "text-base"}`}
+          placeholder="Search forms, vendors, docs, clients… or type “CMA”, “lender”, “signs”"
+          className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-[#756d63] text-[#0A0A0A] ${big ? "text-base sm:text-lg" : "text-base"}`}
           aria-label="Search the hub"
         />
+        {voice.isSupported && (
+          <button
+            type="button"
+            aria-label={micLabel}
+            title={micLabel}
+            disabled={voice.state === "stopping"}
+            onClick={() => {
+              input.current?.focus();
+              setOpen(true);
+              if (voice.isActive) {
+                void stop();
+              } else {
+                voice.reset();
+                void voice.start();
+              }
+            }}
+            className={`flex ${big ? "size-11 sm:size-[52px]" : "size-10"} shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9C7434] ${isListening ? "bg-red-50 text-red-700" : "bg-[#0A0A0A] text-white hover:bg-stone-800"}`}
+          >
+            {isListening ? <Square className="size-4 fill-current" /> : voice.isActive
+              ? <Loader2 className="size-5 animate-spin" /> : <Mic className="size-5" />}
+          </button>
+        )}
       </div>
-      {open && hits.length > 0 && (
-        <div className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-black/5">
-          {hits.map((h, i) => (
-            <button
-              key={i}
-              type="button"
-              data-testid="search-hit"
-              onMouseDown={h.go}
-              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[#F7F5F1] border-b last:border-0 border-stone-100"
-            >
-              <h.icon className="size-4 text-[#9C7434] shrink-0" />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-[#0A0A0A]">
-                  {h.title}
+      <div className="absolute inset-x-0 top-full z-30">
+        <div role="status" className="text-sm text-stone-700">
+          {voice.error ? (
+            <div className="mt-2 rounded-xl bg-white px-4 py-2 text-red-700">{voice.error}</div>
+          ) : voice.isActive && (
+            <span className="block mt-2 rounded-xl bg-white px-4 py-2 shadow-lg">{isListening ? "Listening… Pause or tap stop to finish." : voice.state === "stopping" ? "Finishing transcription…" : "Connecting to microphone…"}</span>
+          )}
+        </div>
+        {open && hits.length > 0 && (
+          <div className="mt-2 overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-black/5">
+            {hits.map((h, i) => (
+              <button
+                key={i}
+                type="button"
+                data-testid="search-hit"
+                onMouseDown={h.go}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[#F7F5F1] border-b last:border-0 border-stone-100"
+              >
+                <h.icon className="size-4 text-[#9C7434] shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-[#0A0A0A]">
+                    {h.title}
+                  </div>
+                  <div className="truncate text-xs text-stone-500">{h.sub}</div>
                 </div>
-                <div className="truncate text-xs text-stone-500">{h.sub}</div>
-              </div>
-              <span className="rounded-full bg-[#F7F5F1] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
-                {h.kind}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
-      {open && q.trim().length >= 2 && hits.length === 0 && (
-        <div className="absolute inset-x-0 top-full z-30 mt-2 rounded-2xl bg-white p-4 text-sm text-stone-500 shadow-xl">
-          Nothing found for “{q}”. Try a page or setting (“profile”, “notifications”), a client
-          name, a vendor type or a form name, or open{" "}
-          <button type="button" onMouseDown={() => nav("/tools")} className="font-semibold text-[#9C7434] underline">All tools</button>.
-        </div>
-      )}
+                <span className="rounded-full bg-[#F7F5F1] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+                  {h.kind}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+        {open && q.trim().length >= 2 && hits.length === 0 && (
+          <div className="mt-2 rounded-2xl bg-white p-4 text-sm text-stone-500 shadow-xl">
+            Nothing found for “{q}”. Try a page or setting (“profile”, “notifications”), a client
+            name, a vendor type or a form name, or open{" "}
+            <button type="button" onMouseDown={() => nav("/tools")} className="font-semibold text-[#9C7434] underline">All tools</button>.
+          </div>
+        )}
+      </div>
     </div>
   );
 }
