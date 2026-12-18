@@ -15,7 +15,9 @@ import { webLink } from '../utils/links';
 import { apiError, sendRequest } from '../services/api';
 
 const BUSY = ['working', 'checking', 'deploying'];
-const REPOS = { frontend: 'Website', backend: 'API' };
+const REPOS = { frontend: 'Website', backend: 'API', kohda: 'Kohda' };
+/** Kohda runs on Render: no preview, only its checks (and it has a part only when the task changed it). */
+const PREVIEWED = ['frontend', 'backend'];
 const CHECK = { waiting: ['Running', 'info'], passed: ['Passed', 'ok'], failed: ['Failed', 'bad'] };
 const BUILD = { waiting: ['Building', 'info'], passed: ['Ready', 'ok'], failed: ['Failed', 'bad'] };
 const LIVE = { waiting: ['Going live', 'info'], passed: ['Live', 'ok'], failed: ['Failed', 'bad'] };
@@ -197,7 +199,7 @@ function Task({ task }) {
                   if (work.live) return <Result key={r} label={REPOS[r] + ' on the live site'} check={work.live} names={LIVE} />;
                   return [
                     work.files.length > 0 && <Result key={r + 'c'} label={REPOS[r] + ' checks'} check={work.checks} names={CHECK} />,
-                    !Object.values(task.repos).some((x) => x.merged) && <Result key={r + 'p'} label={REPOS[r] + ' preview'} check={work.preview} names={BUILD} />,
+                    PREVIEWED.includes(r) && !Object.values(task.repos).some((x) => x.merged) && <Result key={r + 'p'} label={REPOS[r] + ' preview'} check={work.preview} names={BUILD} />,
                   ];
                 })}
               </ul>
