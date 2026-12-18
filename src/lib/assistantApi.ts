@@ -20,7 +20,7 @@ export type ChatItem =
   | { role: "user"; text: string; at: number; files?: ChatFile[] }
   /** sources: the web pages the answer cites, when Kohda searched the web. sourcesSearched: it cited none (filtered
    *  search can't), so these are the pages it read and the top pages its searches found. */
-  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[]; sourcesSearched?: boolean; references?: { n: number; title: string; url?: string }[]; images?: ChatImage[]; coding?: CodingWatch[] };
+  | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[]; sourcesSearched?: boolean; references?: { n: number; title: string; url?: string }[]; images?: ChatImage[]; files?: ChatFile[]; coding?: CodingWatch[] };
 /** A Coding desk plan or task Kohda started in this reply: the chat follows it live (CodingWatch.tsx). */
 export type CodingWatch =
   | { kind: "plan"; session: string; file: string; title: string }
@@ -87,6 +87,11 @@ export const assistantApi = {
   /** An answer read aloud (MP3). */
   /** An attached or Kohda-made image of the person's, for the chat to show (an object URL; revoke it when done). */
   imageUrl: async (uploadId: string) => URL.createObjectURL(await api<Blob>(`/assistant/uploads/${encodeURIComponent(uploadId.replace(/^up:/, ""))}/content`, {}, r => r.blob())),
+  /** Any upload of the person's (audio Kohda made, a sandbox file), as an object URL of its own type (revoke it when done). */
+  fileUrl: async (uploadId: string, mimeType: string) => {
+    const blob = await api<Blob>(`/assistant/uploads/${encodeURIComponent(uploadId.replace(/^up:/, ""))}/download`, {}, r => r.blob());
+    return URL.createObjectURL(new Blob([blob], { type: mimeType }));
+  },
   speak: (text: string) => api<Blob>("/assistant/speak", { method: "POST", body: JSON.stringify({ text }) }, r => r.blob()),
   /** Files picked from the person's own Google Drive: copied into chat storage by the server; same ids as uploads. */
   fromDrive: (fileIds: string[]) => api<{ items: Attachment[] }>("/assistant/uploads/from-drive", { method: "POST", body: JSON.stringify({ fileIds }) }).then(r => r.items),

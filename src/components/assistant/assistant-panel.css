@@ -470,6 +470,8 @@
 .kohda-confirm-title svg { flex: none; }
 .kohda-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .25rem .6rem; margin-top: .25rem; font-size: .84rem; }
 .kohda-fields dt { color: var(--kohda-muted); }
+/* A long value (a song's lyrics, a whole bio) scrolls inside the card, so Confirm and Cancel stay in reach. */
+.kohda-fields dd { max-height: 9rem; overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; }
 
 .kohda-primary,
 .kohda-secondary {
@@ -704,6 +706,11 @@
 .kohda-picture-loading { display: grid; place-items: center; border-radius: .6rem; background: var(--kohda-tint); color: var(--kohda-ink); }
 .kohda-message-user .kohda-picture-loading { background: #ffffff25; color: inherit; }
 .kohda-picture-save { font-size: .78rem; text-decoration: underline; color: var(--kohda-ink); }
+.kohda-made-files { display: flex; flex-direction: column; gap: .5rem; margin-top: .5rem; }
+.kohda-made-file { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; max-width: min(100%, 22rem); padding: .5rem .65rem; border-radius: .6rem; background: var(--kohda-tint); color: var(--kohda-ink); }
+.kohda-made-file-name { display: inline-flex; align-items: center; gap: .35rem; min-width: 0; flex: 1 1 8rem; font-size: .85rem; }
+.kohda-made-audio audio { width: 100%; height: 2.25rem; }
+.kohda-made-file-note { font-size: .78rem; opacity: .8; }
 
 /* A Coding desk plan or task followed live under Kohda's reply (CodingWatch.tsx) */
 .kohda-coding {
@@ -740,6 +747,8 @@
   align-items: center;
   gap: .85rem;
   padding: .85rem 1rem max(1rem, env(safe-area-inset-bottom));
+  overflow-y: auto; /* a tall Confirm card or caption never pushes the controls out of reach */
+  overscroll-behavior: contain;
   background: radial-gradient(ellipse 80% 45% at 50% 22%, var(--kohda-tint), transparent 75%), var(--kohda-paper);
 }
 .kohda-voice-top { margin-bottom: auto; }
@@ -763,7 +772,7 @@
 
 .kohda-voice-caption { min-height: 3rem; max-width: 28rem; margin: 0; text-align: center; font-size: 1.02rem; color: var(--kohda-ink); overflow-wrap: anywhere; }
 .kohda-voice-hint { max-width: 20rem; margin: -.5rem 0 0; color: var(--kohda-muted); font-size: .86rem; text-align: center; }
-.kohda-voice .kohda-confirm { align-self: stretch; }
+.kohda-voice .kohda-confirm { align-self: stretch; flex: none; }
 
 .kohda-voice-controls { flex: none; display: flex; align-items: center; justify-content: center; gap: .75rem; }
 .kohda-voice-control {

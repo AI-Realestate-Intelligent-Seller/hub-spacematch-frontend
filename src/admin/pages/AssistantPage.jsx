@@ -52,6 +52,7 @@ function SettingsFields({ rules }) {
   const [limitsOn, setLimitsOn] = useState(rules.limitsOn);
   const [webSearch, setWebSearch] = useState(rules.webSearch);
   const [webFetch, setWebFetch] = useState(rules.webFetch);
+  const [sandbox, setSandbox] = useState(rules.sandbox ?? true);
   const [sitesMode, setSitesMode] = useState(rules.sitesMode ?? 'any');
   return (
     <div className="management-stack">
@@ -102,6 +103,12 @@ function SettingsFields({ rules }) {
           )}
         </section>
       )}
+      <section className="form-section">
+        <label className="check-label"><input type="checkbox" name="sandbox" checked={sandbox} onChange={(e) => setSandbox(e.target.checked)} /> Allow the sandbox (running code)</label>
+        {sandbox
+          ? <p className="field-hint settings-fields">Kohda can run code in a private, short-lived Anthropic computer (no internet, no Hub access) to do math, make charts and files (CSV, Excel, PDF), and hand the files over in the chat. Anthropic's copies are deleted afterwards and the sandbox is wiped within about an hour. Billed by sandbox time after the free hours (about 5¢ an hour).</p>
+          : <p className="field-hint settings-fields">Off: Kohda can't run code or make files that way.</p>}
+      </section>
       {rules.updatedAt && <p className="field-hint">Last saved by {rules.updatedBy}, {formatLastSignIn(rules.updatedAt)}.</p>}
     </div>
   );
@@ -119,6 +126,7 @@ const actions = {
         limitsOn: form.has('limitsOn'), messagesPerDay: number('messagesPerDay'), chatsPerDay: number('chatsPerDay'), messagesPerChat: number('messagesPerChat'),
         webSearch: form.has('webSearch'), searchesPerQuestion: number('searchesPerQuestion'), searchesPerDay: number('searchesPerDay'),
         webFetch: form.has('webFetch'), fetchesPerQuestion: number('fetchesPerQuestion') ?? 3,
+        sandbox: form.has('sandbox'),
         sitesMode: form.has('sitesMode') ? form.get('sitesMode') : (rules.sitesMode ?? 'any'),
         sites: form.has('sites') ? sitesFrom(form.get('sites')) : (rules.sites ?? []),
       };

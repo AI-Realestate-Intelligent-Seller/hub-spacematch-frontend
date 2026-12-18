@@ -104,6 +104,37 @@ function ChatPicture({ image, size = "small" }: { image: { id?: string; _id?: st
   );
 }
 
+/** A file Kohda made (a song or voice MP3, a file from its sandbox): audio gets a player; every file a Download link. */
+function MadeFile({ file }: { file: ChatFile }) {
+  const fileId = idOf(file);
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let made: string | null = null;
+    let live = true;
+    if (!fileId) { setFailed(true); return; }
+    assistantApi.fileUrl(fileId, file.mimeType).then(u => { made = u; if (live) setUrl(u); else URL.revokeObjectURL(u); }).catch(() => live && setFailed(true));
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [fileId, file.mimeType]);
+  const audio = file.mimeType.startsWith("audio/");
+  return (
+    <div className={`kohda-made-file${audio ? " kohda-made-audio" : ""}`}>
+      <span className="kohda-made-file-name" title={file.name}>
+        <FileIcon mimeType={file.mimeType} className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate">{file.name}</span>
+      </span>
+      {failed ? <span className="kohda-made-file-note">Couldn’t load this file.</span>
+        : !url ? <Loader2 className="size-4 animate-spin" aria-label={`Loading ${file.name}`} />
+        : (
+          <>
+            {audio && <audio controls preload="metadata" src={url} />}
+            <a className="kohda-picture-save" href={url} download={file.name}>Download</a>
+          </>
+        )}
+    </div>
+  );
+}
+
 function FileChips({ files }: { files: ChatFile[] }) {
   return (
     <div className="kohda-file-chips">
@@ -344,6 +375,9 @@ function Bubble({ item, onSpeak, speaking, working, canReply = false, canAct = f
         <Formatted text={item.text} />
         {item.images && item.images.length > 0 && (
           <div className="kohda-pictures">{item.images.map(image => <ChatPicture key={idOf(image)} image={image} size="large" />)}</div>
+        )}
+        {item.files && item.files.length > 0 && (
+          <div className="kohda-made-files">{item.files.map(file => <MadeFile key={idOf(file)} file={file} />)}</div>
         )}
         {item.coding && onButton && item.coding.map(watch => (
           <CodingWatch key={watch.kind === "plan" ? watch.session + watch.file : idOf(watch)} watch={watch} canReply={canAct} onButton={onButton} Text={Formatted} />
@@ -897,7 +931,7 @@ export function AssistantPanel() {
     : thread?.pending.length ? `Paused. Tap Confirm or Cancel, or tap ${name} and say yes or cancel.`
     : `Paused. Tap ${name} to talk.`;
   const lastReply = messages.at(-1);
-  const voiceHint = voiceState !== "thinking" && lastReply?.role === "assistant" && (lastReply.buttons?.length || lastReply.images?.length || lastReply.coding?.length)
+  const voiceHint = voiceState !== "thinking" && lastReply?.role === "assistant" && (lastReply.buttons?.length || lastReply.images?.length || lastReply.files?.length || lastReply.coding?.length)
     ? "There’s something to open in the chat." : "";
   const orbLabel = voiceState === "speaking" ? "Stop speaking" : voiceState === "listening" ? "Send what I said" : voiceState === "paused" ? "Start listening" : `${name} voice`;
   const canAsk = left > 0 && !uploading && mic === "idle" && !pending && !deciding;
