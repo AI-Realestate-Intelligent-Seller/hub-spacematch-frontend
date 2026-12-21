@@ -31,6 +31,7 @@ import { KohdaFace, type KohdaExpression } from "./KohdaFace";
 import { KohdaAvatar, type KohdaAvatarState } from "./KohdaAvatar";
 import { CodingWatch } from "./CodingWatch";
 import { listingsApi, useListingsData } from "../../lib/listingsApi";
+import { useKohdaTheme } from "../../lib/kohdaTheme";
 import "./assistant-panel.css";
 
 const THREAD_KEY = "hub-assistant-thread";
@@ -456,6 +457,7 @@ export function AssistantPanel() {
   const viewing = isViewingAs();
   const path = useLocation().pathname.replace(/\/$/, "") || "/";
   const { data: status, reload: reloadStatus } = useApiData(user && !viewing ? "assistant:status" : null, assistantApi.status);
+  useKohdaTheme(Boolean(user && !viewing)); // the app's colors from Kohda's THEME.md, if it has one
   const [open, setOpen] = useState(false);
   const listingId = path.match(/^\/listings\/([^/]+)/)?.[1];
   const { data: listingPage } = useListingsData(

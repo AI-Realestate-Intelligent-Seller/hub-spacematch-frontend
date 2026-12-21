@@ -21,7 +21,11 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-header: var(--header);
+  --color-header-foreground: var(--header-foreground);
+  --color-secondary:var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -57,8 +61,15 @@
   --sidebar-width: 16rem;
   --sidebar-width-icon: 3rem;
 
+  /* Brand theme. Kohda's theme scan reads these names (kohda/docs/theme-installation.md). */
   --primary: #9C7434;
   --primary-foreground: #FFFFFF;
+  --primary-hover: #7a5a26;      /* darker gold: hover and pressed text */
+  --primary-soft: #D9BC8C;       /* light gold: accents on dark panels */
+  --header: #0A0A0A;             /* near-black panels, dark buttons */
+  --header-foreground: #FFFFFF;
+  --font-body: "Mada", system-ui, sans-serif;
+  --font-heading: "Playfair Display", Georgia, serif;
   --sidebar-primary: #9C7434;
   --sidebar-primary-foreground: #FFFFFF;
 
@@ -146,8 +157,8 @@
 }
 
 @layer base {
-  body { font-family: "Mada", system-ui, sans-serif; }
-  h1, .font-display { font-family: "Playfair Display", Georgia, serif; }
+  body { font-family: var(--font-body); }
+  h1, .font-display { font-family: var(--font-heading); }
   h2 { font-weight: 700; }
   * {
     @apply border-border outline-ring/50;

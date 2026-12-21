@@ -11,7 +11,7 @@
   --kohda-on-header: #fff7e9;
   position: fixed;
   z-index: 50;
-  font-family: inherit;
+  font-family: var(--kohda-font, inherit);
 }
 
 .dark .kohda-panel {
@@ -36,7 +36,7 @@
 
 .kohda-panel :is(button, textarea):focus-visible,
 .kohda-launcher:focus-visible {
-  outline: 2px solid #b48346;
+  outline: 2px solid var(--kohda-focus, #b48346);
   outline-offset: 2px;
 }
 
@@ -47,14 +47,14 @@
   place-items: center;
   width: 3.5rem;
   height: 3.5rem;
-  border: 1px solid #68503a;
+  border: 1px solid var(--kohda-header-line, #68503a);
   border-radius: 999px;
-  background: linear-gradient(135deg, #443023, var(--kohda-header) 66%);
+  background: linear-gradient(135deg, var(--kohda-header-glow, #443023), var(--kohda-header) 66%);
   color: var(--kohda-on-header);
-  box-shadow: 0 8px 24px #251b173a;
+  box-shadow: 0 8px 24px var(--kohda-shadow, #251b173a);
 }
 
-.kohda-launcher:hover { background: #493523; }
+.kohda-launcher:hover { background: var(--kohda-header-hover, #493523); }
 
 .kohda-launcher-icon {
   display: grid;
@@ -63,7 +63,7 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: .8rem;
-  background: linear-gradient(145deg, #ffe3b6, #edc58a);
+  background: linear-gradient(145deg, var(--kohda-badge-light, #ffe3b6), var(--kohda-badge, #edc58a));
   color: var(--kohda-header);
 }
 
@@ -83,8 +83,8 @@
   width: 100%;
   height: 1em;
   border-radius: .36em;
-  background: linear-gradient(155deg, #ffedcd, #d9a965);
-  box-shadow: inset 0 0 0 1px #79501f45, 0 1px 2px #271f1852;
+  background: linear-gradient(155deg, var(--kohda-badge-light, #ffedcd), var(--kohda-badge-deep, #d9a965));
+  box-shadow: inset 0 0 0 1px var(--kohda-face-edge, #79501f45), 0 1px 2px var(--kohda-face-drop, #271f1852);
 }
 
 .kohda-face-head::before {
@@ -94,9 +94,9 @@
   left: calc(50% - .05em);
   width: .1em;
   height: .22em;
-  background: #79501f;
+  background: var(--kohda-brand, #79501f);
   border-radius: 99px;
-  box-shadow: 0 -.15em 0 .045em #a36e37;
+  box-shadow: 0 -.15em 0 .045em var(--kohda-brand-soft, #a36e37);
 }
 
 .kohda-face-visor {
@@ -105,7 +105,7 @@
   height: .69em;
   border-radius: .25em;
   background: var(--kohda-header);
-  color: #ffe1ae;
+  color: var(--kohda-badge-light, #ffe1ae);
 }
 
 .kohda-face-visor::before {
@@ -173,9 +173,9 @@
   right: -.46em;
   width: .87em;
   height: .59em;
-  border: 1px solid #79501f;
+  border: 1px solid var(--kohda-brand, #79501f);
   border-radius: 99px 99px 99px .18em;
-  background: #fff1d6;
+  background: var(--kohda-bubble, #fff1d6);
   transform-origin: bottom left;
 }
 
@@ -187,8 +187,8 @@
   width: .09em;
   height: .09em;
   border-radius: 50%;
-  background: #79501f;
-  box-shadow: .18em 0 #79501f, .36em 0 #79501f;
+  background: var(--kohda-brand, #79501f);
+  box-shadow: .18em 0 var(--kohda-brand, #79501f), .36em 0 var(--kohda-brand, #79501f);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -222,10 +222,10 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--kohda-line);
-  border-radius: 1.3rem;
+  border-radius: var(--kohda-panel-radius, 1.3rem);
   background: var(--kohda-paper);
   color: var(--kohda-ink);
-  box-shadow: 0 24px 72px #21160e36, 0 4px 16px #21160e20;
+  box-shadow: 0 24px 72px var(--kohda-shadow-strong, #21160e36), 0 4px 16px var(--kohda-shadow-faint, #21160e20);
   font-size: .94rem;
   line-height: 1.5;
   animation: kohda-enter 180ms ease-out;
@@ -255,7 +255,7 @@
   align-items: center;
   gap: .55rem;
   padding: .8rem .9rem;
-  background: radial-gradient(ellipse at 0 0, #4b3725, transparent 70%), var(--kohda-header);
+  background: radial-gradient(ellipse at 0 0, var(--kohda-header-glow, #4b3725), transparent 70%), var(--kohda-header);
   color: var(--kohda-on-header);
 }
 
@@ -273,13 +273,13 @@
   width: 2.5rem;
   height: 2.5rem;
   margin-right: .2rem;
-  border: 1px solid #806344;
+  border: 1px solid var(--kohda-header-line, #806344);
   background: #ffffff0e;
-  color: #f0c98f;
+  color: var(--kohda-header-accent, #f0c98f);
 }
 
 .kohda-name { font-size: 1.1rem; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
-.kohda-subtitle { color: #ddcaba; font-size: .83rem; }
+.kohda-subtitle { color: var(--kohda-header-muted, #ddcaba); font-size: .83rem; }
 
 .kohda-header-button,
 .kohda-input-button,
@@ -296,7 +296,7 @@
 .kohda-header-button:hover,
 .kohda-header-button[aria-pressed="true"] {
   background: #ffffff19;
-  color: #f0c98f;
+  color: var(--kohda-header-accent, #f0c98f);
 }
 
 .kohda-toolbar {
@@ -438,7 +438,7 @@
 
 .kohda-sources { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; font-size: .8rem; color: var(--kohda-muted); }
 .kohda-sources ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: 0; list-style: none; }
-.kohda-sources a { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--kohda-line); border-radius: 50%; background: #fff; color: var(--kohda-accent); }
+.kohda-sources a { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px solid var(--kohda-line); border-radius: 50%; background: var(--kohda-sources-bg, #fff); color: var(--kohda-accent); }
 .kohda-references { margin-top: .5rem; font-size: .8rem; color: var(--kohda-muted); }
 .kohda-references ol { display: grid; gap: .2rem; margin: .25rem 0 0; padding: 0; list-style: none; }
 .kohda-references li { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
@@ -487,7 +487,7 @@
 }
 
 .kohda-primary,
-.kohda-send { background: var(--kohda-accent); color: var(--kohda-paper); }
+.kohda-send { background: var(--kohda-accent); color: var(--kohda-on-accent, var(--kohda-paper)); }
 .kohda-primary:hover:enabled,
 .kohda-send:hover:enabled { filter: brightness(1.15); }
 .kohda-secondary { border: 1px solid var(--kohda-line); background: var(--kohda-surface); }
@@ -615,7 +615,7 @@
 .kohda-file-chip[data-error="true"] { background: #f9e1e4; color: #782230; }
 .kohda-file-chip > :is(svg, button) { flex: none; }
 .kohda-file-chip button { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border-radius: .3rem; }
-.kohda-file-chip button:hover { background: #b4834630; }
+.kohda-file-chip button:hover { background: var(--kohda-accent-wash, #b4834630); }
 
 /* Buttons under a reply (Kohda's show_buttons) */
 .kohda-buttons { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
@@ -628,7 +628,7 @@
 .kohda-buttons button svg { flex: none; color: var(--kohda-accent); }
 .kohda-buttons button:hover { border-color: var(--kohda-accent); background: var(--kohda-tint); }
 .kohda-buttons button[data-kind="open"] { background: var(--kohda-header); border-color: var(--kohda-header); color: var(--kohda-on-header); }
-.kohda-buttons button[data-kind="open"] svg { color: #edc58a; }
+.kohda-buttons button[data-kind="open"] svg { color: var(--kohda-header-accent, #edc58a); }
 
 /* Header Actions menu */
 .kohda-actions { position: relative; }
@@ -636,7 +636,7 @@
   position: absolute; z-index: 5; inset-inline-end: 0; top: calc(100% + .4rem);
   display: grid; width: min(16rem, 80vw); max-height: min(24rem, 60dvh); overflow: auto; padding: .3rem;
   border: 1px solid var(--kohda-line); border-radius: .8rem; background: var(--kohda-paper); color: var(--kohda-ink);
-  box-shadow: 0 12px 30px #251b1738;
+  box-shadow: 0 12px 30px var(--kohda-shadow, #251b1738);
 }
 .kohda-actions-menu button { display: flex; align-items: center; gap: .55rem; padding: .55rem .6rem; border-radius: .5rem; font-size: .88rem; text-align: start; }
 .kohda-actions-menu button svg { flex: none; color: var(--kohda-accent); }
@@ -649,7 +649,7 @@
 
 .kohda-mic[data-primary="true"]:enabled {
   background: var(--kohda-accent);
-  color: var(--kohda-paper);
+  color: var(--kohda-on-accent, var(--kohda-paper));
 }
 
 /* Window sizes: max is a tall panel docked on the right (desktop); min leaves just the header bar. */
@@ -785,11 +785,11 @@
 .kohda-voice-end { width: 3rem; padding: 0; background: #b42318; border-color: #b42318; color: #fff; }
 
 .kohda-avatar { width: 100%; height: 100%; overflow: visible; }
-.kohda-avatar-ring { fill: #edc58a; opacity: .16; transform-box: fill-box; transform-origin: center; transition: transform 110ms ease-out, opacity 200ms; }
+.kohda-avatar-ring { fill: var(--kohda-header-accent, #edc58a); opacity: .16; transform-box: fill-box; transform-origin: center; transition: transform 110ms ease-out, opacity 200ms; }
 .kohda-avatar-ring-outer { opacity: 0; }
-.kohda-avatar-jacket { fill: #271f18; }
+.kohda-avatar-jacket { fill: var(--kohda-header); }
 .kohda-avatar-shirt { fill: #fffdf9; }
-.kohda-avatar-lapel { fill: none; stroke: #4b3725; stroke-width: 3; stroke-linecap: round; }
+.kohda-avatar-lapel { fill: none; stroke: var(--kohda-header-glow, #4b3725); stroke-width: 3; stroke-linecap: round; }
 .kohda-avatar-skin { fill: #f1c9a0; }
 .kohda-avatar-skin-shade { fill: #dcac80; }
 .kohda-avatar-hair { fill: #3b2a1d; }
@@ -798,8 +798,8 @@
 .kohda-avatar-eyes ellipse { transform-box: fill-box; transform-origin: center; }
 .kohda-avatar-smile { fill: none; stroke: #8a3b2e; stroke-width: 3; stroke-linecap: round; }
 .kohda-avatar-mouth { fill: #8a3b2e; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.kohda-avatar-headset { fill: none; stroke: #79501f; stroke-width: 4.5; stroke-linecap: round; }
-.kohda-avatar-earpiece, .kohda-avatar-mic { fill: #79501f; }
+.kohda-avatar-headset { fill: none; stroke: var(--kohda-brand, #79501f); stroke-width: 4.5; stroke-linecap: round; }
+.kohda-avatar-earpiece, .kohda-avatar-mic { fill: var(--kohda-brand, #79501f); }
 .kohda-avatar-head { transform-box: view-box; transform-origin: 100px 140px; transition: transform 300ms ease-out; }
 .kohda-avatar-waves { fill: none; stroke: var(--kohda-accent); stroke-width: 4; stroke-linecap: round; opacity: 0; }
 .kohda-avatar-dots { fill: var(--kohda-accent); opacity: 0; }
@@ -846,4 +846,4 @@
 @keyframes kohda-avatar-nod { 50% { transform: rotate(1.5deg) translateY(1px); } }
 @keyframes kohda-avatar-waves { 50% { opacity: .25; } }
 @keyframes kohda-avatar-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-5px); } }
-@keyframes kohda-avatar-pulse { 50% { stroke: #edc58a; stroke-width: 3; } }
+@keyframes kohda-avatar-pulse { 50% { stroke: var(--kohda-header-accent, #edc58a); stroke-width: 3; } }
