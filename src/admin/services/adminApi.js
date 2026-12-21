@@ -22,7 +22,7 @@ export const adminApi = createApi({
       return { error };
     }
   },
-  tagTypes: ['Users', 'Invitations', 'Announcements', 'Feedback', 'Logins', 'Roster', 'Help', 'Desk', 'NewLeads', 'Listings', 'ShowingInbox', 'Cma', 'FormsInbox', 'LoginDomains'],
+  tagTypes: ['Users', 'Invitations', 'Announcements', 'Feedback', 'Logins', 'Roster', 'Help', 'Desk', 'NewLeads', 'Listings', 'ShowingInbox', 'Cma', 'FormsInbox', 'LoginDomains', 'CmaLimits'],
   refetchOnFocus: true,
   refetchOnReconnect: true,
   endpoints: (builder) => ({
@@ -52,6 +52,24 @@ export const adminApi = createApi({
     getCmaRequests: builder.query({
       query: () => ({ url: cmaRequests.list }),
       providesTags: ['Cma'],
+    }),
+    getCmaBuilderRequests: builder.query({
+      query: () => ({ url: cmaRequests.builderList }),
+      providesTags: ['Cma'],
+    }),
+    getCmaQuota: builder.query({
+      query: () => ({ url: cmaRequests.quota }),
+      providesTags: ['Cma', 'CmaLimits'],
+    }),
+    // Admin › Listings › CMA limits: monthly limits on (approvals) or off (unlimited).
+    getCmaLimits: builder.query({
+      query: () => ({ url: settingsRequests.cmaLimits }),
+      providesTags: ['CmaLimits'],
+    }),
+    updateCmaLimits: builder.mutation({
+      query: (limits) => ({ url: settingsRequests.cmaLimits, method: 'PUT', data: limits }),
+      // Turning limits off sends every waiting CMA into the queue: the request lists change too.
+      invalidatesTags: (_r, error) => error ? [] : ['CmaLimits', 'Cma'],
     }),
     getListings: builder.query({
       query: () => ({ url: listingRequests.list, params: { scope: 'all' } }),
@@ -127,7 +145,7 @@ export const adminApi = createApi({
 });
 
 export const {
-  useGetLoginDomainsQuery, useUpdateLoginDomainsMutation, useGetFormsInboxQuery, useGetFormAgentsQuery, useGetCmaRequestsQuery, useGetListingsQuery, useGetListingDetailQuery, useGetListingAgentsQuery, useGetShowingInboxQuery,
+  useGetLoginDomainsQuery, useUpdateLoginDomainsMutation, useGetFormsInboxQuery, useGetFormAgentsQuery, useGetCmaRequestsQuery, useGetCmaBuilderRequestsQuery, useGetCmaLimitsQuery, useUpdateCmaLimitsMutation, useGetCmaQuotaQuery, useGetListingsQuery, useGetListingDetailQuery, useGetListingAgentsQuery, useGetShowingInboxQuery,
   useGetNewLeadsQuery, useGetDeskQuery, useGetUsersQuery, useUpdateUserMutation, useDeleteUserMutation, useStartViewAsMutation, useGetInvitationsQuery,
   useGetAnnouncementsQuery, useGetFeedbackQuery, useGetAdoptionQuery, useGetLoginsQuery, useGetRosterQuery, useGetHelpRequestsQuery, useGetHelpWhatsappQuery,
 } = adminApi;

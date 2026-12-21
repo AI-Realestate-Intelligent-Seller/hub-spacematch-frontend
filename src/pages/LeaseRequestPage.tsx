@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   FileUp,
+  History,
   Home,
   Loader2,
   Paperclip,
@@ -290,6 +291,8 @@ export function LeaseRequestPage() {
   // undefined = loading, null = not found
   const existing = existingRes.notFound ? null : existingRes.data;
   const me = useApiData("cma:me", () => cmaApi.me()).data;
+  // Only admins pick another agent; everyone else's requests are their own.
+  const agentLocked = !!me && !me.isAdmin;
   const [kind, setKind] = useState<Kind>("residential");
   const [form, setForm] = useState<FormState>(emptyForm);
   const [lease, setLease] = useState<LeaseState>(emptyLease);
@@ -350,17 +353,25 @@ export function LeaseRequestPage() {
     );
   }, [existing]);
 
+  // Pre-select the signed-in agent. Non-admins can only request for themselves (field locked).
   useEffect(() => {
-    if (editId || !me?.email || form.agentName) return;
+    if (editId || !me?.email) return;
     const a = AGENTS.find(x => x.email.toLowerCase() === me.email);
-    if (a) {
-      setForm(f => ({
-        ...f,
-        agentName: a.name,
-        agentEmail: a.email,
-        agentPhone: a.phone,
-      }));
+    if (!me.isAdmin) {
+      setForm(f =>
+        f.agentEmail === me.email
+          ? f
+          : { ...f, agentName: a?.name ?? me.name, agentEmail: me.email, agentPhone: a?.phone ?? f.agentPhone },
+      );
+      return;
     }
+    if (form.agentName || !a) return;
+    setForm(f => ({
+      ...f,
+      agentName: a.name,
+      agentEmail: a.email,
+      agentPhone: a.phone,
+    }));
   }, [me, form.agentName, editId]);
 
   const switchKind = (k: Kind) => {
@@ -603,8 +614,8 @@ export function LeaseRequestPage() {
           !res.changed.length
             ? "No changes to save"
             : res.status === "submitted"
-              ? "Saved. Viktor will use the updated details."
-              : "Saved. Viktor is rebuilding the lease CMA with your changes.",
+              ? "Saved. The updated details will be used for the lease CMA."
+              : "Saved. The lease CMA is being rebuilt with your changes.",
         );
         navigate("/requests");
         return;
@@ -631,15 +642,15 @@ export function LeaseRequestPage() {
               Lease CMA request received
             </h1>
             <p className="text-muted-foreground">
-              Viktor will pull{" "}
+              We'll pull{" "}
               {kind === "commercial"
                 ? "commercial lease comps"
                 : "MLS rental comps"}{" "}
               for <strong className="text-foreground">{form.street}</strong> and
               build a branded rent analysis with a suggested asking{" "}
               {kind === "commercial" ? "rate" : "rent"} and a comps workbook.
-              Requests are picked up every 15 minutes (7am–9pm). The PDF shows
-              up under My requests.
+              Follow its status under My requests. The PDF shows up there when
+              it's ready.
             </p>
             <div className="flex gap-3 justify-center pt-2">
               <Button asChild>
@@ -695,13 +706,21 @@ export function LeaseRequestPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
           SpaceMatch · Lease CMA request
         </p>
-        <h1 className="text-3xl md:text-4xl font-bold">
-          {editId ? "Edit lease CMA request" : "Request a lease CMA"}
-        </h1>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-3xl md:text-4xl font-bold">
+            {editId ? "Edit lease CMA request" : "Request a lease CMA"}
+          </h1>
+          <Button asChild variant="outline" className="h-12 w-full px-5 text-base sm:w-auto">
+            <Link to="/requests" data-testid="review-previous-cma-orders">
+              <History aria-hidden="true" />
+              Review previous orders
+            </Link>
+          </Button>
+        </div>
         <p className="text-muted-foreground">
           {com
-            ? "For a storefront, office, industrial or other commercial space. Viktor pulls lease comps, compares $/SF and lease structure, and builds a branded rent analysis with a suggested asking rate."
-            : "For a house, condo or apartment for rent. Viktor pulls MLS rental comps, adjusts for size, parking, laundry and finishes, and builds a branded rent analysis with a suggested asking rent."}{" "}
+            ? "For a storefront, office, industrial or other commercial space. We pull lease comps, compares $/SF and lease structure, and builds a branded rent analysis with a suggested asking rate."
+            : "For a house, condo or apartment for rent. We pull MLS rental comps, adjusts for size, parking, laundry and finishes, and builds a branded rent analysis with a suggested asking rent."}{" "}
           Only <strong>*</strong> fields are required.
         </p>
       </div>
@@ -761,7 +780,7 @@ export function LeaseRequestPage() {
         <CardHeader>
           <CardTitle>1 · Type of building *</CardTitle>
           <CardDescription>
-            Pick the closest match. It decides which comps Viktor pulls.
+            Pick the closest match. It decides which comps we pull.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -798,19 +817,24 @@ export function LeaseRequestPage() {
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-6">
           <Field label="Agent *" className="sm:col-span-2">
-            <Choice
-              id="lease-agent"
-              value={form.agentName}
-              onChange={pickAgent}
-              options={AGENTS.map(a => a.name)}
-              placeholder="Choose agent"
-            />
+            {agentLocked ? (
+              <Input id="lease-agent" value={form.agentName} readOnly className="bg-stone-50" data-testid="agent-locked" title="Requests are filed under your own name" />
+            ) : (
+              <Choice
+                id="lease-agent"
+                value={form.agentName}
+                onChange={pickAgent}
+                options={AGENTS.map(a => a.name)}
+                placeholder="Choose agent"
+              />
+            )}
           </Field>
           <Field label="Agent email" className="sm:col-span-2">
             <Input
               value={form.agentEmail}
               onChange={setInput("agentEmail")}
-              className="bg-white"
+              readOnly={agentLocked}
+              className={agentLocked ? "bg-stone-50" : "bg-white"}
             />
           </Field>
           <Field label="Agent cell" className="sm:col-span-2">
@@ -1356,7 +1380,7 @@ export function LeaseRequestPage() {
             />
           </Field>
           <Field
-            label="Anything else Viktor should know"
+            label="Anything else we should know"
             className="sm:col-span-2"
           >
             <Textarea

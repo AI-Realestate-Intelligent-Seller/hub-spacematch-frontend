@@ -5,8 +5,8 @@ import { notifyDataChanged } from "./apiData";
 export { CONDITIONS, type PropertyType } from "./cmaBuilderConstants";
 import type { PropertyType } from "./cmaBuilderConstants";
 
-export type ReportStatus = "queued" | "collecting" | "normalizing" | "analyzing" | "ready_for_review" | "draft" | "published" | "superseded" | "failed" | "cancelled";
-export type ListingCmaStatus = "not_requested" | "queued" | "collecting" | "normalizing" | "analyzing" | "ready_for_review" | "draft" | "published" | "refreshing" | "failed" | "cancelled";
+export type ReportStatus = "approval" | "queued" | "collecting" | "normalizing" | "analyzing" | "ready_for_review" | "draft" | "published" | "superseded" | "failed" | "cancelled";
+export type ListingCmaStatus = "not_requested" | "approval" | "queued" | "collecting" | "normalizing" | "analyzing" | "ready_for_review" | "draft" | "published" | "refreshing" | "failed" | "cancelled";
 export type CompStatus = "sold" | "pending" | "active" | "off_market";
 export type AdjustmentCategory = "size" | "bedrooms" | "bathrooms" | "condition" | "renovation" | "garage" | "lot" | "location" | "features" | "other";
 
@@ -29,8 +29,8 @@ export type Stage = { stage: string; at: string; note?: string };
 export type Range = { low: number; high: number; fromAgent: boolean };
 
 export type ListingCmaRequest = {
-  id: string; listingId: string; address: string; status: ReportStatus;
-  providerLabel: string; version: number; requestedByName: string; createdAt: string;
+  id: string; listingId: string; address: string; status: ReportStatus; progressNote: string | null;
+  providerLabel: string; version: number; requestedByName: string; agentName: string; createdAt: string;
 };
 export type ReportSummary = {
   id: string; version: number; status: ReportStatus; trigger: string; provider: string; estimatedValue: number | null; engineValue: number | null; overridden: boolean;
@@ -187,7 +187,7 @@ export const cmaBuilderApi = {
   history: (listingId: string) => api<History>(`/listings/${enc(listingId)}/cma/history?limit=50`),
   marketingFacts: (listingId: string) => api<MarketingFacts>(`/listings/${enc(listingId)}/cma/facts`),
   context: (listingId: string) => api<MarketingContext>(`/listings/${enc(listingId)}/cma/context`),
-  request: (listingId: string, body: { subject: Subject; portalLinks?: PortalLinks } & SearchParams) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/listings/${enc(listingId)}/cma/request`, body),
+  request: (listingId: string, body: { subject: Subject; portalLinks?: PortalLinks } & SearchParams) => send<{ id: string; version: number; status: ReportStatus; statusNote?: string }>("POST", `/listings/${enc(listingId)}/cma/request`, body),
 
   get: (id: string) => api<Report>(`/cma-reports/${enc(id)}`),
   update: (id: string, patch: { subject?: Partial<Subject>; researchApprovals?: string[]; content?: ReportContent; override?: { value: number; reason: string } | null; settings?: { sizeAdjustmentFactor: number } }) => send<Report>("PATCH", `/cma-reports/${enc(id)}`, patch),
@@ -215,6 +215,8 @@ export const cmaBuilderApi = {
     send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/refresh`, provider || refreshPortals ? { ...(provider ? { provider } : {}), ...(refreshPortals ? { refreshPortals: true } : {}) } : undefined),
   retry: (id: string) => send<{ id: string; version: number; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/retry`),
   cancel: (id: string) => send<{ id: string; status: ReportStatus }>("POST", `/cma-reports/${enc(id)}/cancel`),
+  /** Admins: approve or decline a CMA over the monthly limit. */
+  decideApproval: (id: string, approve: boolean) => send<{ ok: true }>("POST", `/cma-reports/${enc(id)}/approval`, { approve }),
   preview: (id: string, signal: AbortSignal) =>
     api<{ html: string }>(`/cma-reports/${enc(id)}/preview?audience=seller&format=json`, { signal }),
   pdf: (id: string, format: ReportFormat = "pdf", download = false) =>
@@ -244,12 +246,12 @@ export const PIPELINE: { key: ReportStatus; label: string }[] = [
 export const ACTIVE: ListingCmaStatus[] = ["queued", "collecting", "normalizing", "analyzing", "refreshing"];
 
 export const STATUS_LABEL: Record<ListingCmaStatus | ReportStatus, string> = {
-  not_requested: "Not requested", queued: "Queued", collecting: "Collecting", normalizing: "Cleaning data", analyzing: "Analyzing", ready_for_review: "Ready for review",
+  not_requested: "Not requested", approval: "Waiting for approval", queued: "Queued", collecting: "Collecting", normalizing: "Cleaning data", analyzing: "Analyzing", ready_for_review: "Ready for review",
   draft: "Draft", published: "Published", superseded: "Earlier version", refreshing: "Refreshing", failed: "Failed", cancelled: "Cancelled",
 };
 
 /** The listing page's CMA button: label for each status. */
 export const BUTTON_LABEL: Record<ListingCmaStatus, string> = {
-  not_requested: "Request CMA", queued: "View progress", collecting: "View progress", normalizing: "View progress", analyzing: "View progress",
+  not_requested: "Request CMA", approval: "Waiting for approval", queued: "View progress", collecting: "View progress", normalizing: "View progress", analyzing: "View progress",
   ready_for_review: "Open CMA Builder", draft: "Continue editing", published: "View CMA", refreshing: "View update progress", failed: "Retry CMA", cancelled: "Request CMA",
 };

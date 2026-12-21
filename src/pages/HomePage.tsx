@@ -17,6 +17,7 @@ import { helpApi } from "@/lib/helpApi";
 import { useToolSetup } from "@/lib/toolSetupApi";
 import { useWhyOverview } from "@/lib/whyApi";
 import { cmaApi } from "@/lib/cmaApi";
+import { cmaBuilderApi } from "@/lib/cmaBuilderApi";
 import { todayApi, useToday } from "@/lib/todayApi";
 import { useNewLeadsNeedsNow } from "@/lib/newLeadsApi";
 import { useCurrentUser } from "@/auth/session";
@@ -301,7 +302,11 @@ export function HomePage() {
   const counts = useApiData("forms:counts", formsApi.counts, { pollMs: 30_000 }).data;
   const requests = useApiData("cma:list", () => cmaApi.list(), { pollMs: 120_000 }).data; // new backend
   const help = useApiData("help:list", () => helpApi.list(), { pollMs: 60_000 }).data; // new backend
-  const decide = ({ id, approve }: { id: string; approve: boolean }) => cmaApi.decideApproval(id, approve);
+  // Admins with the monthly limits on: listing CMAs (CMA Builder) can wait for approval too.
+  const canDecide = !!quota?.isAdmin && quota.limitsOn;
+  const builderRequests = useApiData(canDecide ? "cma:builder-requests" : null, cmaBuilderApi.requests, { pollMs: 120_000 }).data;
+  const decide = ({ id, approve, builder }: { id: string; approve: boolean; builder?: boolean }) =>
+    builder ? cmaBuilderApi.decideApproval(id, approve) : cmaApi.decideApproval(id, approve);
   const refresh = todayApi.requestRefresh; // new backend (Lofty, read-only)
   const [viewAs, setViewAs] = useState<string | undefined>(undefined);
   const today = useToday(viewAs);
@@ -348,8 +353,13 @@ export function HomePage() {
   const forAgent = recent.filter(r => !todayAgent || !me?.isAdmin || r.agentName === todayAgent);
   const ready = forAgent.filter(r => r.status === "ready").slice(0, 3);
   const needs = forAgent.filter(r => r.status === "needs_info");
-  const approvals = quota?.isAdmin ? (requests ?? []).filter(r => r.status === "approval") : [];
-  const left = quota?.agentName ? Math.max(0, quota.agentCap - quota.agentUsed) : null;
+  const approvals = canDecide
+    ? [
+        ...(requests ?? []).filter(r => r.status === "approval").map(r => ({ id: r._id, agentName: r.agentName, address: formatAddress(r), builder: false })),
+        ...(builderRequests ?? []).filter(r => r.status === "approval").map(r => ({ id: r.id, agentName: r.agentName, address: r.address, builder: true })),
+      ]
+    : [];
+  const left = quota?.limitsOn && quota.agentName ? Math.max(0, quota.agentCap - quota.agentUsed) : null;
   const showAgent = (name: string) => (me?.agentName === name ? "" : ` · ${name}`);
   // Help asks: only fresh ones (3 days) or urgent; older ones live on the Help page.
   const helpToMe = (help?.toMe ?? []).filter(
@@ -386,15 +396,15 @@ export function HomePage() {
       hot: r.urgency === "now",
     })),
     ...approvals.map(r => ({
-      key: r._id,
+      key: `${r.builder ? "b" : "r"}${r.id}`,
       title: `Extra CMA · ${r.agentName}`,
-      sub: `${formatAddress(r)}`,
+      sub: r.address,
       action: (
         <span className="flex shrink-0 gap-1.5">
-          <button type="button" className="rounded-lg bg-[#0A0A0A] px-3 py-2 text-sm font-semibold text-white" onClick={() => decide({ id: r._id, approve: true }).then(() => toast.success("Approved")).catch(e => toast.error(e instanceof Error ? e.message : "Couldn't approve"))}>
+          <button type="button" className="rounded-lg bg-[#0A0A0A] px-3 py-2 text-sm font-semibold text-white" onClick={() => decide({ id: r.id, approve: true, builder: r.builder }).then(() => toast.success("Approved")).catch(e => toast.error(e instanceof Error ? e.message : "Couldn't approve"))}>
             Approve
           </button>
-          <button type="button" className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold" onClick={() => decide({ id: r._id, approve: false }).then(() => toast("Declined")).catch(e => toast.error(e instanceof Error ? e.message : "Couldn't decline"))}>
+          <button type="button" className="rounded-lg bg-stone-100 px-3 py-2 text-sm font-semibold" onClick={() => decide({ id: r.id, approve: false, builder: r.builder }).then(() => toast("Declined")).catch(e => toast.error(e instanceof Error ? e.message : "Couldn't decline"))}>
             No
           </button>
         </span>

@@ -1,4 +1,5 @@
 import {
+  Check,
   DollarSign,
   Download,
   FileSpreadsheet,
@@ -6,11 +7,12 @@ import {
   Loader2,
   Pencil,
   Plus,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 import { LoadError } from "@/components/hub/FormState";
 import { ReportDownloadButton, ReportPreviewDialog, StatusPill } from "@/components/cma/shared";
-import { useApiData } from "@/lib/apiData";
+import { apiErrorMessage, notifyDataChanged, useApiData } from "@/lib/apiData";
 import { cmaBuilderApi, dateTime, type ListingCmaRequest } from "@/lib/cmaBuilderApi";
 import { cmaApi, cmaErrorMessage } from "@/lib/cmaApi";
 import { Link } from "react-router";
@@ -36,7 +38,7 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   submitted: { label: "Queued", cls: "bg-stone-200 text-stone-800" },
   building: { label: "Building", cls: "bg-amber-100 text-amber-900" },
   needs_info: { label: "Needs info", cls: "bg-orange-100 text-orange-900" },
-  approval: { label: "Waiting for Michael", cls: "bg-violet-100 text-violet-900" },
+  approval: { label: "Waiting for approval", cls: "bg-violet-100 text-violet-900" },
   ready: { label: "Ready", cls: "bg-emerald-100 text-emerald-900" },
   revision: { label: "Updating", cls: "bg-sky-100 text-sky-900" },
   failed: { label: "Problem", cls: "bg-red-100 text-red-900" },
@@ -104,7 +106,7 @@ function ListPriceDialog({
     try {
       await cmaApi.setListPrice(target.id, n, note.trim().slice(0, 500) || undefined);
       toast.success(
-        `${L ? "Asking rent" : "List price"} saved. Viktor is updating the PDF and workbook.`,
+        `${L ? "Asking rent" : "List price"} saved. The PDF and workbook are being updated.`,
       );
       setPrice("");
       setNote("");
@@ -122,7 +124,7 @@ function ListPriceDialog({
         <DialogHeader>
           <DialogTitle>Change the {word}</DialogTitle>
           <DialogDescription>
-            {target?.address}. Viktor rebuilds the PDF and comps workbook at
+            {target?.address}. The PDF and comps workbook are rebuilt at
             your {word}. The {L ? "rent" : "value"} range stays as built.
           </DialogDescription>
         </DialogHeader>
@@ -138,7 +140,7 @@ function ListPriceDialog({
             </div>
             <div className="rounded-lg bg-muted px-3 py-2">
               <div className="text-xs text-muted-foreground">
-                Viktor's suggested {L ? "rent" : "list"}
+                Suggested {L ? "rent" : "list"}
               </div>
               <div className="font-medium">
                 {money(target?.recommended ?? target?.listPrice, L)}
@@ -215,7 +217,35 @@ const lz = (r: { reportType?: string; kind?: string }) =>
       : ("residential" as const)
     : undefined;
 
-function ListingRequestCard({ request }: { request: ListingCmaRequest }) {
+/** Admins, when the monthly limits are on: let a CMA over the limit go ahead, or decline it. */
+function ApprovalButtons({ decide }: { decide: (approve: boolean) => Promise<unknown> }) {
+  const [busy, setBusy] = useState<boolean | null>(null);
+  const run = async (approve: boolean) => {
+    setBusy(approve);
+    try {
+      await decide(approve);
+      if (approve) toast.success("Approved. It's in the queue.");
+      else toast("Declined");
+      notifyDataChanged();
+    } catch (e) {
+      toast.error(apiErrorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <>
+      <Button size="sm" data-testid="approve-cma" disabled={busy !== null} onClick={() => void run(true)}>
+        {busy === true ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Approve
+      </Button>
+      <Button size="sm" variant="outline" data-testid="decline-cma" disabled={busy !== null} onClick={() => void run(false)}>
+        {busy === false ? <Loader2 className="size-4 animate-spin" /> : <X className="size-4" />} Decline
+      </Button>
+    </>
+  );
+}
+
+function ListingRequestCard({ request, canDecide }: { request: ListingCmaRequest; canDecide: boolean }) {
   const [preview, setPreview] = useState(false);
   const canView = ["published", "superseded", "ready_for_review", "draft"].includes(request.status);
   return (
@@ -230,8 +260,10 @@ function ListingRequestCard({ request }: { request: ListingCmaRequest }) {
             {request.requestedByName} · submitted {dateTime(request.createdAt)} · version {request.version}
           </p>
           <p className="text-sm text-muted-foreground">Comparable source · {request.providerLabel}</p>
+          {request.status === "approval" && request.progressNote && <p className="text-sm text-muted-foreground">{request.progressNote}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 sm:max-w-[16rem] sm:justify-end">
+          {canDecide && request.status === "approval" && <ApprovalButtons decide={approve => cmaBuilderApi.decideApproval(request.id, approve)} />}
           {canView && <>
             <ReportDownloadButton load={(format, download) => cmaBuilderApi.pdf(request.id, format, download)} format="pdf" />
             <ReportDownloadButton load={(format, download) => cmaBuilderApi.pdf(request.id, format, download)} format="pptx" />
@@ -258,6 +290,11 @@ export function RequestsPage() {
     ...(rows ?? []).map(row => ({ kind: "legacy" as const, row, at: row._creationTime })),
     ...(builder.data ?? []).map(row => ({ kind: "builder" as const, row, at: Date.parse(row.createdAt) })),
   ].sort((a, b) => b.at - a.at);
+  const quota = useApiData("cma:quota", () => cmaApi.quota(), { pollMs: 120_000 }).data;
+  // Approve / Decline only while the monthly limits are on (Admin › Listings › CMA limits).
+  const canDecide = !!quota?.isAdmin && quota.limitsOn;
+  // Admins: CMAs waiting for approval first (the approval email links here).
+  if (canDecide) entries.sort((a, b) => Number(b.row.status === "approval") - Number(a.row.status === "approval"));
   const loading = (rows === undefined && !error) || (builder.data === undefined && !builder.error);
   const me = useApiData("cma:me", () => cmaApi.me()).data;
   const [priceTarget, setPriceTarget] = useState<PriceTarget | null>(null);
@@ -270,6 +307,21 @@ export function RequestsPage() {
             {me?.isAdmin ? "All agents" : "Your requests"}
           </p>
           <h1 className="text-3xl font-bold">CMA requests</h1>
+          {!me?.isAdmin && (
+            <p className="text-muted-foreground">
+              Requests you submitted and CMAs the office prepared for you.
+            </p>
+          )}
+          {quota?.limitsOn && quota.agentName && !quota.isAdmin && (
+            <p className="text-sm text-muted-foreground" data-testid="cma-quota-line">
+              {quota.agentUsed} of {quota.agentCap} CMAs used this month.
+            </p>
+          )}
+          {canDecide && quota.pendingApproval > 0 && (
+            <p className="text-sm font-medium text-violet-900" data-testid="cma-pending-line">
+              {quota.pendingApproval} waiting for your approval.
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline">
@@ -305,7 +357,7 @@ export function RequestsPage() {
       ) : (
         <div className="space-y-3">
           {entries.map(entry => {
-            if (entry.kind === "builder") return <ListingRequestCard key={`builder-${entry.row.id}`} request={entry.row} />;
+            if (entry.kind === "builder") return <ListingRequestCard key={`builder-${entry.row.id}`} request={entry.row} canDecide={canDecide} />;
             const r = entry.row;
             const s = STATUS[r.status] ?? STATUS.submitted;
             return (
@@ -351,7 +403,7 @@ export function RequestsPage() {
                           r.recommendedListPrice !== r.agentListPrice && (
                             <span className="text-muted-foreground">
                               {" "}
-                              (agent's price; Viktor suggested{" "}
+                              (agent's price; suggested{" "}
                               {money(r.recommendedListPrice, lz(r))})
                             </span>
                           )}
@@ -387,6 +439,7 @@ export function RequestsPage() {
                     )}
                   </div>
                   <div className="flex gap-2 shrink-0 flex-wrap sm:justify-end sm:max-w-[16rem]">
+                    {canDecide && r.status === "approval" && <ApprovalButtons decide={approve => cmaApi.decideApproval(r._id, approve)} />}
                     {r.pdfUrl && (
                       <Button size="sm" asChild>
                         <a href={r.pdfUrl} target="_blank" rel="noreferrer">

@@ -68,6 +68,8 @@ export interface CmaRequest {
 }
 
 export interface CmaQuota {
+  /** Admins can switch the monthly limits off (Admin › Listings › CMA limits): then nothing waits for approval. */
+  limitsOn: boolean;
   agentUsed: number;
   agentCap: number;
   teamUsed: number;

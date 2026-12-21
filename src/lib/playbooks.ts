@@ -291,7 +291,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
           "Tap CMA → fill in the address, client, property facts, upgrades (what + year), condition and the seller's expectation. The more you fill in, the better the price.",
           "Commercial or business property: switch to Commercial and attach the OM, rent roll, T-12, and any CoStar exports.",
           "Rental pricing: use New lease CMA.",
-          "Limit: 2 CMAs per agent per month. More than that goes to Michael for a one-tap approval.",
+          "Limit: 4 CMAs per agent per month (when limits are on). More than that goes to an admin for a one-tap approval.",
         ],
         links: [
           { label: "Request a CMA", to: "/new" },
@@ -480,7 +480,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
         items: [
           "Blind teaser only: no business name, no street address. Show the city and state only.",
           "Financials only after a signed NDA. Log every NDA and buyer in the deal folder.",
-          "Commercial and 5+ unit buildings: Viktor pulls MRED and Crexi comps automatically on every request. CoStar data comes from exports only.",
+          "Commercial and 5+ unit buildings: MRED and Crexi comps are pulled automatically on every request. CoStar data comes from exports only.",
           "The team emails the right buyer list: business buyers, investors, or buyers matched by area.",
         ],
       },

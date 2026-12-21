@@ -3,6 +3,7 @@ import { Building2, CalendarCheck, Pencil, Trash2 } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router';
 import ActionMenu from '../components/common/ActionMenu';
+import CmaLimitsPanel from '../components/cma/CmaLimitsPanel';
 import LoadingState from '../components/common/LoadingState';
 import ManagementDialog from '../components/common/ManagementDialog';
 import ManagementList from '../components/common/ManagementList';
@@ -134,6 +135,7 @@ export default function ListingsPage() {
   const [params, setParams] = useSearchParams();
   const detail = params.get('listing');
   const inbox = params.get('view') === 'showingtime';
+  const limits = params.get('view') === 'cma-limits';
   const search = params.get('q') || '';
   const status = params.get('status') || '';
   function filter(key, value) {
@@ -158,10 +160,11 @@ export default function ListingsPage() {
             return (
               <>
                 <div className="management-filters page-actions">
-                  <button type="button" aria-pressed={!inbox} onClick={() => filter('view', '')}>Listing directory</button>
+                  <button type="button" aria-pressed={!inbox && !limits} onClick={() => filter('view', '')}>Listing directory</button>
                   <button type="button" aria-pressed={inbox} onClick={() => filter('view', 'showingtime')}>ShowingTime inbox</button>
+                  <button type="button" aria-pressed={limits} onClick={() => filter('view', 'cma-limits')}>CMA limits</button>
                 </div>
-                {inbox ? <ShowingInbox listings={items} open={open} /> : (
+                {limits ? <CmaLimitsPanel /> : inbox ? <ShowingInbox listings={items} open={open} /> : (
                   <>
                     <div className="management-filters management-filter-grid">
                       <label>Search listings<input value={search} type="search" onChange={(event) => filter('q', event.target.value)} /></label>

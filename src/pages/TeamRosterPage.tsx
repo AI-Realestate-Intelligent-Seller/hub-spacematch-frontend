@@ -234,7 +234,7 @@ export function TeamRosterPage() {
               <p className="mt-2 text-xs text-white/50">Works once. If it gets lost, send a new one from Agent logins.</p>
             </>
           )}
-          <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/50">Made by hand, ask Viktor: their Cloud CMA packet pages, the “Your agent” slide in listing decks and guides, and any intro video.</p>
+          <p className="mt-3 border-t border-white/10 pt-3 text-xs text-white/50">Made by hand, ask an admin: their Cloud CMA packet pages, the “Your agent” slide in listing decks and guides, and any intro video.</p>
           <button type="button" onClick={() => setDone(null)} className="mt-2 text-sm text-white/60 underline">Done</button>
         </div>
       )}
@@ -271,7 +271,7 @@ export function TeamRosterPage() {
               </Field>
             </div>
           ) : (
-            <p className="mt-3 text-[13px] text-stone-500">Their meet-me bio was written with them. Ask Viktor to change it.</p>
+            <p className="mt-3 text-[13px] text-stone-500">Their meet-me bio was written with them. Ask an admin to change it.</p>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" onClick={submit} disabled={busy === "form" || uploading} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A0A0A] px-4 py-2.5 text-[15px] font-semibold text-white disabled:opacity-60" data-testid="agent-save">

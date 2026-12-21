@@ -42,6 +42,10 @@ export const managementRequests = {
 
 export const cmaRequests = {
   list: '/cma',
+  quota: '/cma/quota',
+  // Listing CMAs from the CMA Builder (they can wait for approval too).
+  builderList: '/cma-reports',
+  builderApproval: (id) => '/cma-reports/' + encodeURIComponent(id) + '/approval',
   approval: (id) => '/cma/' + encodeURIComponent(id) + '/approval',
   update: (id) => '/cma/' + encodeURIComponent(id),
   uploads: '/cma/uploads',
@@ -55,4 +59,4 @@ export const formRequests = {
   assignee: (id) => formsInbox + '/' + encodeURIComponent(id) + '/agent',
 };
 
-export const settingsRequests = { loginDomains: '/settings/login-domains' };
+export const settingsRequests = { loginDomains: '/settings/login-domains', cmaLimits: '/settings/cma-limits' };

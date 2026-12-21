@@ -67,7 +67,8 @@ function Form({ d, listingId, onDone }: { d: Defaults; listingId: string; onDone
     try {
       const portalLinks = Object.fromEntries(Object.entries(links).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v)) as PortalLinks;
       const r = await cmaBuilderApi.request(listingId, { ...p, subject, ...(Object.keys(portalLinks).length ? { portalLinks } : {}) });
-      toast.success(r.status === "queued" ? "CMA requested. Collection runs in the background." : "CMA created. Add comparables in the builder.");
+      if (r.status === "approval") toast.info(r.statusNote ?? "Over the monthly CMA limit: sent to an admin for approval.");
+      else toast.success(r.status === "queued" ? "CMA requested. Collection runs in the background." : "CMA created. Add comparables in the builder.");
       onDone(r.id);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setConflict(e.message);

@@ -56,7 +56,8 @@ function Actions({ r, onRevised }: { r: Report; onRevised: (id: string) => void 
       setConfirmCancel(false);
     }
   };
-  const collecting = ["queued", "collecting", "normalizing", "analyzing"].includes(r.status);
+  // Over the monthly limit and waiting for an admin: cancelling works like a running request.
+  const collecting = ["approval", "queued", "collecting", "normalizing", "analyzing"].includes(r.status);
   return (
     <div className="flex flex-wrap gap-2">
       {(r.status === "published" || r.status === "superseded") && (
@@ -104,6 +105,12 @@ function Builder({ r, reload, initialTab }: { r: Report; reload: () => void; ini
   };
   return (
     <>
+      {r.status === "approval" && (
+        <section className="rounded-2xl bg-violet-50 p-5 ring-1 ring-violet-200" aria-live="polite" data-testid="cma-waiting-approval">
+          <h2 className="font-display text-xl">Waiting for approval</h2>
+          <p className="text-sm text-stone-700">{r.progressNote ?? "This CMA is over the monthly limit and is waiting for an admin."} Comparables are collected once an admin approves it; you'll see it start here.</p>
+        </section>
+      )}
       {(collecting || r.status === "failed" || r.status === "cancelled") && (
         <section className="rounded-2xl bg-white p-5 ring-1 ring-black/5" aria-live="polite">
           <h2 className="font-display text-xl">{collecting ? "Preparing CMA" : r.status === "failed" ? "Collection stopped" : "Cancelled"}</h2>

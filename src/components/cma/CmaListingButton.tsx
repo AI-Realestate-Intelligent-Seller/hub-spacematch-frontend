@@ -26,14 +26,14 @@ function ProgressDialog({ s, open, onOpenChange, onRequestNew }: { s: CmaStatusR
       setBusy("");
     }
   };
-  const running = ["queued", "collecting", "normalizing", "analyzing"].includes(r.status);
+  const running = ["approval", "queued", "collecting", "normalizing", "analyzing"].includes(r.status);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display text-xl font-normal">CMA version {r.version} <StatusPill status={s.status === "refreshing" ? "refreshing" : r.status} /></DialogTitle>
           <DialogDescription>
-            {s.status === "refreshing" && s.published ? `Your seller keeps seeing version ${s.published.version} (${money(s.published.estimatedValue)}) until you publish the update.` : "You'll get an email when it's ready for review. You can close this."}
+            {r.status === "approval" ? `${r.progressNote ?? "Over the monthly CMA limit."} Collection starts once an admin approves it.` : s.status === "refreshing" && s.published ? `Your seller keeps seeing version ${s.published.version} (${money(s.published.estimatedValue)}) until you publish the update.` : "You'll get an email when it's ready for review. You can close this."}
           </DialogDescription>
         </DialogHeader>
         <div aria-live="polite"><ProgressStepper report={r} /></div>
@@ -67,7 +67,7 @@ export function CmaListingButton({ listingId, className = "" }: { listingId: str
 
   const onClick = () => {
     if (!status || status === "not_requested" || status === "cancelled") navigate(`/new?listing=${encodeURIComponent(listingId)}`);
-    else if (active || status === "failed") setProgressOpen(true);
+    else if (active || status === "failed" || status === "approval") setProgressOpen(true);
     else navigate(`/listings/${listingId}/cma`);
   };
   const label = error && !data ? "Request CMA" : status ? BUTTON_LABEL[status] : "CMA";

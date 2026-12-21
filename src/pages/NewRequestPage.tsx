@@ -7,7 +7,7 @@ import {
   cmaErrorMessage,
   cmaFieldProblems,
 } from "@/lib/cmaApi";
-import { Building2, FileUp, Home, Loader2, Paperclip, X } from "lucide-react";
+import { Building2, FileUp, History, Home, Loader2, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -304,6 +304,8 @@ export function NewRequestPage() {
   // undefined = loading, null = not found
   const existing = existingRes.notFound ? null : existingRes.data;
   const me = useApiData("cma:me", () => cmaApi.me()).data;
+  // Only admins pick another agent; everyone else's requests are their own.
+  const agentLocked = !!me && !me.isAdmin;
   const [kept, setKept] = useState<SavedAttachment[]>([]);
   const prefilled = useRef(false);
   const [kind, setKind] = useState<Kind>("residential");
@@ -374,18 +376,25 @@ export function NewRequestPage() {
     );
   }, [existing]);
 
-  // Pre-select the signed-in agent.
+  // Pre-select the signed-in agent. Non-admins can only request for themselves (field locked).
   useEffect(() => {
-    if (editId || !me?.email || form.agentName) return;
+    if (editId || !me?.email) return;
     const a = AGENTS.find(x => x.email.toLowerCase() === me.email);
-    if (a) {
-      setForm(f => ({
-        ...f,
-        agentName: a.name,
-        agentEmail: a.email,
-        agentPhone: a.phone,
-      }));
+    if (!me.isAdmin) {
+      setForm(f =>
+        f.agentEmail === me.email
+          ? f
+          : { ...f, agentName: a?.name ?? me.name, agentEmail: me.email, agentPhone: a?.phone ?? f.agentPhone },
+      );
+      return;
     }
+    if (form.agentName || !a) return;
+    setForm(f => ({
+      ...f,
+      agentName: a.name,
+      agentEmail: a.email,
+      agentPhone: a.phone,
+    }));
   }, [me, form.agentName, editId]);
 
   // "Use one of your listings" → address, seller and price filled in.
@@ -396,7 +405,7 @@ export function NewRequestPage() {
     );
     setForm(f => ({
       ...f,
-      ...(agent
+      ...(agent && !agentLocked
         ? {
             agentName: agent.name,
             agentEmail: agent.email,
@@ -738,16 +747,20 @@ export function NewRequestPage() {
         );
         return;
       }
-      await cmaBuilderApi.request(listing.id, {
+      const started = await cmaBuilderApi.request(listing.id, {
         ...defaults.params,
         provider: provider.id,
         propertyTypes: [subject.propertyType],
         instructions,
         subject,
       });
-      toast.success(
-        `CMA started for ${listing.address}. Collecting comps now.`,
-      );
+      if (started.status === "approval") {
+        toast.info(started.statusNote ?? "Over the monthly CMA limit: sent to an admin for approval.");
+      } else {
+        toast.success(
+          `CMA started for ${listing.address}. Collecting comps now.`,
+        );
+      }
       navigate(`/listings/${listing.id}/cma`);
     } catch (err) {
       toast.error(cmaErrorMessage(err));
@@ -784,9 +797,17 @@ export function NewRequestPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
           SpaceMatch · CMA request
         </p>
-        <h1 className="text-3xl md:text-4xl font-bold">
-          {editId ? "Edit CMA request" : "Request a CMA"}
-        </h1>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-3xl md:text-4xl font-bold">
+            {editId ? "Edit CMA request" : "Request a CMA"}
+          </h1>
+          <Button asChild variant="outline" className="h-12 w-full px-5 text-base sm:w-auto">
+            <Link to="/requests" data-testid="review-previous-cma-orders">
+              <History aria-hidden="true" />
+              Review previous orders
+            </Link>
+          </Button>
+        </div>
         {editId && (
           <p
             className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900"
@@ -868,19 +889,24 @@ export function NewRequestPage() {
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <Field label="Agent *" className="sm:col-span-1">
-            <Choice
-              id="agent"
-              value={form.agentName}
-              onChange={pickAgent}
-              options={AGENTS.map(a => a.name)}
-              placeholder="Choose agent"
-            />
+            {agentLocked ? (
+              <Input id="agent" value={form.agentName} readOnly className="bg-stone-50" data-testid="agent-locked" title="Requests are filed under your own name" />
+            ) : (
+              <Choice
+                id="agent"
+                value={form.agentName}
+                onChange={pickAgent}
+                options={AGENTS.map(a => a.name)}
+                placeholder="Choose agent"
+              />
+            )}
           </Field>
           <Field label="Agent email">
             <Input
               value={form.agentEmail}
               onChange={setInput("agentEmail")}
-              className="bg-white"
+              readOnly={agentLocked}
+              className={agentLocked ? "bg-stone-50" : "bg-white"}
             />
           </Field>
           <Field label="Agent cell">

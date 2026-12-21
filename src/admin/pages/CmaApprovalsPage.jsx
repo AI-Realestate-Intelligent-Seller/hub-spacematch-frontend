@@ -1,15 +1,16 @@
 import { Check, Pencil, X } from 'lucide-react';
 import { useDispatch } from 'react-redux';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import DataTable, { Badge, Cell, Segmented } from '../components/common/DataTable';
 import { CmaEditForm, cmaEditBody } from '../components/cma/CmaEditForm';
 import ManagementDialog from '../components/common/ManagementDialog';
 import ManagementList from '../components/common/ManagementList';
-import { useGetCmaRequestsQuery } from '../services/adminApi';
+import { useGetCmaBuilderRequestsQuery, useGetCmaLimitsQuery, useGetCmaRequestsQuery } from '../services/adminApi';
 import { cmaRequests } from '../services/apiRequests';
 import { openModal } from '../store/modalSlice';
 import { webLink } from '../utils/links';
 import { formatLastSignIn } from '../utils/users';
+import { routes } from '../routes';
 
 const scope = 'cma';
 const statuses = {
@@ -17,18 +18,22 @@ const statuses = {
   ready: 'Ready', revision: 'Revision', failed: 'Failed',
 };
 
-function decision(approve) {
+function decision(approve, listing = false) {
   const label = approve ? 'Approve request' : 'Decline request';
   return {
     title: label + '?', label, danger: !approve,
-    describe: ({ address }) => approve ? address + ' will enter the CMA queue.' : 'The request for ' + address + ' will be declined.',
+    describe: ({ address }) => approve
+      ? address + (listing ? ': collecting comparables starts now.' : ' will enter the CMA queue.')
+      : 'The request for ' + address + ' will be declined. It doesn’t count toward the monthly limit.',
     success: approve ? 'CMA request approved.' : 'CMA request declined.',
-    request: ({ id }) => ({ url: cmaRequests.approval(id), method: 'POST', data: { approve } }),
+    request: ({ id }) => ({ url: listing ? cmaRequests.builderApproval(id) : cmaRequests.approval(id), method: 'POST', data: { approve } }),
   };
 }
 const actions = {
   approve: decision(true),
   decline: decision(false),
+  approveListing: decision(true, true),
+  declineListing: decision(false, true),
   edit: {
     title: 'Edit CMA request', label: 'Save changes', wide: true, success: 'CMA request updated.',
     describe: ({ address, item }) => address + '. ' + (['ready', 'failed'].includes(item.status)
@@ -48,16 +53,47 @@ const actions = {
 export default function CmaApprovalsPage() {
   const dispatch = useDispatch();
   const query = useGetCmaRequestsQuery();
+  const limits = useGetCmaLimitsQuery().data;
+  // Approve / Decline only while the monthly limits are on (Listings › CMA limits).
+  const limitsOn = !!limits?.enabled;
+  const builder = useGetCmaBuilderRequestsQuery(undefined, { skip: !limitsOn });
+  const waitingListings = limitsOn ? (builder.data || []).filter((item) => item.status === 'approval') : [];
   const [params, setParams] = useSearchParams();
-  const status = params.get('status') || 'approval';
+  const status = params.get('status') || (limitsOn ? 'approval' : 'all');
 
   return (
     <>
-      <ManagementList title="CMA requests" description="Approve requests over the monthly quota, fix request details and track report progress." label="CMA requests" query={query}>
+      <ManagementList title="CMA requests" description="Approve requests over the monthly limit, fix request details and track report progress." label="CMA requests" query={query}>
         {({ items }) => {
           const rows = items.filter((item) => status === 'all' || item.status === status);
           return (
             <>
+              {limits && (
+                <p className="muted" data-testid="cma-limits-note">
+                  {limitsOn
+                    ? 'Monthly limits are on: ' + limits.agentCap + ' per agent, ' + limits.teamCap + ' for the team. '
+                    : 'Monthly limits are off, so CMAs are unlimited and nothing waits for approval. '}
+                  <Link to={routes.listings + '?view=cma-limits'}>Change CMA limits</Link>
+                </p>
+              )}
+              {waitingListings.length > 0 && (
+                <section aria-label="Listing CMAs waiting for approval">
+                  <h2>Listing CMAs waiting for approval</h2>
+                  <ul className="management-items">{waitingListings.map((item) => (
+                    <li className="management-item" key={item.id}>
+                      <div>
+                        <h2>{item.address}</h2>
+                        <p className="muted">{[item.agentName, 'requested by ' + item.requestedByName, formatLastSignIn(item.createdAt)].filter(Boolean).join(' · ')}</p>
+                        {item.progressNote && <p className="item-body">{item.progressNote}</p>}
+                      </div>
+                      <span className="page-actions">
+                        <button type="button" onClick={() => dispatch(openModal({ scope, action: 'approveListing', id: item.id, address: item.address }))}><Check size={16} /> Approve</button>
+                        <button type="button" className="danger-text" onClick={() => dispatch(openModal({ scope, action: 'declineListing', id: item.id, address: item.address }))}><X size={16} /> Decline</button>
+                      </span>
+                    </li>
+                  ))}</ul>
+                </section>
+              )}
               <div className="toolbar">
                 <Segmented label="CMA status" value={status} onChange={(next) => setParams({ status: next }, { replace: true })}
                   options={[...Object.entries(statuses).map(([key, label]) => [key, label, items.filter((item) => item.status === key).length]), ['all', 'All', items.length]]} />
@@ -69,7 +105,7 @@ export default function CmaApprovalsPage() {
                   return (close) => (
                     <>
                       <button type="button" onClick={() => { close(); dispatch(openModal({ scope, action: 'edit', id: item.id, address, item })); }}><Pencil size={16} /> Edit details…</button>
-                      {item.status === 'approval' && <>
+                      {limitsOn && item.status === 'approval' && <>
                       <hr />
                       <button type="button" onClick={() => { close(); dispatch(openModal({ scope, action: 'approve', id: item.id, address })); }}><Check size={16} /> Approve request</button>
                       <button className="danger-text" type="button" onClick={() => { close(); dispatch(openModal({ scope, action: 'decline', id: item.id, address })); }}><X size={16} /> Decline request</button>
