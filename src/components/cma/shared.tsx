@@ -92,7 +92,7 @@ export function ProgressStepper({ report }: { report: Pick<ReportSummary, "statu
 
 type LoadReportFile = (format?: ReportFormat, download?: boolean) => Promise<ReportFile>;
 
-async function waitForReport(load: () => Promise<ReportFile>, signal?: AbortSignal) {
+export async function waitForReport(load: () => Promise<ReportFile>, signal?: AbortSignal) {
   // Stop polling when the worker reports an error or the wait expires.
   for (let attempt = 0; attempt < 60 && !signal?.aborted; attempt++) {
     const result = await load().catch(error => {

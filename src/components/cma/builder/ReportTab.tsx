@@ -7,6 +7,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Switch } from "@/components/ui/switch";
 import { apiErrorMessage } from "@/lib/apiData";
 import { cmaBuilderApi, money, type Report, type ReportContent, type ReportFormat } from "@/lib/cmaBuilderApi";
+import { ReportLinkCard } from "../ReportLinkCard";
 import { btnGhost, btnGold, cardCls, inputCls, NumberField, ReportDownloadButton, ReportPreviewDialog } from "../shared";
 
 const TEXTS: [keyof ReportContent, string, string][] = [
@@ -59,7 +60,9 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
     if (rangeErr) return toast.error(rangeErr);
     setBusy("save");
     try {
-      const res = await cmaBuilderApi.update(r.id, { content: draft });
+      // Portal links are set on the request, not here; the server keeps them (it merges the content).
+      const { portalLinks: _links, ...content } = draft;
+      const res = await cmaBuilderApi.update(r.id, { content });
       markSaved(res.content);
       toast.success("Draft saved");
       return true;
@@ -79,7 +82,7 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
     setBusy("publish");
     try {
       const res = await cmaBuilderApi.publish(r.id);
-      toast.success(res.alreadyPublished ? "Already published" : "Published. Your seller can see it now.");
+      toast.success(res.alreadyPublished ? "Already published" : draft.reportType === "buyer" ? "Published. Download the PDF for your buyer." : "Published. Your seller can see it now.");
     } catch (e) {
       toast.error(apiErrorMessage(e));
     } finally {
@@ -90,6 +93,9 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
   const loadReport = (format?: ReportFormat, download?: boolean) => cmaBuilderApi.pdf(r.id, format, download);
 
   const published = r.status === "published" || r.status === "superseded";
+  const buyer = draft.reportType === "buyer";
+  const numbersOnly = draft.reportStyle === "numbers";
+  const seg = (on: boolean) => `flex-1 rounded-md px-2 py-1.5 text-sm font-medium transition-colors disabled:opacity-60 ${on ? "bg-stone-900 text-white" : "text-stone-700 hover:bg-stone-100"}`;
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <div className="space-y-4">
@@ -99,7 +105,7 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <NumberField id="rc-low" label="Range low" prefix="$" step={1000} value={draft.recommendedLow} onChange={v => set("recommendedLow", v)} disabled={!r.editable} />
             <NumberField id="rc-high" label="Range high" prefix="$" step={1000} value={draft.recommendedHigh} onChange={v => set("recommendedHigh", v)} disabled={!r.editable} error={rangeErr} />
-            <NumberField id="rc-list" label="List price" prefix="$" step={1000} value={draft.recommendedListPrice} onChange={v => set("recommendedListPrice", v)} disabled={!r.editable} />
+            <NumberField id="rc-list" label={buyer ? "Suggested offer" : "List price"} prefix="$" step={1000} value={draft.recommendedListPrice} onChange={v => set("recommendedListPrice", v)} disabled={!r.editable} />
           </div>
         </section>
         <section className={cardCls} aria-labelledby="agent-intro-heading">
@@ -128,11 +134,11 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
 
       <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
         <section className={cardCls} aria-labelledby="pub-h">
-          <h3 id="pub-h" className="font-display text-lg">{published ? "Published" : "Publish to seller"}</h3>
+          <h3 id="pub-h" className="font-display text-lg">{published ? "Published" : buyer ? "Publish for your buyer" : "Publish to seller"}</h3>
           {published ? (
             <p className="mt-1 text-sm text-stone-600">Version {r.version} was published {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString() : ""} by {r.publishedByName}. Choose Edit CMA to change the report contents.</p>
           ) : (
-            <p className="mt-1 text-sm text-stone-600">Publishing freezes this version and makes it available to your seller.</p>
+            <p className="mt-1 text-sm text-stone-600">{buyer ? "Publishing freezes this version so you can download the PDF for your buyer. Buyer reports never appear on the seller's page or weekly email." : "Publishing freezes this version and makes it available to your seller."}</p>
           )}
           <div className="mt-3 grid gap-2">
             <button type="button" className={btnGhost} disabled={!!busy} onClick={() => void showPreview()}><Eye className="size-4" /> Preview report</button>
@@ -145,6 +151,27 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
             </>}
           </div>
           {dirty && <p className="mt-2 text-xs font-semibold text-amber-800" role="status">Unsaved changes</p>}
+        </section>
+        {!buyer && <ReportLinkCard listingId={r.listing.id} publishedNow={published} />}
+        <section className={cardCls} aria-labelledby="kind-h" data-testid="report-kind">
+          <h3 id="kind-h" className="font-display text-lg">Report</h3>
+          <p className="text-xs text-stone-600">{buyer ? "Offer review for a buyer: opening, suggested and walk-away offer." : "Listing report for the seller: value range and launch prices."}</p>
+          <div className="mt-2 flex gap-1 rounded-lg border border-stone-200 p-1" role="radiogroup" aria-label="Report type">
+            {([["seller", "Seller CMA"], ["buyer", "Buyer offer"]] as const).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={(draft.reportType ?? "seller") === v} disabled={!r.editable} className={seg((draft.reportType ?? "seller") === v)} onClick={() => set("reportType", v)} data-testid={`rt-${v}`}>{label}</button>
+            ))}
+          </div>
+          <div className="mt-2 flex gap-1 rounded-lg border border-stone-200 p-1" role="radiogroup" aria-label="Report style">
+            {([["full", "Full presentation"], ["numbers", "Numbers only"]] as const).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={(draft.reportStyle ?? "full") === v} disabled={!r.editable} className={seg((draft.reportStyle ?? "full") === v)} onClick={() => set("reportStyle", v)} data-testid={`rs-${v}`}>{label}</button>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-stone-500">{numbersOnly ? "Leaves out your bio, team and the marketing chapter." : "Includes your note, bio and team, and the " + (buyer ? "offer-making chapter." : "listing plan.")}</p>
+          {buyer && (
+            <label className="mt-2 block text-sm">Buyer's name (cover)
+              <input className={`${inputCls} mt-1`} maxLength={120} disabled={!r.editable} value={draft.buyerName ?? ""} onChange={e => set("buyerName", e.target.value || null)} placeholder="the buyer" />
+            </label>
+          )}
         </section>
         <section className={cardCls} aria-labelledby="sec-h">
           <h3 id="sec-h" className="font-display text-lg">Sections</h3>
@@ -174,13 +201,13 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
         </section>
       </aside>
 
-      <ReportPreviewDialog open={preview} onOpenChange={setPreview} loadHtml={signal => cmaBuilderApi.preview(r.id, signal)} title={`Seller preview · version ${r.version}`} description="Review the seller-facing analysis. Use Download PDF for the printable report." />
+      <ReportPreviewDialog open={preview} onOpenChange={setPreview} loadHtml={signal => cmaBuilderApi.preview(r.id, signal)} title={`${buyer ? "Buyer" : "Seller"} preview · version ${r.version}`} description={`Review the ${buyer ? "buyer offer review" : "seller-facing analysis"}. Use Download PDF for the printable report.`} />
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Publish version {r.version} to your seller?</AlertDialogTitle>
+            <AlertDialogTitle>{buyer ? `Publish buyer offer review, version ${r.version}?` : `Publish version ${r.version} to your seller?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              They'll see a value of <b>{money(r.estimatedValue)}</b>{r.range ? <> and a range of <b>{money(r.range.low)} – {money(r.range.high)}</b></> : null} on their page and in the weekly report. This version is then frozen.
+              {buyer ? <>The PDF for your buyer shows a value of <b>{money(r.estimatedValue)}</b>{r.range ? <> and offers from <b>{money(r.range.low)}</b> to <b>{money(r.range.high)}</b></> : null}. It is not shown on the seller's page or in the weekly report. This version is then frozen.</> : <>They'll see a value of <b>{money(r.estimatedValue)}</b>{r.range ? <> and a range of <b>{money(r.range.low)} – {money(r.range.high)}</b></> : null} on their page and in the weekly report. This version is then frozen.</>}
               {r.comparables.some(c => c.selected && c.isFixture) ? " This report includes development fixture data." : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -24,6 +24,9 @@ import { PresentationsPage } from "@/pages/PresentationsPage";
 import { PlaybooksPage } from "@/pages/PlaybooksPage";
 import { AnnouncementsPage } from "@/pages/AnnouncementsPage";
 import { RequestsPage } from "@/pages/RequestsPage";
+import { SharedCmaPage } from "@/pages/SharedCmaPage";
+import { HomeReportPage } from "@/pages/HomeReportPage";
+import { DocSharePage } from "@/pages/DocSharePage";
 import { ViktorOAuthCallbackPage } from "@/pages/ViktorOAuthCallbackPage";
 import { SessionProvider, SIGNED_IN_HOME, useSession } from "@/auth/session";
 import { HomePage } from "@/pages/HomePage";
@@ -35,10 +38,13 @@ import { ReviewLandingPage } from "@/pages/ReviewLandingPage";
 import { BusinessCardPage } from "@/pages/BusinessCardPage";
 import { PublicCardPage } from "@/pages/PublicCardPage";
 import { OpenHousesPage } from "@/pages/OpenHousesPage";
+import { OpenHouseSigninPage } from "@/pages/OpenHouseSigninPage";
 import { PastClientsPage } from "@/pages/PastClientsPage";
 import { PostIdeasPage } from "@/pages/PostIdeasPage";
 import { MarketUpdatePage } from "@/pages/MarketUpdatePage";
 import { InboxPage } from "@/pages/InboxPage";
+import { CashBuyerPage } from "@/pages/CashBuyerPage";
+import { CashBuyerTool } from "@/pages/CashBuyerTool";
 import { PublicFormPage } from "@/pages/PublicFormPage";
 import { CommissionRentalsPage } from "@/pages/CommissionRentalsPage";
 import { ResourcesPage } from "@/pages/ResourcesPage";
@@ -105,9 +111,14 @@ export function AuthenticatedRoutes() {
       {/* Return leg of "Sign in with Viktor" — outside the auth guards
           because it owns the loading/outcome handling itself. */}
       {/* Client-facing forms: no login */}
+      <Route path="/cash/:agent" element={<CashBuyerPage />} />
       <Route path="/f/:formId" element={<PublicFormPage />} />
       {/* Seller Launch Portal: private token link, no login */}
       <Route path="/s/:token" element={<SellerPortalPage />} />
+      {/* The seller's private CMA report link (Phase 2): no login, opens counted */}
+      <Route path="/report/:token" element={<HomeReportPage />} />
+      {/* Send to client: decks and guides as one link, no login, opens counted */}
+      <Route path="/d/:token" element={<DocSharePage />} />
       <Route path="/demo/seller" element={<DemoSellerPage />} />
       {/* Seller mailer QR codes: public, no login */}
       <Route path="/v/:code" element={<MailerLandingPage />} />
@@ -135,6 +146,7 @@ export function AuthenticatedRoutes() {
           <Route path="/reviews" element={<ReviewsPage />} />
           <Route path="/card" element={<BusinessCardPage />} />
           <Route path="/open-houses" element={<OpenHousesPage />} />
+          <Route path="/open-houses/:id/signin" element={<OpenHouseSigninPage />} />
           <Route path="/past-clients" element={<PastClientsPage />} />
           <Route path="/post-ideas" element={<PostIdeasPage />} />
           <Route path="/market-update" element={<MarketUpdatePage />} />
@@ -146,6 +158,7 @@ export function AuthenticatedRoutes() {
           <Route path="/morning-reports" element={<MorningReportsPage />} />
           <Route path="/morning-reports/:date" element={<MorningReportPage />} />
           <Route path="/appointments" element={<AppointmentsPage />} />
+          <Route path="/cash-buyers" element={<CashBuyerTool />} />
           <Route path="/forms" element={<FormsPage />} />
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/resources" element={<ResourcesPage />} />
@@ -184,6 +197,7 @@ export function AuthenticatedRoutes() {
           <Route path="/lease" element={<LeaseRequestPage />} />
           <Route path="/lease/:id/edit" element={<LeaseRequestPage />} />
           <Route path="/requests" element={<RequestsPage />} />
+          <Route path="/requests/shared/:listingId" element={<SharedCmaPage />} />
           <Route path="/requests/:id/edit" element={<NewRequestPage />} />
           <Route path="/pay/return" element={<PayReturnPage />} />
           <Route path="/profile" element={<ProfileRedirect />} />

@@ -1,5 +1,6 @@
+import { submissionIdForForm } from "@/lib/submissionId";
 import { OFFICE_ADDRESS } from "../../convex/officeDefs";
-import { CheckCircle2, Loader2, Star } from "lucide-react";
+import { CheckCircle2, Loader2, Star, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { AGENTS, agentBySlug } from "@/lib/agents";
@@ -9,7 +10,7 @@ import { formsApi } from "@/lib/formsApi";
 
 const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3.5 py-3 text-[16px] outline-none focus:border-[#9C7434] focus:ring-2 focus:ring-[#9C7434]/20";
 
-function FieldInput({ f, value, onChange }: { f: Field; value: string; onChange: (v: string) => void }) {
+function FieldInput({ f, value, onChange, kiosk }: { kiosk: boolean; f: Field; value: string; onChange: (v: string) => void }) {
   const id = `form-field-${f.id}`;
   switch (f.type) {
     case "textarea":
@@ -74,7 +75,7 @@ function FieldInput({ f, value, onChange }: { f: Field; value: string; onChange:
           className={inputCls}
           type={f.type === "number" ? "text" : f.type}
           inputMode={f.type === "number" ? "decimal" : f.type === "tel" ? "tel" : undefined}
-          autoComplete={f.id === "fullName" ? "name" : f.type === "email" ? "email" : f.type === "tel" ? "tel" : undefined}
+          autoComplete={kiosk ? "off" : f.id === "fullName" ? "name" : f.type === "email" ? "email" : f.type === "tel" ? "tel" : undefined}
           value={value}
           placeholder={f.placeholder}
           onChange={e => onChange(e.target.value)}
@@ -86,21 +87,64 @@ function FieldInput({ f, value, onChange }: { f: Field; value: string; onChange:
 export function PublicFormPage() {
   const { formId = "" } = useParams();
   const [params] = useSearchParams();
-  return <PublicForm key={JSON.stringify([formId, params.get("link"), params.get("a")])} formId={formId} params={params} />;
+  // Kiosk mode: each guest gets a fresh form (new submission id) on the host's device.
+  const [guest, setGuest] = useState(0);
+  return <PublicForm key={JSON.stringify([formId, params.get("link"), params.get("a"), params.get("oh"), guest])} formId={formId} params={params} onNextGuest={() => setGuest(g => g + 1)} />;
 }
 
-function PublicForm({ formId, params }: { formId: string; params: URLSearchParams }) {
+// Open house "You're signed in" pass: a live clock and a check code that matches the host's guest list,
+// so an old screenshot doesn't pass. On the host's device (kiosk) it clears itself for the next guest.
+const KIOSK_RESET_SECONDS = 15;
+function SignedInPass({ firstName, code, address, kiosk, onNext }: {
+  firstName?: string | null; code?: string; address?: string; kiosk: boolean; onNext: () => void;
+}) {
+  const [now, setNow] = useState(() => new Date());
+  const [left, setLeft] = useState(KIOSK_RESET_SECONDS);
+  useEffect(() => {
+    const t = setInterval(() => { setNow(new Date()); if (kiosk) setLeft(l => l - 1); }, 1000);
+    return () => clearInterval(t);
+  }, [kiosk]);
+  useEffect(() => { if (kiosk && left <= 0) onNext(); }, [kiosk, left, onNext]);
+  return (
+    <div className="space-y-4" data-testid="signed-in-pass">
+      <div className="rounded-3xl bg-emerald-600 p-7 text-center text-white">
+        <UserCheck className="mx-auto size-14" />
+        <h2 className="mt-4 font-['Playfair_Display'] text-[32px] font-bold leading-tight">You’re signed in{firstName ? `, ${firstName}` : ""}!</h2>
+        {address && <p className="mt-2 text-[17px] text-emerald-50">{address}</p>}
+        <p className="mt-4 font-mono text-[28px] font-bold tabular-nums" aria-label="Current time">
+          {now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit" })}
+        </p>
+      </div>
+      {code && (
+        <div className="rounded-3xl bg-white p-6 text-center ring-1 ring-[#ebe5da]">
+          <div className="text-[15px] font-semibold uppercase tracking-[0.15em] text-stone-500">Check code</div>
+          <div className="mt-1 font-mono text-[52px] font-bold leading-none tracking-[0.2em] text-emerald-700" data-testid="pass-code">{code}</div>
+          <p className="mt-3 text-[17px] text-stone-700">{kiosk ? "Thanks! Please hand the device back to your host." : "Show this screen to your host. Enjoy the tour!"}</p>
+          {kiosk && (
+            <button type="button" onClick={onNext} className="mt-4 w-full rounded-2xl bg-[#0A0A0A] py-4 text-[17px] font-semibold text-white" data-testid="kiosk-next">
+              Next guest ({Math.max(left, 0)})
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+function PublicForm({ formId, params, onNextGuest }: { formId: string; params: URLSearchParams; onNextGuest: () => void }) {
   const def = formById(formId);
   const agent = agentBySlug(params.get("a"));
   const link = params.get("link");
-  const { data: context, error: contextError } = useApiData(link && def ? `public-form:${link}` : null, () => formsApi.context(formId, link!));
-  const [submissionId] = useState(() => {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
-    const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  });
+  // Open house sign-in from the host's QR (or their device in kiosk mode).
+  const oh = def?.id === "open-house-signin" ? params.get("oh") : null;
+  const kiosk = !!oh && params.get("kiosk") === "1";
+  const { data: context, error: contextError } = useApiData(
+    def && (link || oh) ? `public-form:${link ?? `oh:${oh}`}` : null,
+    () => (oh && !link ? formsApi.signinContext(oh) : formsApi.context(formId, link!)),
+  );
+  const [pass, setPass] = useState<{ code?: string; firstName?: string | null; address?: string } | null>(null);
+  const [submissionId] = useState(submissionIdForForm);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [hp, setHp] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,7 +185,8 @@ function PublicForm({ formId, params }: { formId: string; params: URLSearchParam
     }
     setBusy(true);
     try {
-      await formsApi.submit(def.id, { submissionId, link: link ?? undefined, agent: params.get("a") ?? undefined, answers, website: hp || undefined });
+      const r = await formsApi.submit(def.id, { submissionId, link: link ?? undefined, agent: params.get("a") ?? undefined, answers, website: hp || undefined, ...(oh ? { oh, via: kiosk ? "kiosk" as const : "qr" as const } : {}) });
+      if (def.id === "open-house-signin") setPass({ code: r.code, firstName: r.firstName ?? answers.fullName?.trim().split(" ")[0], address: r.address ?? context?.address ?? answers.propertyAddress });
       setDone(true);
       window.scrollTo({ top: 0 });
     } catch (x) {
@@ -173,7 +218,9 @@ function PublicForm({ formId, params }: { formId: string; params: URLSearchParam
       </header>
 
       <main className="mx-auto max-w-2xl px-5 py-6">
-        {contextError ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{apiErrorMessage(contextError)}</p> : link && !context ? <p role="status">Loading form…</p> : done ? (
+        {contextError ? <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{apiErrorMessage(contextError)}</p> : (link || oh) && !context ? <p role="status">Loading form…</p> : done && pass ? (
+          <SignedInPass {...pass} kiosk={kiosk} onNext={onNextGuest} />
+        ) : done ? (
           <div className="rounded-2xl bg-white p-8 text-center ring-1 ring-[#ebe5da]">
             <CheckCircle2 className="mx-auto size-14 text-[#9C7434]" />
             <h2 className="font-['Playfair_Display'] text-2xl font-semibold mt-3">Thank you!</h2>
@@ -184,7 +231,7 @@ function PublicForm({ formId, params }: { formId: string; params: URLSearchParam
             </p>
           </div>
         ) : (
-          <form onSubmit={onSubmit} className="space-y-5">
+          <form autoComplete={kiosk ? "off" : undefined} onSubmit={onSubmit} className="space-y-5">
             {sections.map((s, i) => (
               <section key={i} className="rounded-2xl bg-white p-5 ring-1 ring-[#ebe5da]">
                 {s.title && <h2 className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#9C7434] mb-4">{s.title}</h2>}
@@ -196,7 +243,7 @@ function PublicForm({ formId, params }: { formId: string; params: URLSearchParam
                       </label>
                       {f.id === "propertyAddress" && context?.address
                         ? <input id={`form-field-${f.id}`} className={inputCls} value={context.address} readOnly />
-                        : <FieldInput f={f} value={answers[f.id] ?? ""} onChange={v => setAnswers(a => ({ ...a, [f.id]: v }))} />}
+                        : <FieldInput kiosk={kiosk} f={f} value={answers[f.id] ?? ""} onChange={v => setAnswers(a => ({ ...a, [f.id]: v }))} />}
                       {f.help && <p className="text-xs text-stone-500 mt-1">{f.help}</p>}
                     </div>
                   ))}

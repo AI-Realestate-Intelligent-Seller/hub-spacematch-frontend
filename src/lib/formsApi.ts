@@ -26,12 +26,20 @@ export interface FormSubmission {
 const send = <T>(path: string, method: string, body: unknown) => api<T>(`/forms${path}`, { method, body: JSON.stringify(body) });
 const enc = encodeURIComponent;
 
+export type BuyerMode = "Residential" | "Commercial";
+export type BuyField = { id: string; label: string; options: string[]; single: boolean };
 export const formsApi = {
+  cashPages: () => api<{ items: { name: string; mine: boolean; path: string }[]; staff: boolean }>("/forms/cash-pages"),
   agents: () => api<{ items: { id: string; name: string }[] }>("/forms/agents"),
   share: (formId: string, input: { listingId?: string; agentId?: string }) => send<{ link: string; url: string }>(`/${enc(formId)}/share`, "POST", input),
   context: (formId: string, link: string) => api<{ address: string | null; agentName: string | null; answers?: Record<string, string> }>(`/forms/${enc(formId)}/context?link=${enc(link)}`),
-  submit: async (formId: string, input: { submissionId: string; link?: string; agent?: string; answers: Record<string, string>; website?: string }) => {
-    const result = await send<{ ok: true }>(`/${enc(formId)}/submissions`, "POST", input);
+  /** Open house sign-in: the event behind the host's QR / kiosk key. */
+  cashContext: (agent: string) =>
+    api<{ agentName: string; rosterEmail?: string; buyBoxes: Record<BuyerMode, BuyField[]> }>(`/forms/cash-buyer/context?agent=${enc(agent)}`),
+  signinContext: (key: string) =>
+    api<{ address: string | null; agentName: string | null; answers?: Record<string, string>; openHouse?: { date: string; start: string; end: string } }>(`/forms/open-house-signin/context?oh=${enc(key)}`),
+  submit: async (formId: string, input: { submissionId: string; link?: string; agent?: string; answers: Record<string, string>; website?: string; oh?: string; via?: "qr" | "kiosk" }) => {
+    const result = await send<{ ok: true; code?: string; firstName?: string | null; address?: string }>(`/${enc(formId)}/submissions`, "POST", input);
     notifyDataChanged();
     return result;
   },

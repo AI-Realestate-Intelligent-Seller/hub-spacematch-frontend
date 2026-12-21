@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AGENTS } from "@/lib/agents";
 import { Choice, Field } from "./NewRequestPage";
 import { VoiceFill, type VoiceResult } from "@/components/hub/VoiceFill";
+import { LeaseSampleCard } from "@/components/hub/CmaSamples";
 
 type Kind = "residential" | "commercial";
 
@@ -719,11 +720,13 @@ export function LeaseRequestPage() {
         </div>
         <p className="text-muted-foreground">
           {com
-            ? "For a storefront, office, industrial or other commercial space. We pull lease comps, compares $/SF and lease structure, and builds a branded rent analysis with a suggested asking rate."
-            : "For a house, condo or apartment for rent. We pull MLS rental comps, adjusts for size, parking, laundry and finishes, and builds a branded rent analysis with a suggested asking rent."}{" "}
+            ? "For a storefront, office, industrial or other commercial space. We pull lease comps, compare $/SF and lease structure, and build a branded rent analysis with a suggested asking rate."
+            : "For a house, condo or apartment for rent. We pull MLS rental comps, adjust for size, parking, laundry and finishes, and build a branded rent analysis with a suggested asking rent."}{" "}
           Only <strong>*</strong> fields are required.
         </p>
       </div>
+
+      {!editId && <LeaseSampleCard commercial={com} />}
 
       <div
         className="grid grid-cols-2 gap-3"

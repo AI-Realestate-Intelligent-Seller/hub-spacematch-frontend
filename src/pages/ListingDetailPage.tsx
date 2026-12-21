@@ -13,6 +13,7 @@ import { ListingAdOrder } from "../components/hub/AdOrder";
 import { PlanBuilder } from "./ListingPlanPage";
 import { listingPlanApi, planBuilding } from "@/lib/listingPlanApi";
 import { CmaListingButton } from "@/components/cma/CmaListingButton";
+import { ListingTeam, teamLine } from "@/components/hub/ListingTeam";
 import { EmptyState, LoadError, Skeleton } from "@/components/hub/FormState";
 import { Skeleton as Placeholder } from "@/components/ui/skeleton";
 import { api as backendApi } from "@/lib/api";
@@ -1017,7 +1018,7 @@ export function ListingDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl">{formatFreeAddress(l.address).split(",")[0]}</h1>
-          <p className="text-sm text-stone-500">{l.sellerName} · {l.agentName}{l.mlsNumber && ` · MLS ${l.mlsNumber}`}{l.price && ` · ${l.price}`}</p>
+          <p className="text-sm text-stone-500">{l.sellerName} · {teamLine(l.agentName, l.coAgents?.map(c => c.name))}{l.mlsNumber && ` · MLS ${l.mlsNumber}`}{l.price && ` · ${l.price}`}</p>
         </div>
         <div className="flex items-center gap-2">
           <StatusChip s={pendingStatus ?? l.status} />
@@ -1060,6 +1061,7 @@ export function ListingDetailPage() {
       {tab === "next" && <NextStepsEditor l={l} />}
       {tab === "ads" && <div className="space-y-4"><ListingAdOrder listingId={l._id} /><AgentAdCampaigns listingId={l._id} /></div>}
       {tab === "activity" && panel.data && <Activity l={l} events={panel.data.events} openHouse={panel.data.openHouse} />}
+      {tab === "details" && <ListingTeam key={`team:${l._id}:${l.agentEmail}:${(l.coAgents ?? []).map(c => c.email).join()}`} l={l} me={data.me} />}
       {tab === "details" && <Details key={l._id} l={l} />}
       </fieldset>
     </div>

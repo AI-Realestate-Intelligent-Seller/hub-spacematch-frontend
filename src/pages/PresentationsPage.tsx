@@ -1,4 +1,6 @@
-import { BookOpen, Download, Eye, Loader2, Presentation, Share2 } from "lucide-react";
+import { BookOpen, Download, Eye, Loader2, Presentation, Send, Share2 } from "lucide-react";
+import { SendDocsDialog, type SendKind } from "@/components/SendDocsDialog";
+import { docShareApi } from "@/lib/docShareApi";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
@@ -52,22 +54,26 @@ function PresentationEditor({ user, listing, focusGuide }: {
   const agent = (canPick && agentEmail !== defaultAgent.email ? agentByEmail(agentEmail) : defaultAgent) ?? defaultAgent;
   const canShare = typeof navigator !== "undefined" && "canShare" in navigator;
 
+  // Send to client: one /d/<token> link with the branded PDFs; the list below shows when they open it.
+  const [sendKind, setSendKind] = useState<SendKind | null>(null);
+  const [sendOpen, setSendOpen] = useState(false);
+  const sent = useApiData(agent ? `doc-shares:mine:${agent.email}` : null, () => docShareApi.mine(canPick ? agent?.email : undefined), { pollMs: 60_000 });
+
+  async function build(kind: DeckKind | GuideKind): Promise<{ pdf: Uint8Array; name: string }> {
+    if (kind === "buyer" || kind === "seller") {
+      const gi = { kind, edition, agent, client };
+      return { pdf: await buildGuide(gi), name: guideFileName(gi) };
+    }
+    const input = { kind, edition, agent, seller, address, date };
+    return { pdf: await buildDeck(input), name: deckFileName(input) };
+  }
+
   async function run(kind: DeckKind | GuideKind, mode: "download" | "preview" | "share") {
     if (!agent) { toast.error("Pick the agent first"); return; }
     setBusy(`${kind}:${mode}`);
     const preview = mode === "preview" ? window.open("", "_blank") : null;
     try {
-      let pdf: Uint8Array;
-      let name: string;
-      if (kind === "buyer" || kind === "seller") {
-        const gi = { kind, edition, agent, client };
-        pdf = await buildGuide(gi);
-        name = guideFileName(gi);
-      } else {
-        const input = { kind, edition, agent, seller, address, date };
-        pdf = await buildDeck(input);
-        name = deckFileName(input);
-      }
+      const { pdf, name } = await build(kind);
       const blob = new Blob([pdf as BlobPart], { type: "application/pdf" });
       if (mode === "share") {
         const file = new File([blob], name, { type: "application/pdf" });
@@ -97,6 +103,9 @@ function PresentationEditor({ user, listing, focusGuide }: {
       </button>
       <button type="button" disabled={!!busy || !agent} onClick={() => run(k, "preview")} aria-label="Preview" className="rounded-xl bg-[#F7F5F1] px-3 py-2.5 disabled:opacity-50">
         {busy === `${k}:preview` ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
+      </button>
+      <button type="button" disabled={!!busy || !agent} onClick={() => { setSendKind(k); setSendOpen(true); }} data-testid={`send-${k}`} title="Send to client: one link by text or email, and you see when they open it" className="inline-flex items-center gap-1.5 rounded-xl bg-[#86622A] px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+        <Send className="size-4" /> Send
       </button>
       {canShare && (
         <button type="button" disabled={!!busy || !agent} onClick={() => run(k, "share")} aria-label="Share" className="rounded-xl bg-[#F7F5F1] px-3 py-2.5 disabled:opacity-50">
@@ -169,7 +178,7 @@ function PresentationEditor({ user, listing, focusGuide }: {
           </div>
         ))}
       </section>
-      <p className="text-xs text-stone-500">How to use them: email the Pre-Listing Package 24–48 hours before you meet, present the Appointment Deck in person, and use the Full Master Deck when the seller didn't get the package first.</p>
+      <p className="text-xs text-stone-500">How to use them: email the Pre-Listing Package 24–48 hours before you meet, present the Appointment Deck in person, and use the Full Master Deck when the seller didn't get the package first. <b className="text-stone-700">Send</b> texts or emails your client one link to the branded PDFs (pick more than one to send them together), and you'll see below when they open it.</p>
 
       <section ref={guidesRef} id="guides" className="space-y-3 scroll-mt-20" data-testid="guides">
         <div>
@@ -193,6 +202,46 @@ function PresentationEditor({ user, listing, focusGuide }: {
         </div>
       </section>
 
+      {!!sent.data?.items.length && (
+        <section className="rounded-2xl bg-white p-4 ring-1 ring-[#ebe5da] md:p-5" data-testid="sent-list">
+          <h2 className="font-display text-xl">Sent to clients</h2>
+          <ul className="mt-2 divide-y divide-stone-100">
+            {sent.data.items.map(s => (
+              <li key={s.token} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-[15px]">
+                <div className="min-w-0">
+                  <b>{s.clientName || "Client"}</b> <span className="text-stone-600">· {s.titles.join(", ")}</span>
+                  <div className="text-[13px] text-stone-500">{s.channel === "text" ? "Texted" : s.channel === "email" ? "Emailed" : "Copied"} {ago(s.createdAt)} · <a href={`${s.path}?preview=1`} target="_blank" rel="noreferrer" className="underline underline-offset-2">open link</a></div>
+                </div>
+                <span className={`rounded-full px-2.5 py-1 text-[13px] font-semibold ${s.opens ? "bg-emerald-50 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>
+                  {s.opens ? `Opened ${s.opens}× · ${ago(s.lastOpenedAt ?? s.createdAt)}` : "Not opened yet"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-stone-500">Visits within 10 minutes count once. Your own look with “open link” isn’t counted.</p>
+        </section>
+      )}
+      {agent && sendKind && (
+        <SendDocsDialog
+          open={sendOpen}
+          onOpenChange={setSendOpen}
+          initialKind={sendKind}
+          agent={{ name: agent.name, email: agent.email, phone: agent.phone || TEAM_LINE }}
+          defaultName={sendKind === "buyer" || sendKind === "seller" ? client || seller : seller}
+          build={build}
+          onSent={() => void sent.reload()}
+        />
+      )}
     </div>
   );
+}
+
+function ago(iso: string) {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.round(h / 24);
+  return d < 30 ? `${d}d ago` : new Date(iso).toLocaleDateString();
 }

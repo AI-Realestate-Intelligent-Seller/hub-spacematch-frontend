@@ -22,6 +22,8 @@ export interface Listing {
   agentUserId?: string;
   agentEmail: string;
   agentName: string;
+  /** Co-listing agents: they see and work on the listing too. */
+  coAgents?: CoAgent[];
   sellerName: string;
   sellerEmail?: string;
   sellerPhone?: string;
@@ -49,11 +51,15 @@ export interface Listing {
   updatedAt: number;
 }
 
+export type CoAgent = { email: string; name: string };
+export type TeamChoice = { _id: string; name: string; email: string };
+
 export interface ListingSummary {
   _id: string;
   address: string;
   status: string;
   agentName: string;
+  coAgentNames?: string[];
   sellerName: string;
   photoUrl?: string;
   price?: string;
@@ -136,12 +142,15 @@ export interface PickedListing {
   status: string;
   agentName: string;
   agentEmail: string;
+  coAgentNames?: string[];
   sellerName: string;
   sellerEmail: string;
   sellerPhone: string;
   photoUrl: string;
   zillow: string;
   website: string;
+  /** Status of a CMA already under way on this listing (queued, approval, collecting, draft…), else null. */
+  cmaOpen?: string | null;
 }
 
 export interface ShowingInboxRow {
@@ -190,6 +199,7 @@ export interface NewListingInput {
   sellerEmail?: string | null;
   sellerPhone?: string | null;
   agentUserId?: string | null;
+  coAgentEmails?: string[];
 }
 
 export type ListingPatch = Partial<{
@@ -242,6 +252,8 @@ export const listingsApi = {
   deck: (id: string) => get<{ sellerName: string; address: string; agent: { email: string; name: string; phone: string; title: string } }>(`/listings/${enc(id)}/deck`),
   pick: () => get<{ items: PickedListing[] }>("/listings/pick"),
   agents: () => get<{ items: AgentOption[] }>("/listings/agents"),
+  teamChoices: () => get<{ items: TeamChoice[] }>("/listings/team-choices"),
+  setTeam: (id: string, body: { agentUserId?: string | null; coAgentEmails: string[] }) => send<Listing>("PUT", `/listings/${enc(id)}/team`, body),
 
   create: (input: NewListingInput) => send<Listing>("POST", "/listings", input),
   update: (id: string, patch: ListingPatch) => send<Listing>("PATCH", `/listings/${enc(id)}`, patch),

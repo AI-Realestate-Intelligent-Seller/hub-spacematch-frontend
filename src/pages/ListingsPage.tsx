@@ -8,6 +8,7 @@ import { check, digitsOnly, newListingSchema, orNull, priceToCents, typeName, ty
 import { apiErrorMessage, fieldErrors, type ListingSummary, listingsApi, useListingsData } from "@/lib/listingsApi";
 import { useSession } from "@/auth/session";
 import { LoadError, Skeleton } from "@/components/hub/FormState";
+import { CoAgentPicker, teamLine, useTeamChoices } from "@/components/hub/ListingTeam";
 
 export const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-[16px] outline-none focus:border-[#9C7434] focus:ring-2 focus:ring-[#9C7434]/20";
 export const errMsg = apiErrorMessage;
@@ -46,6 +47,11 @@ function NewListing({ staff, onClose }: { staff: boolean; onClose: () => void })
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [co, setCo] = useState<string[]>([]);
+  const choices = useTeamChoices();
+  const { user } = useSession();
+  // The listing agent can't also be a co-agent: "Me" when staff leave the agent blank (and for agents).
+  const primaryEmail = (f.agentUserId ? agents.data?.items.find(a => a._id === f.agentUserId)?.email : user?.email)?.toLowerCase();
   const live = (next: typeof f) => check(newListingSchema, next);
   const set = (k: keyof typeof f, filter: (v: string) => string = v => v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const next = { ...f, [k]: filter(e.target.value) };
@@ -76,7 +82,13 @@ function NewListing({ staff, onClose }: { staff: boolean; onClose: () => void })
         sellerEmail: orNull(f.sellerEmail),
         sellerPhone: orNull(f.sellerPhone),
         agentUserId: f.agentUserId || null,
+        coAgentEmails: co.filter(e => e !== primaryEmail),
       });
+      if (f.agentUserId && primaryEmail !== user?.email?.toLowerCase() && !co.includes(user?.email?.toLowerCase() ?? "")) {
+        toast.success("Listing created for the selected team.");
+        onClose();
+        return;
+      }
       toast.success("Listing created. Share the seller link next.");
       nav(`/listings/${l._id}`);
     } catch (err) {
@@ -118,6 +130,11 @@ function NewListing({ staff, onClose }: { staff: boolean; onClose: () => void })
             </label>
           )}
           {staff && agents.data === undefined && agents.error && <LoadError error={agents.error} onRetry={() => void agents.reload()} what="listing agents" />}
+          <div className="text-sm font-medium">
+            <div className="mb-1">Co-listing agents</div>
+            <CoAgentPicker value={co} onChange={setCo} exclude={primaryEmail} choices={choices.data?.items} />
+            <p className="mt-1 text-xs font-normal text-stone-500">Optional. They see this listing in their Hub and get the same tools: launch steps, seller page, showings, ads, CMA.</p>
+          </div>
         </div>
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-[#0A0A0A] py-3 font-semibold text-white disabled:opacity-60">{busy ? "Creating…" : "Create listing"}</button>
       </form>
@@ -190,7 +207,7 @@ function ListingCard({ l }: { l: ListingSummary }) {
           <div className="truncate font-semibold">{l.address.split(",")[0]}</div>
           <StatusChip s={l.status} />
         </div>
-        <div className="truncate text-xs text-stone-500">Seller: {l.sellerName} · Agent: {l.agentName}</div>
+        <div className="truncate text-xs text-stone-500">Seller: {l.sellerName} · Agent: {teamLine(l.agentName, l.coAgentNames)}</div>
         <div className="mt-2 flex items-center gap-2">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full bg-[#9C7434]" style={{ width: `${l.stepsTotal ? (l.stepsDone / l.stepsTotal) * 100 : 0}%` }} /></div>
           <span className="shrink-0 text-[11px] text-stone-500">{l.stepsDone} of {l.stepsTotal} steps done</span>
@@ -210,9 +227,7 @@ function ListingCard({ l }: { l: ListingSummary }) {
 
 export function ListingsPage() {
   const { user } = useSession();
-  const broker = user?.role === "broker";
-  const [selected, setSelected] = useState<"mine" | "all" | "team">("all");
-  const scope = broker && selected === "all" ? "mine" : selected;
+  const scope = "mine";
   const { data, error, reload } = useListingsData(`listings:list:${scope}`, () => listingsApi.list(scope), { pollMs: 60_000 });
   // Search lives in the URL (?q=) so Back from a listing keeps it.
   const [params, setParams] = useSearchParams();
@@ -226,14 +241,13 @@ export function ListingsPage() {
     return [...STATUS_ORDER.filter(st => m.has(st)).map(st => [st, m.get(st)!] as const), ...[...m].filter(([st]) => !STATUS_ORDER.includes(st))];
   }, [rows]);
   const byStatus = useMemo(() => rows.filter(l => !status || l.status === status), [rows, status]);
-  const found = useMemo(() => searchItems(q, byStatus, l => [l.address, l.sellerName, l.agentName, l.mlsNumber, l.price, l.status]), [q, byStatus]);
+  const found = useMemo(() => searchItems(q, byStatus, l => [l.address, l.sellerName, l.agentName, ...(l.coAgentNames ?? []), l.mlsNumber, l.price, l.status]), [q, byStatus]);
   const keyterms = useMemo(() => listingKeyterms(rows), [rows]);
   const filtering = found.mode !== "none" || !!status;
   const shown = found.rows;
   const [open, setOpen] = useState(false);
   const [showUnmatched, setShowUnmatched] = useState(false);
   const staff = data?.me.staff ?? (user?.role === "admin" || user?.role === "ops");
-  const changeScope = (s: "mine" | "all" | "team") => { setSelected(s); setStatus(""); };
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -244,25 +258,6 @@ export function ListingsPage() {
         </div>
         <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white"><Plus className="size-4" /> New listing</button>
       </div>
-
-      {broker && (
-        <div role="tablist" aria-label="Listing ownership" className="mt-4 inline-flex rounded-full bg-stone-100 p-1 text-sm">
-          {(["mine", "team"] as const).map(s => (
-            <button key={s} type="button" role="tab" aria-selected={scope === s} onClick={() => changeScope(s)}
-              className={`rounded-full px-5 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>
-              {s === "mine" ? "Mine" : "Team"}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {staff && (
-        <div className="mt-4 inline-flex rounded-full bg-stone-100 p-1 text-sm">
-          {(["all", "mine"] as const).map(s => (
-            <button key={s} onClick={() => changeScope(s)} className={`rounded-full px-4 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{s === "all" ? "Whole team" : "Mine"}</button>
-          ))}
-        </div>
-      )}
 
       {rows.length > 0 && (
         <div className="sticky z-30 -mx-1 mt-4 bg-background px-1 pb-2 pt-2" style={{ top: "calc(4rem + env(safe-area-inset-top))" }}>
@@ -286,8 +281,6 @@ export function ListingsPage() {
         </div>
       ) : data === undefined ? (
         <ListingCardsSkeleton />
-      ) : scope === "team" && rows.length === 0 ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-center text-sm text-stone-600 ring-1 ring-black/5">Your team has no listings yet.</p>
       ) : rows.length === 0 ? (
         <div className="mt-8 rounded-3xl border-2 border-dashed border-stone-200 p-10 text-center">
           <Building2 className="mx-auto size-10 text-[#9C7434]" />

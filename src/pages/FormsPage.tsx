@@ -43,6 +43,10 @@ function ShareDialog({ form, initialListing, onClose }: { form: FormDef; initial
     setBusy(true);
     try {
       const { link } = await formsApi.share(form.id, { listingId: listingId || undefined, agentId: agentId || undefined });
+      if (form.id === "cash-buyer") {
+        setUrl(new URL(link, window.location.origin).toString());
+        return;
+      }
       const next = new URL(`/f/${form.id}`, window.location.origin);
       next.searchParams.set("link", link);
       setUrl(next.toString());

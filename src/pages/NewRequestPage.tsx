@@ -42,6 +42,8 @@ import {
   type PickedListing,
 } from "@/components/hub/ListingPicker";
 import { VoiceFill, type VoiceResult } from "@/components/hub/VoiceFill";
+import { ReportPicker, ReportStylePicker, SampleHint, sampleFor } from "@/components/hub/CmaSamples";
+import { ShareWithPicker } from "@/components/cma/CmaShare";
 import { cmaBuilderApi } from "@/lib/cmaBuilderApi";
 import { buildCmaRequest } from "@/lib/cmaFromRequest";
 
@@ -323,6 +325,10 @@ export function NewRequestPage() {
     mlsNumber: string;
   } | null>(null);
   const [investorOn, setInvestorOn] = useState(false);
+  // Full presentation or Numbers only (seller and buyer CMAs); sent to the CMA Builder with the request.
+  const [reportStyle, setReportStyle] = useState("Full presentation");
+  // Agents who may view this CMA (view only); shared right after the request starts.
+  const [shareWith, setShareWith] = useState<string[]>([]);
   const [investor, setInvestor] = useState<InvestorState>({});
 
   const set = (k: keyof FormState) => (v: string) =>
@@ -400,6 +406,7 @@ export function NewRequestPage() {
   // "Use one of your listings" → address, seller and price filled in.
   const fromListing = (l: PickedListing) => {
     setListing({ id: l._id, address: l.address, mlsNumber: l.mlsNumber });
+    setShareWith([]);
     const agent = AGENTS.find(
       x => x.email.toLowerCase() === l.agentEmail.toLowerCase(),
     );
@@ -747,13 +754,25 @@ export function NewRequestPage() {
         );
         return;
       }
+      const buyer = kind === "residential" && clean.purpose === "Buyer offer support";
       const started = await cmaBuilderApi.request(listing.id, {
         ...defaults.params,
         provider: provider.id,
         propertyTypes: [subject.propertyType],
         instructions,
         subject,
+        // Seller listing report or buyer offer review; Numbers only leaves out the agent and marketing chapters.
+        reportType: buyer ? "buyer" : "seller",
+        reportStyle: kind === "residential" && reportStyle === "Numbers only" ? "numbers" : "full",
+        ...(buyer && clean.clientName ? { buyerName: clean.clientName } : {}),
       });
+      if (shareWith.length) {
+        // The CMA has started even if sharing fails; the agent can share again from the CMA Builder.
+        await cmaBuilderApi.share(listing.id, shareWith).then(
+          res => res.added.length && toast.success(`Shared with ${res.added.join(", ")} (view only).`),
+          () => toast.error("The CMA started, but sharing didn't go through. Use Share in the CMA Builder."),
+        );
+      }
       if (started.status === "approval") {
         toast.info(started.statusNote ?? "Over the monthly CMA limit: sent to an admin for approval.");
       } else {
@@ -830,7 +849,41 @@ export function NewRequestPage() {
         </p>
       </div>
 
-      <div
+      {!editId && (
+        <ReportPicker
+          selected={sampleFor(kind, form.purpose)}
+          onPick={id => {
+            if (id === "lease") {
+              navigate("/lease");
+              return;
+            }
+            if (id === "commercial") {
+              switchKind("commercial");
+              return;
+            }
+            if (kind === "commercial") switchKind("residential");
+            setForm(f => ({
+              ...f,
+              purpose:
+                id === "buyer"
+                  ? "Buyer offer support"
+                  : f.purpose === "Buyer offer support" || !PURPOSES.includes(f.purpose)
+                    ? PURPOSES[0]
+                    : f.purpose,
+            }));
+          }}
+        />
+      )}
+
+      {!editId && kind === "residential" && (
+        <ReportStylePicker
+          base={form.purpose === "Buyer offer support" ? "buyer" : "seller"}
+          value={reportStyle}
+          onChange={setReportStyle}
+        />
+      )}
+
+      {editId && <div
         className="grid grid-cols-2 gap-3"
         role="radiogroup"
         aria-label="Property kind"
@@ -871,7 +924,7 @@ export function NewRequestPage() {
             <div className="text-xs text-muted-foreground">{sub}</div>
           </button>
         ))}
-      </div>
+      </div>}
 
       <VoiceFill
         kind={kind}
@@ -928,8 +981,12 @@ export function NewRequestPage() {
             <ListingPicker
               className="sm:col-span-6"
               onPick={fromListing}
+              hideCmaOpen
               hint="Fills in the seller, address and list price from the listing. You can still change anything."
             />
+          )}
+          {!editId && listing && (
+            <ShareWithPicker key={listing.id} className="sm:col-span-6" listingId={listing.id} value={shareWith} onChange={setShareWith} />
           )}
           <Field label="Client name *" className="sm:col-span-2">
             <Input
@@ -1011,6 +1068,7 @@ export function NewRequestPage() {
               onChange={set("purpose")}
               options={kind === "commercial" ? COMMERCIAL_PURPOSES : PURPOSES}
             />
+            {!editId && <SampleHint id={sampleFor(kind, form.purpose, reportStyle)} />}
           </Field>
         </CardContent>
       </Card>

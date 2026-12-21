@@ -31,6 +31,7 @@ export const AREAS: Area[] = [
       { to: "/inbox", label: "Inbox", purpose: "Forms your clients sent back. Call new ones within the hour." },
       { to: "/commission-rentals", label: "100% rentals", purpose: "Chicago rental buildings that pay you a full month's rent or more, plus a list of the ones that don't pay. The stamp means the office confirmed it." },
       { to: "/emails", label: "Emails", purpose: "Ready-to-send emails for every client group, plus rent-vs-own and move-up emails with their numbers." },
+      { to: "/cash-buyers", label: "Cash buyer page", purpose: "Share your investor page and QR code." },
       { to: "/forms", label: "Send a form", purpose: "Text or email a client a form: seller intake, showing request, offer and more." },
       { to: "/appointments", label: "Appointments", purpose: "Appointments the team booked for you. Accept them and log how they went." },
       { to: "/resources", label: "Vendors", purpose: "Lenders, inspectors, contractors and movers to refer your clients to." },

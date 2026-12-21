@@ -2,6 +2,7 @@ import {
   Check,
   DollarSign,
   Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   Loader2,
@@ -283,6 +284,40 @@ function ListingRequestCard({ request, canDecide }: { request: ListingCmaRequest
   );
 }
 
+/** CMAs other agents shared with me (view only). Hidden when there are none. */
+function SharedWithMe() {
+  const { data } = useApiData("cma:shared", cmaBuilderApi.sharedWithMe, { pollMs: 60_000 });
+  if (!data?.items.length) return null;
+  return (
+    <section className="space-y-3" aria-labelledby="shared-h" data-testid="shared-with-me">
+      <div>
+        <h2 id="shared-h" className="flex items-center gap-2 text-xl font-bold"><Eye className="size-5 text-primary" /> Shared with me</h2>
+        <p className="text-sm text-muted-foreground">CMAs other agents let you view. View only.</p>
+      </div>
+      {data.items.map(item => (
+        <Card key={item.listingId} data-testid="shared-row">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{item.address}</span>
+                {item.status && <StatusPill status={item.status} />}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {item.agentName}'s listing · shared by {item.sharedByName} on {dateTime(item.sharedAt)}
+                {item.estimatedValue != null && <> · value <strong className="text-foreground">${Math.round(item.estimatedValue).toLocaleString("en-US")}</strong></>}
+              </p>
+              {!item.ready && <p className="text-sm text-muted-foreground">Still being built. You can open it once it's ready for review.</p>}
+            </div>
+            <Button size="sm" variant={item.ready ? "default" : "outline"} asChild>
+              <Link to={`/requests/shared/${item.listingId}`}><Eye className="size-4" /> View CMA</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ))}
+    </section>
+  );
+}
+
 export function RequestsPage() {
   const { data: rows, error, reload } = useApiData("cma:list", () => cmaApi.list(), { pollMs: 60_000 });
   const builder = useApiData("cma:builder-requests", cmaBuilderApi.requests, { pollMs: 5000 });
@@ -503,6 +538,7 @@ export function RequestsPage() {
           })}
         </div>
       )}
+      <SharedWithMe />
       <ListPriceDialog
         target={priceTarget}
         onClose={() => setPriceTarget(null)}

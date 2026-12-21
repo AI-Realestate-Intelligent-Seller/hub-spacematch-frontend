@@ -36,7 +36,25 @@ export interface OpenHouseSlot {
   createdByEmail: string;
   mine: boolean;
   canEdit: boolean;
+  /** The host, whoever added it, the listing team or the office: can run guest sign-in. */
+  canSignin?: boolean;
 }
+
+export interface SigninGuest {
+  _id: string;
+  at: string | number;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  code?: string | null;
+  via: "qr" | "kiosk";
+  withAgent?: string | null;
+}
+
+export type SigninBoard =
+  | { allowed: false; slot: SigninSlot }
+  | { allowed: true; slot: SigninSlot; key: string | null; guests: SigninGuest[] };
+type SigninSlot = { _id: string; address: string; date: string; start: string; end: string; hostName?: string | null; listingAgent: string };
 
 export interface OpenHousesData {
   me: string;
@@ -61,6 +79,8 @@ export const openHousesApi = {
     apiSend<OpenHouseSlot>("POST", "/open-houses", input),
   claim: (id: string, claim: boolean) => apiSend<OpenHouseSlot>("PUT", `/open-houses/${enc(id)}/host`, { claim }),
   remove: (id: string) => apiSend<{ ok: true }>("DELETE", `/open-houses/${enc(id)}`),
+  signinBoard: (id: string) => apiGet<SigninBoard>(`/open-houses/${enc(id)}/signin`),
+  startSignin: (id: string) => apiSend<SigninBoard>("POST", `/open-houses/${enc(id)}/signin`),
 };
 
 // ---------- Settings, Google reviews, market update kit ----------

@@ -66,6 +66,7 @@ export const CATALOG: CatalogGroup[] = [
     blurb: "Reach people, send forms, find a vendor",
     tools: [
       { to: "/inbox", name: "Inbox", what: "Forms and leads that came back to you", icon: Inbox, keys: "replies leads new" },
+      { to: "/cash-buyers", name: "Cash buyer page", what: "Share your residential and commercial investor lists", icon: Building2, keys: "cash buyers buy box wholesale investors deals QR" },
       { to: "/forms", name: "Send a form", what: "Text or email a client a form: intake, showing, offer", icon: ClipboardList, keys: "intake questionnaire link qr" },
       { to: "/appointments", name: "Appointments", what: "Meetings the team booked for you", icon: CalendarCheck, keys: "meeting booked calendar" },
       { to: "/emails", name: "Emails", what: "Ready-to-send emails for every client group", icon: MailOpen, keys: "email templates just listed just sold rent vs own move up" },

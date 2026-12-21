@@ -66,7 +66,14 @@ export type Comparable = {
   photoUrl?: string | null;
   listingDetails?: { site: PortalSite; url: string; fetchedAt: string; description?: string; features: string[]; daysOnMarket?: number } | null;
 };
+/** Seller listing report or buyer offer review; Full presentation or Numbers only. Missing = seller / full. */
+export type ReportType = "seller" | "buyer";
+export type ReportStyle = "full" | "numbers";
+
 export type ReportContent = {
+  reportType?: ReportType;
+  reportStyle?: ReportStyle;
+  buyerName?: string | null;
   agentIntroduction?: string | null;
   agentServiceNote?: string | null;
   agentOfficeAddress?: string | null;
@@ -179,6 +186,32 @@ const reportFile = (path: string, format: ReportFormat) =>
     return { status: "file", file: await response.blob(), filename };
   });
 
+/** View-only sharing of a listing's CMA with other agents. */
+export type CmaViewer = { email: string; name: string; sharedByName: string; at: string };
+export type CmaShares = { viewers: CmaViewer[]; options: { email: string; name: string }[]; max: number };
+export type SharedCmaItem = {
+  listingId: string; address: string; agentName: string; sharedByName: string; sharedAt: string;
+  status: ReportStatus | null; version: number | null; ready: boolean; estimatedValue: number | null;
+};
+export type SharedCma = {
+  listingId: string; address: string; agentName: string; sharedByName: string; sharedAt: string; status: ReportStatus | null;
+  report: null | {
+    id: string; version: number; status: ReportStatus; draft: boolean; publishedAt: string | null; reportType: ReportType;
+    estimatedValue: number | null; range: { low: number; high: number } | null; recommendedListPrice: number | null; askingPrice: number | null; soldCount: number;
+    subject: { address: string; propertyType: string; beds: number | null; baths: number | null; sqft: number | null; yearBuilt: number | null };
+    comparables: { id: string; address: string; status: string; soldPrice: number | null; soldDate: string | null; listPrice: number | null; beds: number | null; baths: number | null; sqft: number | null; distanceMi: number | null; daysOnMarket: number | null }[];
+  };
+};
+
+/** The seller's private report link (/report/<token>), with how often it was opened. */
+export type ReportLink = { token: string; path: string; opens: number; firstOpenedAt: string | null; lastOpenedAt: string | null; createdAt: string };
+export type ReportLinkState = { link: ReportLink | null; published: boolean };
+export type PublicReport = {
+  sellerFirst: string; street: string; cityLine: string; publishedAt: string | null; version: number;
+  estimatedValue: number | null; range: { low: number; high: number } | null; recommendedListPrice: number | null; soldCount: number;
+  agent: { name: string; title: string | null; phone: string | null; email: string };
+};
+
 export const cmaBuilderApi = {
   requests: () => api<ListingCmaRequest[]>("/cma-reports"),
   defaults: (listingId: string) => api<Defaults>(`/listings/${enc(listingId)}/cma/defaults`),
@@ -187,7 +220,16 @@ export const cmaBuilderApi = {
   history: (listingId: string) => api<History>(`/listings/${enc(listingId)}/cma/history?limit=50`),
   marketingFacts: (listingId: string) => api<MarketingFacts>(`/listings/${enc(listingId)}/cma/facts`),
   context: (listingId: string) => api<MarketingContext>(`/listings/${enc(listingId)}/cma/context`),
-  request: (listingId: string, body: { subject: Subject; portalLinks?: PortalLinks } & SearchParams) => send<{ id: string; version: number; status: ReportStatus; statusNote?: string }>("POST", `/listings/${enc(listingId)}/cma/request`, body),
+  request: (listingId: string, body: { subject: Subject; portalLinks?: PortalLinks; reportType?: ReportType; reportStyle?: ReportStyle; buyerName?: string } & SearchParams) => send<{ id: string; version: number; status: ReportStatus; statusNote?: string }>("POST", `/listings/${enc(listingId)}/cma/request`, body),
+
+  shares: (listingId: string) => api<CmaShares>(`/listings/${enc(listingId)}/cma/shares`),
+  share: (listingId: string, emails: string[]) => send<{ added: string[]; skipped: string[] }>("POST", `/listings/${enc(listingId)}/cma/shares`, { emails }),
+  unshare: (listingId: string, email: string) => send<{ removed: boolean }>("DELETE", `/listings/${enc(listingId)}/cma/shares/${enc(email)}`),
+  sharedWithMe: () => api<{ items: SharedCmaItem[] }>("/cma-reports/shared"),
+  shared: (listingId: string) => api<SharedCma>(`/cma-reports/shared/${enc(listingId)}`),
+  sharedPreview: (listingId: string, signal: AbortSignal) => api<{ html: string }>(`/cma-reports/shared/${enc(listingId)}/preview?format=json`, { signal }),
+  sharedPdf: (listingId: string, format: ReportFormat = "pdf", download = false) =>
+    reportFile(`/cma-reports/shared/${enc(listingId)}/pdf?format=${format}&download=${download ? 1 : 0}`, format),
 
   get: (id: string) => api<Report>(`/cma-reports/${enc(id)}`),
   update: (id: string, patch: { subject?: Partial<Subject>; researchApprovals?: string[]; content?: ReportContent; override?: { value: number; reason: string } | null; settings?: { sizeAdjustmentFactor: number } }) => send<Report>("PATCH", `/cma-reports/${enc(id)}`, patch),
@@ -221,6 +263,13 @@ export const cmaBuilderApi = {
     api<{ html: string }>(`/cma-reports/${enc(id)}/preview?audience=seller&format=json`, { signal }),
   pdf: (id: string, format: ReportFormat = "pdf", download = false) =>
     reportFile(`/cma-reports/${enc(id)}/pdf?format=${format}&download=${download ? 1 : 0}`, format),
+  reportLink: (listingId: string) => api<ReportLinkState>(`/listings/${enc(listingId)}/cma/report-link`),
+  createReportLink: (listingId: string) => send<ReportLinkState>("POST", `/listings/${enc(listingId)}/cma/report-link`),
+  publicReport: (token: string) => api<PublicReport>(`/public/report/${enc(token)}`),
+  publicReportHtml: (token: string, signal?: AbortSignal) => api<{ html: string }>(`/public/report/${enc(token)}/html?format=json`, { signal }),
+  publicReportPdf: (token: string, format: ReportFormat = "pdf", download = false) =>
+    reportFile(`/public/report/${enc(token)}/pdf?format=${format}&download=${download ? 1 : 0}`, format),
+  reportOpened: (token: string) => api<{ ok: true }>(`/public/report/${enc(token)}/open`, { method: "POST" }),
   seller: (token: string) => api<SellerCma>(`/portal/${enc(token)}/cma`),
   sellerPdf: (token: string, format: ReportFormat = "pdf", download = false) =>
     reportFile(`/portal/${enc(token)}/cma/pdf?format=${format}&download=${download ? 1 : 0}`, format),

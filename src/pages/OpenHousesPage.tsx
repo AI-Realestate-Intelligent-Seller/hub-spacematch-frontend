@@ -96,7 +96,6 @@ export function OpenHousesPage() {
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btnGold} onClick={() => setOpen(v => !v)} data-testid="oh-add-toggle"><CalendarPlus className="size-[18px]" /> Add an open house</button>
         <button type="button" className={onlyMine ? btnDark : btnLight} onClick={() => setOnlyMine(v => !v)} data-testid="oh-mine">{onlyMine ? "Showing mine" : "Only mine"}</button>
-        <LinkBtn to="/forms?open=open-house-signin" light icon={QrCode}>Sign-in QR</LinkBtn>
       </div>
 
       {open && (
@@ -174,6 +173,9 @@ export function OpenHousesPage() {
                   )}
                   {s.hostEmail && (s.mine || d.isStaff) && (
                     <button type="button" disabled={busy === s._id} className={`${btnLight} disabled:opacity-60`} onClick={() => run(s._id, () => openHousesApi.claim(s._id, false), "Slot is open again")} data-testid="oh-unclaim"><UserMinus className="size-[18px]" /> Give it up</button>
+                  )}
+                  {s.canSignin && (
+                    <LinkBtn to={`/open-houses/${s._id}/signin`} icon={QrCode}>Guest sign-in</LinkBtn>
                   )}
                   {s.canEdit && (
                     <button type="button" disabled={busy === s._id} className={`${btnLight} disabled:opacity-60`} onClick={() => { if (confirm("Remove this open house?")) run(s._id, () => openHousesApi.remove(s._id), "Open house removed"); }} data-testid="oh-remove"><Trash2 className="size-[18px]" /> Remove</button>

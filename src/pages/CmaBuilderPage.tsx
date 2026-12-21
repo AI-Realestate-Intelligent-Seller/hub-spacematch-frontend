@@ -13,6 +13,7 @@ import { OnlineDataTab } from "@/components/cma/builder/OnlineDataTab";
 import { OverviewTab } from "@/components/cma/builder/OverviewTab";
 import { ReportTab, useReportDraft } from "@/components/cma/builder/ReportTab";
 import { AgentPropertyResearch } from "@/components/cma/PropertyResearch";
+import { CmaShareButton } from "@/components/cma/CmaShare";
 import { btnGhost, btnPrimary, ProgressStepper, StatusPill } from "@/components/cma/shared";
 import { LoadError } from "@/components/hub/FormState";
 import { Skeleton as Placeholder } from "@/components/ui/skeleton";
@@ -204,7 +205,10 @@ export function CmaBuilderPage() {
             {r.comparables.some(c => c.isFixture) && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">Contains test data</span>}
           </p>
         </div>
-        <Actions r={r} onRevised={draftId => { setRevisedId(draftId); void reload(); }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <CmaShareButton listingId={id} />
+          <Actions r={r} onRevised={draftId => { setRevisedId(draftId); void reload(); }} />
+        </div>
       </header>
       <p className="rounded-xl bg-[#F7F5F1] px-3 py-2 text-xs text-stone-600 ring-1 ring-[#D9BC8C]/40">An agent-reviewed comparative market analysis, not an appraisal. Values come only from the comparables shown here.</p>
       <Builder key={r.id} r={r} initialTab={r.id === revisedId ? "comparables" : "overview"} reload={() => void reload()} />
