@@ -19,7 +19,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/contexts/ThemeContext";
 import { AppConnectionsCard } from "@/components/settings/AppConnectionsCard";
-import { ConnectorsCard } from "@/components/settings/ConnectorsCard";
 import { NotificationsCard } from "@/components/settings/NotificationsCard";
 import { InstallCard } from "@/components/hub/InstallCard";
 import { ProfileCard } from "@/components/settings/ProfileCard";
@@ -168,7 +167,6 @@ export function SettingsPage() {
 
       {user?.role === "admin" && <div id="team" className="settings-section"><TeamManagementCard /></div>}
       {user?.role === "admin" && <div id="drive" className="settings-section"><DriveOwnerCard /></div>}
-      {user?.role === "admin" && <div className="settings-section"><ConnectorsCard /></div>}
 
       <div id="payments" className="settings-section"><StripeCard /></div>
 

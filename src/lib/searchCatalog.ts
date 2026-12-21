@@ -57,7 +57,7 @@ const SETTINGS: SearchPlace[] = [
   { kind: "Settings", title: "My voice", sub: "Record your voice for the assistant and videos", to: "/settings#voice", keys: "voice clone recording audio speak" },
   { kind: "Settings", title: "Team", sub: "Invite people and manage roles", to: "/settings#team", keys: "invite team roles members add user", access: "admin" },
   { kind: "Settings", title: "Team Google Drive", sub: "The office Drive the Hub saves into", to: "/settings#drive", keys: "drive google team folder", access: "admin" },
-  { kind: "Settings", title: "Connectors", sub: "Connect your GitHub account", to: "/settings#connectors", keys: "connectors connector github git repositories repos code oauth", access: "admin" },
+  { kind: "Settings", title: "GitHub", sub: "Connect your GitHub account for Kohda and the Coding desk", to: "/settings?app=github", keys: "github git repositories repos code connectors connect", access: "admin" },
   { kind: "Settings", title: "Card payments (Stripe)", sub: "Accept card payments in the Hub", to: "/settings#payments", keys: "stripe card payments billing pay", access: "admin" },
   { kind: "Settings", title: "Appearance", sub: "Light or dark mode", to: "/settings#appearance", keys: "theme dark mode light mode appearance colors" },
   { kind: "Settings", title: "Change password", sub: "Account · update your password", to: "/settings#account", keys: "password change reset login security account" },

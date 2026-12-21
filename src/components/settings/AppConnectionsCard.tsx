@@ -2,6 +2,7 @@ import { ExternalLink, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { useCurrentUser } from "@/auth/session";
 import { useApiData, apiErrorMessage } from "@/lib/apiData";
 import { driveApi } from "@/lib/driveApi";
 import { PROFILE_APPS, appSlug, profileAppPath, toolHref } from "@/lib/hub";
@@ -12,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { CalendarConnectionRow } from "./CalendarConnectionRow";
 import { DotloopConnectionRow } from "./DotloopConnectionRow";
 import { FubConnectionRow } from "./FubConnectionRow";
+import { GithubConnectionRow } from "./GithubConnectionRow";
 
 const driveName = "Google Drive";
 const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-[#795a25] underline";
@@ -22,6 +24,7 @@ export function AppConnectionsCard() {
   const selected = params.get("app");
   const section = useRef<HTMLDivElement>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
+  const user = useCurrentUser();
   const setup = useToolSetup();
   const drive = useApiData("drive:personal", driveApi.personalStatus);
   const [saving, setSaving] = useState<string | null>(null);
@@ -104,6 +107,12 @@ export function AppConnectionsCard() {
           register={node => { if (node) rows.current.set("google-calendar", node); else rows.current.delete("google-calendar"); }}
           linkClass={linkClass}
         />
+        {user?.role === "admin" && (
+          <GithubConnectionRow
+            register={node => { if (node) rows.current.set("github", node); else rows.current.delete("github"); }}
+            linkClass={linkClass}
+          />
+        )}
       </CardContent>
     </Card>
   );

@@ -1,4 +1,4 @@
-// The signed-in admin's own GitHub connection (backend/src/modules/github): Settings › Connectors. One per admin.
+// The signed-in admin's own GitHub connection (backend/src/modules/github): Settings › App connections › GitHub. One per admin.
 import { apiGet, apiSend, useApiData } from "./apiData";
 
 export type GithubConnection = {
@@ -18,7 +18,7 @@ export type GithubReach = { organizations: string[]; repositories: GithubRepo[];
 
 export const githubApi = {
   status: () => apiGet<GithubStatus>("/github"),
-  /** GitHub's approval page; the browser goes there and comes back to Settings › Connectors. */
+  /** GitHub's approval page; the browser goes there and comes back to Settings › App connections. */
   connectUrl: () => apiGet<{ url: string }>("/github/connect").then(r => r.url),
   reach: () => apiGet<GithubReach>("/github/reach"),
   disconnect: () => apiSend<GithubStatus>("DELETE", "/github"),
