@@ -44,6 +44,7 @@ import {
   Target,
   Users,
   UsersRound,
+  MapPinned,
 } from "lucide-react";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -69,6 +70,7 @@ export const CATALOG: CatalogGroup[] = [
       { to: "/appointments", name: "Appointments", what: "Meetings the team booked for you", icon: CalendarCheck, keys: "meeting booked calendar" },
       { to: "/emails", name: "Emails", what: "Ready-to-send emails for every client group", icon: MailOpen, keys: "email templates just listed just sold rent vs own move up" },
       { to: "/resources", name: "Vendors", what: "Lenders, attorneys, inspectors, contractors, movers", icon: Users, keys: "lender attorney inspector contractor mover stager" },
+      { to: "/grid-map", name: "Chicago grid map", what: "Any address on the city grid: 2400 N = Fullerton, neighborhood, nearest L", icon: MapPinned, keys: "map grid address chicago neighborhood street block mile north south east west l train cta poster where is" },
       { to: "/commission-rentals", name: "100% rentals", what: "Buildings that pay a full month's rent or more", icon: Building2, keys: "rental apartment commission pays renter" },
     ],
   },
@@ -98,6 +100,7 @@ export const CATALOG: CatalogGroup[] = [
       { to: "/my-videos", name: "My videos", what: "Upload raw clips and get edited videos back", icon: Camera, keys: "upload video clips" },
       { to: "/broll", name: "B-Roll clips", what: "Branded clips with your name bar", icon: Film, keys: "broll b-roll clips footage" },
       { to: "/why", name: "Why SpaceMatch link", what: "Your pitch page. See when they open it", icon: Link2, keys: "pitch link meet me page" },
+      { to: "/my-page", name: "My page (link in bio)", what: "Your own page for your Instagram bio, texts and emails", icon: Link2, keys: "link in bio instagram bio my page meet me website landing page profile page agent page why spacematch qr" },
       { to: "/signature", name: "Email signature", what: "Your signature with photo, cell and social links", icon: PenLine, keys: "signature gmail" },
       { to: "/reviews", name: "Google reviews", what: "Send clients your review link and see who left one", icon: Star, keys: "google review reviews testimonial" },
       { to: "/card", name: "My business card", what: "Digital card with QR code. Clients save your contact in one tap", icon: CreditCard, keys: "business card vcard qr contact" },
@@ -219,7 +222,13 @@ export const MOMENTS: Moment[] = [
     groups: [
       {
         steps: [
-          { text: "Call now. Use the speed-to-lead script.", buttons: [{ label: "Open script", to: "/playbooks/speed-to-lead", icon: BookOpen }] },
+          {
+            text: "Call now. Use the appointment-setting call script to book the in-person meeting.",
+            buttons: [
+              { label: "Call script", to: "/templates?tab=scripts&q=appointment-setting", icon: BookOpen },
+              { label: "Speed-to-lead rules", to: "/playbooks/speed-to-lead", icon: BookOpen, light: true },
+            ],
+          },
           { text: "No answer? Text them right away.", buttons: [{ label: "Copy text", copy: "text-back", icon: MessageCircle }] },
           { text: "Send your Why SpaceMatch link. You'll see when they open it.", buttons: [{ label: "Send link", to: "/why", icon: Link2 }] },
           {
@@ -408,7 +417,13 @@ export const MOMENTS: Moment[] = [
               { label: "B-Roll", to: "/broll", icon: Film, light: true },
             ],
           },
-          { text: "Send your Why SpaceMatch link to people who are still deciding.", buttons: [{ label: "Send link", to: "/why", icon: Link2 }] },
+          {
+            text: "Put your own page in your Instagram bio. Send a personal tracked link to people who are still deciding.",
+            buttons: [
+              { label: "My page (link in bio)", to: "/my-page", icon: Link2 },
+              { label: "Send tracked link", to: "/why", icon: Link2, light: true },
+            ],
+          },
           {
             text: "Look the part: your business card, email signature and the Just Listed / Just Sold neighbor emails.",
             buttons: [

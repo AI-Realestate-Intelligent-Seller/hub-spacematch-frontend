@@ -1,9 +1,11 @@
-import { AlertCircle, Building2, ChevronRight, Eye, MessageSquareWarning, Plus, X } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { AlertCircle, Building2, ChevronRight, Eye, MessageSquareWarning, Plus, Search, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { ListingSearchBar } from "@/components/hub/ListingSearch";
+import { listingKeyterms, searchItems } from "@/lib/listingSearch";
 import { toast } from "sonner";
 import { check, digitsOnly, newListingSchema, orNull, priceToCents, typeName, typePhone, typePrice } from "@/lib/listingForms";
-import { apiErrorMessage, fieldErrors, listingsApi, useListingsData } from "@/lib/listingsApi";
+import { apiErrorMessage, fieldErrors, type ListingSummary, listingsApi, useListingsData } from "@/lib/listingsApi";
 import { useSession } from "@/auth/session";
 import { LoadError, Skeleton } from "@/components/hub/FormState";
 
@@ -27,24 +29,14 @@ export const ago = (t?: number) => {
 };
 
 const statusTone: Record<string, string> = {
-  Preparing: "bg-stone-100 text-stone-700",
+  Preparing: "bg-indigo-100 text-indigo-800",
   "Coming soon": "bg-amber-100 text-amber-800",
   Active: "bg-emerald-100 text-emerald-800",
   "Under contract": "bg-sky-100 text-sky-800",
   Closed: "bg-[#0A0A0A] text-[#D9BC8C]",
-  Withdrawn: "bg-stone-200 text-stone-500",
+  Withdrawn: "bg-stone-200 text-stone-600",
 };
-// "Under contract" is the Hub's pending status (Zillow PENDING maps to it).
-// selected: light tone of the status color, shown when the tab is selected.
-const statusTabs: { label: string; status: string | null; selected: string }[] = [
-  { label: "ALL", status: null, selected: "bg-[#0A0A0A] text-white" },
-  { label: "ACTIVE", status: "Active", selected: "bg-emerald-100 text-emerald-800" },
-  { label: "PENDING", status: "Under contract", selected: "bg-sky-100 text-sky-800" },
-  { label: "PREPARING", status: "Preparing", selected: "bg-stone-200 text-stone-800 ring-1 ring-stone-400" },
-  { label: "COMING SOON", status: "Coming soon", selected: "bg-amber-100 text-amber-800" },
-  { label: "CLOSED", status: "Closed", selected: "bg-[#D9BC8C]/30 text-[#7A5A26]" },
-  { label: "WITHDRAWN", status: "Withdrawn", selected: "bg-stone-200 text-stone-700 ring-1 ring-stone-400" },
-];
+const STATUS_ORDER = ["Active", "Coming soon", "Preparing", "Under contract", "Closed", "Withdrawn"];
 export const StatusChip = ({ s }: { s: string }) => <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusTone[s] ?? "bg-stone-100"}`}>{s}</span>;
 
 function NewListing({ staff, onClose }: { staff: boolean; onClose: () => void }) {
@@ -187,24 +179,68 @@ function ListingCardsSkeleton({ count = 4 }: { count?: number }) {
   );
 }
 
+function ListingCard({ l }: { l: ListingSummary }) {
+  return (
+    <Link to={`/listings/${l._id}`} className="group flex gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5 transition hover:shadow-md" data-testid="listing-card">
+      <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-[#0A0A0A]">
+        {l.photoUrl ? <img src={l.photoUrl} alt="" className="size-full object-cover" /> : <div className="grid size-full place-items-center"><Building2 className="size-7 text-[#D9BC8C]" /></div>}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <div className="truncate font-semibold">{l.address.split(",")[0]}</div>
+          <StatusChip s={l.status} />
+        </div>
+        <div className="truncate text-xs text-stone-500">Seller: {l.sellerName} · Agent: {l.agentName}</div>
+        <div className="mt-2 flex items-center gap-2">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full bg-[#9C7434]" style={{ width: `${l.stepsTotal ? (l.stepsDone / l.stepsTotal) * 100 : 0}%` }} /></div>
+          <span className="shrink-0 text-[11px] text-stone-500">{l.stepsDone} of {l.stepsTotal} steps done</span>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+          {l.pending > 0 && <span className="flex items-center gap-1 rounded-full bg-[#9C7434] px-2 py-0.5 font-semibold text-white"><MessageSquareWarning className="size-3" /> {l.pending} update{l.pending === 1 ? "" : "s"} to approve</span>}
+          {l.adsRunning > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">{l.adsRunning} ad{l.adsRunning === 1 ? "" : "s"} running</span>}
+          {(l.status === "Active" || l.status === "Coming soon") && !l.numbersThisWeek && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Weekly numbers due</span>}
+          <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-600">{l.showings === 0 ? "No showings yet" : `${l.showings} showing${l.showings === 1 ? "" : "s"}`}</span>
+          {l.sellerLastSeenAt && <span className="flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-stone-600"><Eye className="size-3" /> Seller last looked {ago(l.sellerLastSeenAt)}</span>}
+        </div>
+      </div>
+      <ChevronRight className="mt-7 size-4 shrink-0 text-stone-300 group-hover:text-[#9C7434]" />
+    </Link>
+  );
+}
+
 export function ListingsPage() {
   const { user } = useSession();
   const broker = user?.role === "broker";
   const [selected, setSelected] = useState<"mine" | "all" | "team">("all");
   const scope = broker && selected === "all" ? "mine" : selected;
   const { data, error, reload } = useListingsData(`listings:list:${scope}`, () => listingsApi.list(scope), { pollMs: 60_000 });
-  const [statusFilter, setStatusFilter] = useState<string | null>(null);
-  const shown = statusFilter ? data?.items.filter(l => l.status === statusFilter) : data?.items;
+  // Search lives in the URL (?q=) so Back from a listing keeps it.
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q") ?? "";
+  const setQ = (v: string) => setParams(p => { const n = new URLSearchParams(p); if (v) n.set("q", v); else n.delete("q"); return n; }, { replace: true });
+  const [status, setStatus] = useState("");
+  const rows = useMemo(() => data?.items ?? [], [data]);
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of rows) m.set(l.status, (m.get(l.status) ?? 0) + 1);
+    return [...STATUS_ORDER.filter(st => m.has(st)).map(st => [st, m.get(st)!] as const), ...[...m].filter(([st]) => !STATUS_ORDER.includes(st))];
+  }, [rows]);
+  const byStatus = useMemo(() => rows.filter(l => !status || l.status === status), [rows, status]);
+  const found = useMemo(() => searchItems(q, byStatus, l => [l.address, l.sellerName, l.agentName, l.mlsNumber, l.price, l.status]), [q, byStatus]);
+  const keyterms = useMemo(() => listingKeyterms(rows), [rows]);
+  const filtering = found.mode !== "none" || !!status;
+  const shown = found.rows;
   const [open, setOpen] = useState(false);
   const [showUnmatched, setShowUnmatched] = useState(false);
   const staff = data?.me.staff ?? (user?.role === "admin" || user?.role === "ops");
+  const changeScope = (s: "mine" | "all" | "team") => { setSelected(s); setStatus(""); };
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[11px] uppercase tracking-[0.25em] text-[#9C7434]">Seller Launch Portal</p>
           <h1 className="font-display text-3xl">My Listings</h1>
-          <p className="mt-1 max-w-xl text-sm text-stone-600">Each listing gets a private live page for the seller: launch steps, showings, feedback and weekly numbers.</p>
+          <p className="mt-1 max-w-xl text-sm text-stone-600">Tap a listing to open it. Each one has a private page the seller can follow: launch steps, showings, feedback and weekly numbers.</p>
         </div>
         <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white"><Plus className="size-4" /> New listing</button>
       </div>
@@ -212,8 +248,7 @@ export function ListingsPage() {
       {broker && (
         <div role="tablist" aria-label="Listing ownership" className="mt-4 inline-flex rounded-full bg-stone-100 p-1 text-sm">
           {(["mine", "team"] as const).map(s => (
-            <button key={s} type="button" role="tab" aria-selected={scope === s}
-              onClick={() => { setSelected(s); setStatusFilter(null); }}
+            <button key={s} type="button" role="tab" aria-selected={scope === s} onClick={() => changeScope(s)}
               className={`rounded-full px-5 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>
               {s === "mine" ? "Mine" : "Team"}
             </button>
@@ -221,17 +256,27 @@ export function ListingsPage() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Filter by status" className="mt-4 flex gap-1.5 overflow-x-auto pb-1 text-xs tracking-wide">
-        {statusTabs.map(t => (
-          <button key={t.label} type="button" role="tab" aria-selected={statusFilter === t.status} onClick={() => setStatusFilter(t.status)} className={`shrink-0 rounded-full px-3.5 py-1.5 ${statusFilter === t.status ? `font-semibold ${t.selected}` : "bg-stone-100 text-stone-600"}`}>{t.label}</button>
-        ))}
-      </div>
-
       {staff && (
         <div className="mt-4 inline-flex rounded-full bg-stone-100 p-1 text-sm">
           {(["all", "mine"] as const).map(s => (
-            <button key={s} onClick={() => setSelected(s)} className={`rounded-full px-4 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{s === "all" ? "Whole team" : "Mine"}</button>
+            <button key={s} onClick={() => changeScope(s)} className={`rounded-full px-4 py-1.5 ${scope === s ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{s === "all" ? "Whole team" : "Mine"}</button>
           ))}
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <div className="sticky z-30 -mx-1 mt-4 bg-background px-1 pb-2 pt-2" style={{ top: "calc(4rem + env(safe-area-inset-top))" }}>
+          <ListingSearchBar value={q} onChange={setQ} keyterms={keyterms} />
+          {counts.length > 1 && (
+            <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Filter by status">
+              {[["", rows.length] as const, ...counts].map(([st, n]) => (
+                <button key={st || "all"} type="button" onClick={() => setStatus(st)} aria-pressed={status === st} data-testid="listing-status-chip"
+                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${st ? (statusTone[st] ?? "bg-stone-100 text-stone-700") : status === st ? "bg-[#0A0A0A] text-white" : "bg-stone-100 text-stone-700"} ${st && status === st ? "ring-2 ring-[#0A0A0A] ring-offset-1" : ""}`}>
+                  {st || "All"} <span className="font-normal opacity-75">{n}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -241,49 +286,39 @@ export function ListingsPage() {
         </div>
       ) : data === undefined ? (
         <ListingCardsSkeleton />
-      ) : scope === "team" && data.items.length === 0 ? (
+      ) : scope === "team" && rows.length === 0 ? (
         <p className="mt-8 rounded-2xl bg-white p-6 text-center text-sm text-stone-600 ring-1 ring-black/5">Your team has no listings yet.</p>
-      ) : data.items.length === 0 ? (
+      ) : rows.length === 0 ? (
         <div className="mt-8 rounded-3xl border-2 border-dashed border-stone-200 p-10 text-center">
           <Building2 className="mx-auto size-10 text-[#9C7434]" />
           <h3 className="mt-3 font-display text-xl">{scope === "mine" ? "You have no listings yet" : "No listings yet"}</h3>
           <p className="mt-1 text-sm text-stone-600">Create one the day you sign the listing agreement so the seller can follow the launch from day one.</p>
           <button onClick={() => setOpen(true)} className="mt-4 rounded-full bg-[#9C7434] px-5 py-2.5 text-sm font-semibold text-white">Create the first listing</button>
         </div>
-      ) : !shown?.length ? (
-        <p className="mt-8 rounded-2xl bg-white p-6 text-center text-sm text-stone-600 ring-1 ring-black/5">No listings with this status.</p>
-      ) : (
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {shown.map(l => (
-            <Link key={l._id} to={`/listings/${l._id}`} className="group flex gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5 transition hover:shadow-md">
-              <div className="size-20 shrink-0 overflow-hidden rounded-xl bg-[#0A0A0A]">
-                {l.photoUrl ? <img src={l.photoUrl} alt="" className="size-full object-cover" /> : <div className="grid size-full place-items-center"><Building2 className="size-7 text-[#D9BC8C]" /></div>}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="truncate font-semibold">{l.address.split(",")[0]}</div>
-                  <StatusChip s={l.status} />
-                </div>
-                <div className="truncate text-xs text-stone-500">{l.sellerName} · {l.agentName}</div>
-                <div className="mt-2 flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100"><div className="h-full bg-[#9C7434]" style={{ width: `${(l.stepsDone / l.stepsTotal) * 100}%` }} /></div>
-                  <span className="text-[11px] text-stone-500">{l.stepsDone}/{l.stepsTotal}</span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                  {l.pending > 0 && <span className="flex items-center gap-1 rounded-full bg-[#9C7434] px-2 py-0.5 font-semibold text-white"><MessageSquareWarning className="size-3" /> {l.pending} to review</span>}
-                  {l.adsRunning > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">{l.adsRunning} ad{l.adsRunning === 1 ? "" : "s"} running</span>}
-                  {(l.status === "Active" || l.status === "Coming soon") && !l.numbersThisWeek && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Numbers due</span>}
-                  <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-600">{l.showings} showings</span>
-                  {l.sellerLastSeenAt && <span className="flex items-center gap-1 rounded-full bg-stone-100 px-2 py-0.5 text-stone-600"><Eye className="size-3" /> seller {ago(l.sellerLastSeenAt)}</span>}
-                </div>
-              </div>
-              <ChevronRight className="mt-7 size-4 shrink-0 text-stone-300 group-hover:text-[#9C7434]" />
-            </Link>
-          ))}
+      ) : shown.length === 0 ? (
+        <div className="mt-6 rounded-3xl bg-white p-6 text-center ring-1 ring-black/5" data-testid="listing-search-empty">
+          <Search className="mx-auto size-8 text-[#9C7434]" />
+          <h3 className="mt-2 font-display text-xl">No listing matches {q ? `“${q}”` : `“${status}”`}</h3>
+          <p className="mt-1 text-[15px] text-[#57534e]">Try just the street name, the seller's last name or the MLS #.{status && " Or show all statuses."}</p>
+          <div className="mt-4 flex justify-center gap-2">
+            {q && <button type="button" onClick={() => setQ("")} className="rounded-full bg-[#0A0A0A] px-5 py-2.5 text-[15px] font-semibold text-white">Clear search</button>}
+            {status && <button type="button" onClick={() => setStatus("")} className="rounded-full border border-stone-300 px-5 py-2.5 text-[15px] font-semibold">All statuses</button>}
+          </div>
         </div>
+      ) : (
+        <>
+          {filtering && (
+            <p className="mt-4 text-[15px] text-[#57534e]" data-testid="listing-search-count">
+              {found.mode === "closest" ? <>No exact match for “{q}”. Closest:</> : <>{shown.length} of {rows.length} listing{rows.length === 1 ? "" : "s"}{q && <> match “{q}”</>}{status && <> · {status}</>}</>}
+            </p>
+          )}
+          <div className={`grid gap-3 sm:grid-cols-2 ${filtering ? "mt-2" : "mt-5"}`} data-testid="listing-rows">
+            {shown.map(l => <ListingCard key={l._id} l={l} />)}
+          </div>
+        </>
       )}
 
-      {staff && <button type="button" aria-expanded={showUnmatched} onClick={() => setShowUnmatched(open => !open)} className="mt-6 text-sm font-semibold text-[#9C7434] underline">Unmatched ShowingTime emails</button>}
+      {staff && <button type="button" aria-expanded={showUnmatched} onClick={() => setShowUnmatched(o => !o)} className="mt-6 text-sm font-semibold text-[#9C7434] underline">Unmatched ShowingTime emails</button>}
       {staff && showUnmatched && <Unmatched />}
       {open && <NewListing staff={staff} onClose={() => setOpen(false)} />}
     </div>

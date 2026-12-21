@@ -12,7 +12,7 @@ import { NO_LINKS, SIG_HOST, SOCIALS, type SigInput, type SocialKey, buildSignat
 
 const KEY = (email: string) => `sm-signature-v1:${email}`;
 type Draft = Partial<SigInput> & { forAgent?: string };
-const BLANK: SigInput = { name: "", title: "", cell: "", email: "", photo: "", showOffice: true, showStats: true, showCta: true, extra: "", links: NO_LINKS, booking: "" };
+const BLANK: SigInput = { name: "", title: "", cell: "", email: "", photo: "", showOffice: true, showStats: true, showCta: true, showReal: true, extra: "", links: NO_LINKS, booking: "" };
 
 function Toggle({ label, hint, on, set, testId }: { label: string; hint?: string; on: boolean; set: (b: boolean) => void; testId?: string }) {
   return (
@@ -77,6 +77,7 @@ function SignatureEditor({ user }: { user: HubUser }) {
       showOffice: p.showOffice,
       showStats: p.showStats,
       showCta: p.showCta,
+      showReal: p.showReal,
       name: agent.name,
       title: d.title,
       cell: agent.phone,
@@ -180,6 +181,7 @@ function SignatureEditor({ user }: { user: HubUser }) {
               )}
               <Toggle label="Office line" hint="(773) 985-7153 next to your cell." on={s.showOffice} set={b => set("showOffice", b)} testId="sig-office" />
               <Toggle label="Team numbers" hint="#19 Chicago team, 115 five-star reviews, $297M+ sold, 500+ homes and 100+ businesses sold." on={s.showStats} set={b => set("showStats", b)} testId="sig-stats" />
+              <Toggle label="Real in the logo band" hint="Turn off if you aren't shown as Real yet: the band shows SpaceMatch only. The brokerage line at the bottom stays." on={s.showReal !== false} set={b => set("showReal", b)} testId="sig-real" />
               <Toggle label="Home value link" hint="“What's your home worth?” goes to the home value page on spacematchinc.com." on={s.showCta} set={b => set("showCta", b)} testId="sig-cta" />
             </div>
           </section>

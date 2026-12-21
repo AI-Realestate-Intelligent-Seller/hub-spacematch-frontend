@@ -310,6 +310,9 @@ function Detail({ row, step }: { row: Row; step: ReturnType<typeof nextStep> }) 
         <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] text-white/90">
           {pb.ask.map(s => <li key={s}>{s}</li>)}
         </ul>
+        <Link to="/templates?tab=scripts&q=appointment-setting" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#D9BC8C] px-4 text-[15px] font-semibold text-[#0A0A0A]" data-testid="nl-call-script">
+          Open the appointment-setting call script
+        </Link>
       </aside>
     </div>
   );

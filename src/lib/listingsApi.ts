@@ -57,6 +57,7 @@ export interface ListingSummary {
   sellerName: string;
   photoUrl?: string;
   price?: string;
+  mlsNumber?: string | null;
   stepsDone: number;
   stepsTotal: number;
   pending: number;

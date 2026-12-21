@@ -49,6 +49,9 @@ export type SigInput = {
   showOffice: boolean;
   showStats: boolean;
   showCta: boolean;
+  /** "| Real" in the black logo band (default on). Off for agents not shown as Real yet: SpaceMatch only.
+   *  The brokerage line at the bottom stays either way. */
+  showReal?: boolean;
   extra: string; // designations line, e.g. "CLHMS · ABR"
   links: Record<SocialKey, string>; // the agent's own profiles: a handle or a pasted link
   booking?: string; // Calendly or other booking page (Cris 11-23 for Rada), shown as "Book a consultation"
@@ -135,7 +138,7 @@ export function buildSignature(s: SigInput, host = SIG_HOST): string {
   return [
     `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:${SANS};color:${INK};">`,
     `<tr><td style="padding:0 0 14px 0;">${head}</td></tr>`,
-    `<tr><td style="padding:0 0 12px 0;"><table cellpadding="0" cellspacing="0" border="0" bgcolor="${BLACK}" style="border-collapse:collapse;"><tr><td style="padding:10px 14px;"><a href="${SITE}" target="_blank"><img src="${host}/logo-white.png" width="156" height="39" alt="SpaceMatch Inc." style="display:block;border:0;"></a></td><td style="border-left:1px solid ${GOLD};padding:10px 14px;color:#fff;font:bold 19px ${SANS};">Real</td></tr></table></td></tr>`,
+    `<tr><td style="padding:0 0 12px 0;"><table cellpadding="0" cellspacing="0" border="0" bgcolor="${BLACK}" style="border-collapse:collapse;"><tr><td style="padding:10px 14px;"><a href="${SITE}" target="_blank"><img src="${host}/logo-white.png" width="156" height="39" alt="SpaceMatch Inc." style="display:block;border:0;"></a></td>${s.showReal === false ? "" : `<td style="border-left:1px solid ${GOLD};padding:10px 14px;color:#fff;font:bold 19px ${SANS};">Real</td>`}</tr></table></td></tr>`,
     s.showStats ? `<tr><td style="padding:0 0 10px 0;">${stats()}</td></tr>` : "",
     s.extra.trim() ? line(`<span style="color:${BRONZE};">&#9733;</span> ${esc(s.extra.trim())}`, `font-size:11px;line-height:17px;color:${MUTE};padding:0 0 6px 0;`) : "",
     links ? line(links, "font-size:11px;line-height:17px;padding:0 0 8px 0;") : "",

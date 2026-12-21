@@ -58,7 +58,7 @@ function ScriptCard({ s }: { s: Script }) {
           {done ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}{done ? "Copied" : "Copy"}
         </button>
       </div>
-      <p className="mt-3 whitespace-pre-wrap rounded-xl bg-[#F7F5F1] p-3 text-[13.5px] leading-relaxed text-stone-700 select-text">{s.body}</p>
+      <p className="mt-3 whitespace-pre-wrap rounded-xl bg-[#F7F5F1] p-3 text-[15px] leading-relaxed text-stone-800 select-text">{s.body}</p>
     </div>
   );
 }

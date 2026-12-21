@@ -1,6 +1,6 @@
 import QRCode from "qrcode";
 import {
-  ArrowRight, Check, CheckCircle2, Copy, Eye, GraduationCap, Home, KeyRound, Loader2, Mail, MessageSquare, MonitorPlay,
+  ArrowRight, Check, CheckCircle2, Copy, Eye, GraduationCap, Home, KeyRound, Link2, Loader2, Mail, MessageSquare, MonitorPlay,
   QrCode, Repeat, Send, Sparkles, Users,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -137,6 +137,20 @@ function Tutorial({ slug, quiz: WHY_QUIZ, onDone }: { slug: string; quiz: WhyOve
 }
 
 // ---------- page ----------
+// The plain link-in-bio page needs no tutorial: point to /my-page up top.
+function MyPageBanner() {
+  return (
+    <Link to="/my-page" data-testid="why-mypage-banner" className="mx-auto mb-4 flex max-w-3xl items-center gap-3 rounded-2xl bg-[#FBF3E4] p-4 ring-1 ring-[#E8D3A8]">
+      <Link2 className="size-6 shrink-0 text-[#9C7434]" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-semibold text-[#0A0A0A]">Just need your link for Instagram bio?</span>
+        <span className="block text-[15px] text-stone-700">Your page link, ready to copy. No tutorial needed.</span>
+      </span>
+      <ArrowRight className="size-5 shrink-0 text-[#9C7434]" />
+    </Link>
+  );
+}
+
 export function WhyToolPage() {
   const [as, setAs] = useState<string | undefined>(undefined);
   const { data, error, reload } = useWhyOverview(as);
@@ -205,12 +219,13 @@ export function WhyToolPage() {
     </label>
   );
 
-  if (!data.tutorial.done) return <div className="py-2"><Tutorial slug={slug} quiz={data.quiz} onDone={() => void reload()} /></div>;
+  if (!data.tutorial.done) return <div className="py-2"><MyPageBanner /><Tutorial slug={slug} quiz={data.quiz} onDone={() => void reload()} /></div>;
 
   const inputCls = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-[17px] outline-none focus:border-[#9C7434] focus:ring-2 focus:ring-[#9C7434]/20";
 
   return (
     <div className="mx-auto max-w-3xl space-y-5 py-2" data-testid="why-tool">
+      <MyPageBanner />
       <div className="rounded-3xl bg-[#0A0A0A] p-6 text-white md:p-8">
         <p className="text-[15px] font-semibold text-[#D9BC8C]">On a call right now?</p>
         <h1 className="font-display mt-1 text-[30px] font-semibold leading-tight md:text-[38px]">Send your Why SpaceMatch link</h1>

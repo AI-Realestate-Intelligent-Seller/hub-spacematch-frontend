@@ -1,6 +1,6 @@
 import { useCurrentUser, useSession } from "@/auth/session";
 import { InstallBanner } from "@/components/hub/InstallBanner";
-import { ArrowUpRight, BarChart3, Building2, ChevronLeft, Clapperboard, FileBarChart, Grid2x2, Headset, Inbox, KeyRound, LifeBuoy, Lightbulb, ListChecks, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Type, UsersRound } from "lucide-react";
+import { ArrowUpRight, BarChart3, Building2, ChevronLeft, Clapperboard, FileBarChart, Grid2x2, Headset, Inbox, KeyRound, LifeBuoy, Lightbulb, Link2, ListChecks, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Type, UsersRound } from "lucide-react";
 import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
@@ -146,6 +146,9 @@ function UserMenu() {
         {isStaff && <DropdownMenuSeparator />}
         <DropdownMenuItem asChild>
           <Link to="/signature" data-testid="menu-signature"><PenLine className="size-4" /> My email signature</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/my-page" data-testid="menu-mypage"><Link2 className="size-4" /> My page (link in bio)</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to="/requests"><FileBarChart className="size-4" /> My CMA requests</Link>

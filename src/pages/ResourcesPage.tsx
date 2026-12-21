@@ -119,7 +119,7 @@ function VendorForm({ initial, id, onClose }: { initial: Draft; id?: string; onC
           </label>
           {field("areas", "Areas served", { placeholder: "Chicago, North Shore", maxLength: 200 })}
           {field("languages", "Languages", { placeholder: "English, Spanish", maxLength: 200 })}
-          {field("perk", "Team perk / discount", { placeholder: "e.g. 10% off for SpaceMatch clients", maxLength: 200 }, true)}
+          {field("perk", "Team perk / discount", { placeholder: "e.g. 10% off for SpaceMatch clients https://book.example.com/spacematch", maxLength: 200, title: "Put a booking link in it and agents get a Book (team discount) button" }, true)}
           <label className="col-span-2 flex items-center gap-2 font-normal"><input type="checkbox" checked={d.private} onChange={e => setD({ ...d, private: e.target.checked })} className="size-4 accent-[#9C7434]" /> Keep private (only I can see it)</label>
           <button disabled={busy} className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0A0A0A] py-3 font-semibold text-white disabled:opacity-60">
             {busy && <Loader2 className="size-4 animate-spin" />}{busy ? "Saving…" : id ? "Save" : "Add vendor"}
@@ -168,6 +168,16 @@ function vcard(v: Vendor) {
   a.click();
 }
 
+/** A link inside the perk becomes the agent-only "Book (team discount)" button; the rest stays as the perk text.
+ *  Perks never reach the public website list. */
+function splitPerk(perk?: string | null): { text: string; url: string | null } {
+  if (!perk) return { text: "", url: null };
+  const m = perk.match(/https?:\/\/\S+/);
+  if (!m) return { text: perk, url: null };
+  const text = perk.replace(m[0], "").replace(/[\s:,;\-–—]+$/, "").replace(/\s{2,}/g, " ").trim();
+  return { text: text || "Team discount", url: m[0].replace(/[).,]+$/, "") };
+}
+
 function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isAdmin: boolean; myEmail: string; onEdit: () => void; highlight: boolean }) {
   const [busy, setBusy] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -179,6 +189,7 @@ function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isA
     run(() => (remove ? vendorsApi.remove(id) : vendorsApi.moderate(id, patch)), remove ? "Vendor removed" : "Saved");
   const share = `${v.name}${v.company ? ` (${v.company})` : ""} — ${v.category}${v.phone ? `, ${v.phone}` : ""}${v.email ? `, ${v.email}` : ""}. Recommended by SpaceMatch.`;
   const own = v.addedByEmail === myEmail;
+  const perk = splitPerk(v.perk);
   const title = v.company || v.name;
   const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("");
   const site = v.website ? (v.website.startsWith("http") ? v.website : `https://${v.website}`) : null;
@@ -236,7 +247,12 @@ function VendorCard({ v, isAdmin, myEmail, onEdit, highlight }: { v: Vendor; isA
           {v.languages && <div className="flex items-center gap-2"><dt className="sr-only">Languages</dt><Languages className="size-4 shrink-0 text-stone-400" /><dd className="text-stone-600">{v.languages}</dd></div>}
         </dl>
 
-        {v.perk && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 ring-1 ring-emerald-100"><Gift className="size-4 shrink-0" />{v.perk}</div>}
+        {perk.text && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 ring-1 ring-emerald-100"><Gift className="size-4 shrink-0" />{perk.text}</div>}
+        {perk.url && (
+          <a href={perk.url} target="_blank" rel="noreferrer" data-testid="vendor-book" className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800">
+            <Star className="size-4" />Book (team discount)
+          </a>
+        )}
 
         <div className="mt-auto pt-4">
           <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${quick.length + 1}, minmax(0, 1fr))` }}>

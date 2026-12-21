@@ -97,6 +97,13 @@ export const TEMPLATES: Template[] = [
 ];
 export const SCRIPTS: Script[] = [
  {
+  "id": "local-lead-appointment-call",
+  "title": "New local lead — appointment-setting call script",
+  "group": "Leads",
+  "use": "First phone call to a new company (team) lead who asked about buying or selling. Goal: book the in-person appointment.",
+  "body": "Goal: book the in-person appointment. Take notes on every answer as you go. You can pre-qualify and ask deeper questions at the meeting.\n\nOPENER\n\"Hi {contact name}, my name is {your name}, I'm calling from SpaceMatch. You reached out to us about selling or buying your home and we're just updating our database. How's your day going so far?\"\n• Saying the company name takes the sales pressure and stress out of the call.\n• They answer: \"It's going good.\"\n\nQ1. \"Awesome, glad to hear it. Were you looking to buy or sell a home?\"\n• Buy or sell.\n\nQ2. \"Okay, is there anything slowing you down from selling/buying?\"\n• This is their objection. Write it down, empathize and skip over it for now. Circle back to it later.\n\nQ3. \"What city do you want to move to?\" OR \"Where are you looking to move after selling?\"\n• Your chance to show local knowledge of the area(s) they want.\n\nQ4. \"What brought you to wanting to move?\" OR \"What's the reason for wanting to make a move?\"\n• Motivation question.\n\nQ5. \"As far as pricing goes, where do you want to be around?\"\n\nQ6. \"How many bedrooms do you want?\"\n\nQ7. \"Are you financing in just your name or will you be adding co-buyers?\"\n• Tells you how realistic they are with their price.\n\nQ8. \"When you look for homes, do you like to look during the week or on the weekends?\" OR \"When are you usually available, weekdays or weekends?\"\n\nLAST BIG QUESTION\nBuyers: \"If I can show you 2 or 3 homes in {their area} at {their price range}, would you be open to looking at them {weekday/weekend, from what they said}?\"\nSellers: \"Would you be open to a free, in-person home value assessment this {weekday/weekend}?\"\n\nBOOK THE APPOINTMENT!\nSet the day and time before you hang up. Then put your notes in Lofty and move the stage to Appointment Set."
+ },
+ {
   "id": "new-seller-lead",
   "title": "New seller lead — first text",
   "group": "Leads",
