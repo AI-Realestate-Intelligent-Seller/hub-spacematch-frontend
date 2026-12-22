@@ -255,7 +255,7 @@ export function AppLayout() {
   return (
     <div className="min-h-svh bg-background">
       <header
-        className="sticky top-0 z-40 bg-[#0A0A0A] text-white print:hidden"
+        className="sticky top-0 z-40 bg-[#0F2A5C] text-white print:hidden"
         style={{ paddingTop: "env(safe-area-inset-top)" }}
       >
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-4 lg:px-6">
@@ -273,7 +273,7 @@ export function AppLayout() {
                 data-tour={item.id}
                 className={() =>
                   `relative rounded-full px-4 py-2 text-sm transition-colors ${
-                    isOn(path, item) ? "bg-[#9C7434] text-white" : "text-[#bdb6aa] hover:text-white"
+                    isOn(path, item) ? "bg-[#9C7434] text-white" : "text-[#D3DDF0] hover:text-white"
                   }`
                 }
               >
