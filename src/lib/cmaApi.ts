@@ -61,6 +61,9 @@ export interface CmaRequest {
   workbookUrl?: string;
   pickedUpAt?: number;
   completedAt?: number;
+  /** Moved to the listing-based CMA Builder: the listing whose CMA page has the report. */
+  builderListingId?: string | null;
+  builderReportId?: string | null;
   createdAt: number;
   updatedAt: number;
   /** Convex used _creationTime; kept so older code keeps sorting/showing dates. */
@@ -90,7 +93,11 @@ export const cmaApi = {
   quota: (agentName?: string) => apiGet<CmaQuota>(`/cma/quota${agentName ? `?agentName=${enc(agentName)}` : ""}`),
   list: async () => (await apiGet<{ items: CmaRequest[] }>("/cma")).items.map(withCreation),
   get: async (id: string) => withCreation(await apiGet<CmaRequest>(`/cma/${enc(id)}`)),
-  submit: (payload: unknown) => apiSend<{ _id: string; status: CmaStatus; statusNote?: string }>("POST", "/cma", payload),
+  submit: (payload: unknown) => apiSend<{ _id: string; status: CmaStatus; statusNote?: string; listingId?: string | null; reportId?: string | null }>("POST", "/cma", payload),
+  /** Moves a queued request into the CMA Builder now (its agent or an admin). */
+  start: (id: string) => apiSend<{ _id: string; status: CmaStatus; statusNote?: string | null; listingId?: string; reportId?: string }>("POST", `/cma/${enc(id)}/start`, {}),
+  /** Admins: moves the oldest queued requests into the CMA Builder. */
+  dispatch: (limit = 5) => apiSend<{ moved: number; needsInfo: number }>("POST", "/cma/dispatch", { limit }),
   update: (id: string, payload: unknown) => apiSend<{ changed: string[]; status: CmaStatus }>("PUT", `/cma/${enc(id)}`, payload),
   setListPrice: (id: string, listPrice: number, note?: string) => apiSend<{ ok: true }>("POST", `/cma/${enc(id)}/list-price`, note ? { listPrice, note } : { listPrice }),
   decideApproval: (id: string, approve: boolean) => apiSend<{ ok: true }>("POST", `/cma/${enc(id)}/approval`, { approve }),

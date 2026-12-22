@@ -104,7 +104,7 @@ function Match({ v }: { v: number }) {
 
 const EMPTY: NewComparable = { status: "sold", address: "" };
 
-function CompFormDialog({ reportId, initial, open, onOpenChange }: { reportId: string; initial?: Comparable; open: boolean; onOpenChange: (o: boolean) => void }) {
+function CompFormDialog({ reportId, initial, open, onOpenChange, lease = false }: { reportId: string; initial?: Comparable; open: boolean; onOpenChange: (o: boolean) => void; lease?: boolean }) {
   const [f, setF] = useState<NewComparable>(() => (initial ? { ...initial } : EMPTY));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -158,8 +158,8 @@ function CompFormDialog({ reportId, initial, open, onOpenChange }: { reportId: s
           </label>
           {f.status === "sold" ? (
             <>
-              <NumberField id="cf-sp" label="Sold price *" prefix="$" value={f.soldPrice} onChange={v => set("soldPrice", v)} error={errors.soldPrice} />
-              <label className="block"><span className={labelCls}>Sale date *</span><input type="date" className={inputCls} value={f.soldDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={e => set("soldDate", e.target.value || null)} aria-invalid={!!errors.soldDate} />
+              <NumberField id="cf-sp" label={lease ? "Monthly rent *" : "Sold price *"} prefix="$" value={f.soldPrice} onChange={v => set("soldPrice", v)} error={errors.soldPrice} />
+              <label className="block"><span className={labelCls}>{lease ? "Listed or leased date *" : "Sale date *"}</span><input type="date" className={inputCls} value={f.soldDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={e => set("soldDate", e.target.value || null)} aria-invalid={!!errors.soldDate} />
                 {errors.soldDate && <span role="alert" className="mt-1 block text-xs text-red-600">{errors.soldDate}</span>}</label>
             </>
           ) : null}
@@ -546,10 +546,10 @@ export function ComparablesTab({ r }: { r: Report }) {
           )}
         </nav>
       )}
-      <p className="text-xs text-stone-500">Selected sold comparables set the value; selected active and pending ones appear as competition. Changes recalculate straight away.</p>
+      <p className="text-xs text-stone-500">{r.content.reportType === "lease" ? "Selected rentals set the rent: their monthly asking rent is the price. Changes recalculate straight away." : "Selected sold comparables set the value; selected active and pending ones appear as competition. Changes recalculate straight away."}</p>
 
       {sel && <DetailSheet key={sel.id} c={sel} r={r} onClose={() => setDetail(null)} onEdit={c => setForm({ open: true, c })} />}
-      {form.open && <CompFormDialog reportId={r.id} initial={form.c} open={form.open} onOpenChange={o => setForm(f => ({ ...f, open: o }))} />}
+      {form.open && <CompFormDialog lease={r.content.reportType === "lease"} reportId={r.id} initial={form.c} open={form.open} onOpenChange={o => setForm(f => ({ ...f, open: o }))} />}
     </div>
   );
 }

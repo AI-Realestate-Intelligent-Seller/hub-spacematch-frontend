@@ -31,12 +31,13 @@ export function MarketTab({ r }: { r: Report }) {
   const history = useApiData(`cma:history:${r.listing.id}`, () => cmaBuilderApi.history(r.listing.id)).data;
   const context = useApiData(`cma:context:${r.listing.id}`, () => cmaBuilderApi.context(r.listing.id)).data;
   const sold = r.comparables.filter(c => c.selected && c.status === "sold");
+  const lease = r.content.reportType === "lease";
   const asking = r.askingPrice ?? r.subject.askingPrice ?? null;
 
   const priceData = sold.map(c => ({ name: short(c.address), value: c.adjustedValue ?? c.soldPrice ?? 0, sold: c.soldPrice ?? 0 })).sort((x, y) => x.value - y.value);
   const ppsfData = sold.filter(c => c.pricePerSqft).map(c => ({ name: short(c.address), value: c.pricePerSqft! })).sort((x, y) => x.value - y.value);
   const mix = [
-    { name: "Sold", value: r.comparables.filter(c => c.status === "sold").length, fill: GOLD },
+    { name: lease ? "Rentals" : "Sold", value: r.comparables.filter(c => c.status === "sold").length, fill: GOLD },
     { name: "Pending", value: r.comparables.filter(c => c.status === "pending").length, fill: SAND },
     { name: "Active", value: r.comparables.filter(c => c.status === "active").length, fill: INK },
   ];
@@ -54,7 +55,7 @@ export function MarketTab({ r }: { r: Report }) {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Adjusted sold prices" sub="Selected sales after your adjustments; gold line = estimate, black = asking" empty={!priceData.length && "No selected sold comparables yet."}>
+        <ChartCard title={lease ? "Adjusted monthly rents" : "Adjusted sold prices"} sub={lease ? "Selected rentals after your adjustments; gold line = estimate, black = owner's asking rent" : "Selected sales after your adjustments; gold line = estimate, black = asking"} empty={!priceData.length && (lease ? "No selected rentals yet." : "No selected sold comparables yet.")}>
           <ResponsiveContainer width="100%" height={Math.max(180, priceData.length * 34)}>
             <BarChart data={priceData} layout="vertical" margin={{ left: 8, right: 24 }}>
               <CartesianGrid horizontal={false} stroke="#f0eeea" />
@@ -68,7 +69,7 @@ export function MarketTab({ r }: { r: Report }) {
           </ResponsiveContainer>
         </ChartCard>
 
-        <ChartCard title="Price per square foot" sub="Black line = your asking $/sq ft" empty={!ppsfData.length && "No sold comparables with square footage."}>
+        <ChartCard title={lease ? "Rent per square foot" : "Price per square foot"} sub={lease ? "Black line = the asking rent per sq ft" : "Black line = your asking $/sq ft"} empty={!ppsfData.length && (lease ? "No rentals with square footage." : "No sold comparables with square footage.")}>
           <ResponsiveContainer width="100%" height={Math.max(180, ppsfData.length * 34)}>
             <BarChart data={ppsfData} layout="vertical" margin={{ left: 8, right: 24 }}>
               <CartesianGrid horizontal={false} stroke="#f0eeea" />

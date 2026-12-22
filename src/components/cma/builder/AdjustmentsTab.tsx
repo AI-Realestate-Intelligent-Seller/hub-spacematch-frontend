@@ -41,10 +41,10 @@ function CompAdjustments({ r, c }: { r: Report; c: Comparable }) {
     <article className={cardCls} aria-labelledby={`adj-${c.id}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id={`adj-${c.id}`} className="font-semibold">{c.address}{c.isFixture && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-900">Fixture</span>}</h3>
-        <span className="text-xs text-stone-500">Sold {shortDate(c.soldDate)} · match {c.similarity}/100</span>
+        <span className="text-xs text-stone-500">{c.rent ? "Listed" : "Sold"} {shortDate(c.soldDate)} · match {c.similarity}/100</span>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-[#F7F5F1] p-2"><div className="text-[11px] uppercase tracking-wider text-stone-500">Sold price</div><div className="font-display text-lg">{money(c.soldPrice)}</div></div>
+        <div className="rounded-xl bg-[#F7F5F1] p-2"><div className="text-[11px] uppercase tracking-wider text-stone-500">{c.rent ? "Rent / mo" : "Sold price"}</div><div className="font-display text-lg">{money(c.soldPrice)}</div></div>
         <div className="rounded-xl bg-[#F7F5F1] p-2"><div className="text-[11px] uppercase tracking-wider text-stone-500">Adjustments</div><div className={`font-display text-lg ${c.adjustmentTotal > 0 ? "text-emerald-700" : c.adjustmentTotal < 0 ? "text-red-700" : ""}`}>{c.adjustmentTotal > 0 ? "+" : c.adjustmentTotal < 0 ? "−" : ""}{money(Math.abs(c.adjustmentTotal))}</div></div>
         <div className="rounded-xl bg-[#0A0A0A] p-2 text-white"><div className="text-[11px] uppercase tracking-wider text-[#D9BC8C]">Adjusted value</div><div className="font-display text-lg">{money(c.adjustedValue)}</div></div>
       </div>
@@ -90,7 +90,7 @@ function Override({ r }: { r: Report }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const save = async (clear = false) => {
-    if (!clear && (!value || value < 1000)) return setErr("Enter the value in dollars.");
+    if (!clear && (!value || value < (r.content.reportType === "lease" ? 100 : 1000))) return setErr("Enter the value in dollars.");
     if (!clear && reason.trim().length < 10) return setErr("Explain the override in at least 10 characters. It's recorded in the audit trail.");
     setErr(null);
     setBusy(true);
@@ -150,7 +150,7 @@ export function AdjustmentsTab({ r }: { r: Report }) {
       <Override r={r} />
       <SizeFactor r={r} />
       {sold.length === 0 ? (
-        <p className="rounded-2xl bg-white p-6 text-center text-sm text-stone-500 ring-1 ring-black/5">Select sold comparables first. Only sold homes are adjusted.</p>
+        <p className="rounded-2xl bg-white p-6 text-center text-sm text-stone-500 ring-1 ring-black/5">{r.content.reportType === "lease" ? "Select rentals first. Only selected rentals are adjusted." : "Select sold comparables first. Only sold homes are adjusted."}</p>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">{sold.map(c => <CompAdjustments key={c.id} r={r} c={c} />)}</div>
       )}

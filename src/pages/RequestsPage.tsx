@@ -7,6 +7,7 @@ import {
   FileText,
   Loader2,
   Pencil,
+  Play,
   Plus,
   X,
 } from "lucide-react";
@@ -321,8 +322,10 @@ function SharedWithMe() {
 export function RequestsPage() {
   const { data: rows, error, reload } = useApiData("cma:list", () => cmaApi.list(), { pollMs: 60_000 });
   const builder = useApiData("cma:builder-requests", cmaBuilderApi.requests, { pollMs: 5000 });
+  // A request moved to the CMA Builder shows as its builder card (when listed there), not twice.
+  const inBuilder = new Set((builder.data ?? []).map(b => b.id));
   const entries = [
-    ...(rows ?? []).map(row => ({ kind: "legacy" as const, row, at: row._creationTime })),
+    ...(rows ?? []).filter(row => !row.builderReportId || !inBuilder.has(row.builderReportId)).map(row => ({ kind: "legacy" as const, row, at: row._creationTime })),
     ...(builder.data ?? []).map(row => ({ kind: "builder" as const, row, at: Date.parse(row.createdAt) })),
   ].sort((a, b) => b.at - a.at);
   const quota = useApiData("cma:quota", () => cmaApi.quota(), { pollMs: 120_000 }).data;
@@ -333,6 +336,36 @@ export function RequestsPage() {
   const loading = (rows === undefined && !error) || (builder.data === undefined && !builder.error);
   const me = useApiData("cma:me", () => cmaApi.me()).data;
   const [priceTarget, setPriceTarget] = useState<PriceTarget | null>(null);
+  const [starting, setStarting] = useState<string | null>(null);
+  // Older requests still waiting in the queue (nothing picks them up now except the CMA Builder move).
+  const queued = (rows ?? []).filter(r => !r.builderReportId && (r.status === "submitted" || r.status === "revision"));
+  const startOne = async (id: string) => {
+    setStarting(id);
+    try {
+      const res = await cmaApi.start(id);
+      if (res.listingId && res.status === "building") toast.success("Started in the CMA Builder. Collecting comparables now.");
+      else toast.error(res.statusNote ?? "The CMA couldn't start. Check the request's details.");
+      notifyDataChanged();
+      await Promise.all([reload(), builder.reload()]);
+    } catch (err) {
+      toast.error(cmaErrorMessage(err));
+    } finally {
+      setStarting(null);
+    }
+  };
+  const startQueued = async () => {
+    setStarting("all");
+    try {
+      const res = await cmaApi.dispatch(5);
+      toast.success(`${res.moved} started in the CMA Builder${res.needsInfo ? `, ${res.needsInfo} need details` : ""}.`);
+      notifyDataChanged();
+      await Promise.all([reload(), builder.reload()]);
+    } catch (err) {
+      toast.error(cmaErrorMessage(err));
+    } finally {
+      setStarting(null);
+    }
+  };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -359,6 +392,11 @@ export function RequestsPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {me?.isAdmin && queued.length > 0 && (
+            <Button variant="outline" disabled={starting !== null} onClick={() => void startQueued()} data-testid="start-queued">
+              {starting === "all" ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} Start {Math.min(5, queued.length)} queued
+            </Button>
+          )}
           <Button asChild variant="outline">
             <Link to="/lease">
               <Plus className="size-4" /> Lease CMA
@@ -475,6 +513,17 @@ export function RequestsPage() {
                   </div>
                   <div className="flex gap-2 shrink-0 flex-wrap sm:justify-end sm:max-w-[16rem]">
                     {canDecide && r.status === "approval" && <ApprovalButtons decide={approve => cmaApi.decideApproval(r._id, approve)} />}
+                    {r.builderListingId ? (
+                      <Button size="sm" asChild>
+                        <Link to={`/listings/${r.builderListingId}/cma`}><Eye className="size-4" /> Open in CMA Builder</Link>
+                      </Button>
+                    ) : (
+                      ["submitted", "revision", "needs_info", "failed"].includes(r.status) && (
+                        <Button size="sm" variant="outline" disabled={starting !== null} onClick={() => void startOne(r._id)} data-testid="start-in-builder">
+                          {starting === r._id ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} Start in CMA Builder
+                        </Button>
+                      )
+                    )}
                     {r.pdfUrl && (
                       <Button size="sm" asChild>
                         <a href={r.pdfUrl} target="_blank" rel="noreferrer">
@@ -494,6 +543,7 @@ export function RequestsPage() {
                       </Button>
                     )}
                     {(r.status === "ready" || r.status === "revision") &&
+                      !r.builderReportId &&
                       r.listPrice !== undefined && (
                         <Button
                           size="sm"

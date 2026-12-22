@@ -194,7 +194,7 @@ function Form({ d, listingId, onDone }: { d: Defaults; listingId: string; onDone
         <fieldset aria-describedby={err("provider") ? "prov-err" : undefined}>
           <legend className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9C7434]">Data source</legend>
           <div className="space-y-2">
-            {d.providers.map(pr => (
+            {d.providers.filter(pr => pr.id !== "rentals").map(pr => (
               <label key={pr.id} className={`flex gap-3 rounded-xl p-3 ring-1 transition has-focus-visible:ring-2 has-focus-visible:ring-[#9C7434] ${!pr.available ? "cursor-not-allowed bg-stone-50 ring-stone-200" : p.provider === pr.id ? "cursor-pointer bg-[#F7F5F1] ring-[#9C7434]" : "cursor-pointer bg-white ring-stone-200 hover:ring-stone-300"}`}>
                 <input type="radio" name="provider" className="mt-1 accent-[#9C7434]" disabled={!pr.available} checked={p.provider === pr.id} onChange={() => setP({ ...p, provider: pr.id })} />
                 <span className="min-w-0">

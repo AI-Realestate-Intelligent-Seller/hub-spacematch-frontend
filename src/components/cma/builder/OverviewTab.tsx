@@ -97,7 +97,7 @@ export function OverviewTab({ r }: { r: Report }) {
       {insufficient && (
         <div role="status" className="flex gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           <AlertTriangle className="mt-0.5 size-5 shrink-0" />
-          <div><b>Not enough sold comparables for a value.</b> {a?.insufficientReason} Add comparables by hand, import a CSV, or widen the search and refresh. The engine won't guess.</div>
+          <div><b>{r.content.reportType === "lease" ? "Not enough rentals for a rent estimate." : "Not enough sold comparables for a value."}</b> {a?.insufficientReason} Add comparables by hand, import a CSV, or widen the search and refresh. The engine won't guess.</div>
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

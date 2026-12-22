@@ -82,7 +82,7 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
     setBusy("publish");
     try {
       const res = await cmaBuilderApi.publish(r.id);
-      toast.success(res.alreadyPublished ? "Already published" : draft.reportType === "buyer" ? "Published. Download the PDF for your buyer." : "Published. Your seller can see it now.");
+      toast.success(res.alreadyPublished ? "Already published" : draft.reportType === "buyer" ? "Published. Download the PDF for your buyer." : draft.reportType === "lease" ? "Published. Download the PDF for the owner." : "Published. Your seller can see it now.");
     } catch (e) {
       toast.error(apiErrorMessage(e));
     } finally {
@@ -94,18 +94,20 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
 
   const published = r.status === "published" || r.status === "superseded";
   const buyer = draft.reportType === "buyer";
+  // Lease analysis: monthly rents (a lease CMA stays a lease CMA: its comparables are rentals).
+  const lease = draft.reportType === "lease";
   const numbersOnly = draft.reportStyle === "numbers";
   const seg = (on: boolean) => `flex-1 rounded-md px-2 py-1.5 text-sm font-medium transition-colors disabled:opacity-60 ${on ? "bg-stone-900 text-white" : "text-stone-700 hover:bg-stone-100"}`;
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
       <div className="space-y-4">
         <section className={cardCls} aria-labelledby="rec-h">
-          <h3 id="rec-h" className="font-display text-lg">Recommended price</h3>
+          <h3 id="rec-h" className="font-display text-lg">{lease ? "Recommended monthly rent" : "Recommended price"}</h3>
           <p className="text-xs text-stone-500">Leave empty to use the indicated range ({r.analysis?.valueRange ? `${money(r.analysis.valueRange.low)} – ${money(r.analysis.valueRange.high)}` : "none yet"}).</p>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <NumberField id="rc-low" label="Range low" prefix="$" step={1000} value={draft.recommendedLow} onChange={v => set("recommendedLow", v)} disabled={!r.editable} />
-            <NumberField id="rc-high" label="Range high" prefix="$" step={1000} value={draft.recommendedHigh} onChange={v => set("recommendedHigh", v)} disabled={!r.editable} error={rangeErr} />
-            <NumberField id="rc-list" label={buyer ? "Suggested offer" : "List price"} prefix="$" step={1000} value={draft.recommendedListPrice} onChange={v => set("recommendedListPrice", v)} disabled={!r.editable} />
+            <NumberField id="rc-low" label={lease ? "Rent low" : "Range low"} prefix="$" step={lease ? 25 : 1000} value={draft.recommendedLow} onChange={v => set("recommendedLow", v)} disabled={!r.editable} />
+            <NumberField id="rc-high" label={lease ? "Rent high" : "Range high"} prefix="$" step={lease ? 25 : 1000} value={draft.recommendedHigh} onChange={v => set("recommendedHigh", v)} disabled={!r.editable} error={rangeErr} />
+            <NumberField id="rc-list" label={buyer ? "Suggested offer" : lease ? "Recommended rent" : "List price"} prefix="$" step={lease ? 25 : 1000} value={draft.recommendedListPrice} onChange={v => set("recommendedListPrice", v)} disabled={!r.editable} />
           </div>
         </section>
         <section className={cardCls} aria-labelledby="agent-intro-heading">
@@ -134,11 +136,11 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
 
       <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
         <section className={cardCls} aria-labelledby="pub-h">
-          <h3 id="pub-h" className="font-display text-lg">{published ? "Published" : buyer ? "Publish for your buyer" : "Publish to seller"}</h3>
+          <h3 id="pub-h" className="font-display text-lg">{published ? "Published" : buyer ? "Publish for your buyer" : lease ? "Publish for the owner" : "Publish to seller"}</h3>
           {published ? (
             <p className="mt-1 text-sm text-stone-600">Version {r.version} was published {r.publishedAt ? new Date(r.publishedAt).toLocaleDateString() : ""} by {r.publishedByName}. Choose Edit CMA to change the report contents.</p>
           ) : (
-            <p className="mt-1 text-sm text-stone-600">{buyer ? "Publishing freezes this version so you can download the PDF for your buyer. Buyer reports never appear on the seller's page or weekly email." : "Publishing freezes this version and makes it available to your seller."}</p>
+            <p className="mt-1 text-sm text-stone-600">{buyer ? "Publishing freezes this version so you can download the PDF for your buyer. Buyer reports never appear on the seller's page or weekly email." : lease ? "Publishing freezes this version so you can download the rent analysis for the owner. Lease reports never appear on the seller's page or weekly email." : "Publishing freezes this version and makes it available to your seller."}</p>
           )}
           <div className="mt-3 grid gap-2">
             <button type="button" className={btnGhost} disabled={!!busy} onClick={() => void showPreview()}><Eye className="size-4" /> Preview report</button>
@@ -152,21 +154,21 @@ export function ReportTab({ r, draftState }: { r: Report; draftState: ReturnType
           </div>
           {dirty && <p className="mt-2 text-xs font-semibold text-amber-800" role="status">Unsaved changes</p>}
         </section>
-        {!buyer && <ReportLinkCard listingId={r.listing.id} publishedNow={published} />}
+        {!buyer && !lease && <ReportLinkCard listingId={r.listing.id} publishedNow={published} />}
         <section className={cardCls} aria-labelledby="kind-h" data-testid="report-kind">
           <h3 id="kind-h" className="font-display text-lg">Report</h3>
-          <p className="text-xs text-stone-600">{buyer ? "Offer review for a buyer: opening, suggested and walk-away offer." : "Listing report for the seller: value range and launch prices."}</p>
-          <div className="mt-2 flex gap-1 rounded-lg border border-stone-200 p-1" role="radiogroup" aria-label="Report type">
+          <p className="text-xs text-stone-600">{buyer ? "Offer review for a buyer: opening, suggested and walk-away offer." : lease ? "Lease analysis for the owner: monthly rent range and three rent positions." : "Listing report for the seller: value range and launch prices."}</p>
+          {!lease && <div className="mt-2 flex gap-1 rounded-lg border border-stone-200 p-1" role="radiogroup" aria-label="Report type">
             {([["seller", "Seller CMA"], ["buyer", "Buyer offer"]] as const).map(([v, label]) => (
               <button key={v} type="button" role="radio" aria-checked={(draft.reportType ?? "seller") === v} disabled={!r.editable} className={seg((draft.reportType ?? "seller") === v)} onClick={() => set("reportType", v)} data-testid={`rt-${v}`}>{label}</button>
             ))}
-          </div>
+          </div>}
           <div className="mt-2 flex gap-1 rounded-lg border border-stone-200 p-1" role="radiogroup" aria-label="Report style">
             {([["full", "Full presentation"], ["numbers", "Numbers only"]] as const).map(([v, label]) => (
               <button key={v} type="button" role="radio" aria-checked={(draft.reportStyle ?? "full") === v} disabled={!r.editable} className={seg((draft.reportStyle ?? "full") === v)} onClick={() => set("reportStyle", v)} data-testid={`rs-${v}`}>{label}</button>
             ))}
           </div>
-          <p className="mt-1 text-xs text-stone-500">{numbersOnly ? "Leaves out your bio, team and the marketing chapter." : "Includes your note, bio and team, and the " + (buyer ? "offer-making chapter." : "listing plan.")}</p>
+          <p className="mt-1 text-xs text-stone-500">{numbersOnly ? "Leaves out your bio, team and the marketing chapter." : "Includes your note, bio and team, and the " + (buyer ? "offer-making chapter." : lease ? "leasing plan." : "listing plan.")}</p>
           {buyer && (
             <label className="mt-2 block text-sm">Buyer's name (cover)
               <input className={`${inputCls} mt-1`} maxLength={120} disabled={!r.editable} value={draft.buyerName ?? ""} onChange={e => set("buyerName", e.target.value || null)} placeholder="the buyer" />

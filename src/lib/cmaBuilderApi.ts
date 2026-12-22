@@ -56,6 +56,8 @@ export type EnrichmentProperty = {
   changes: { listPrice?: number; originalListPrice?: number; listDate?: string; daysOnMarket?: number; features?: number; remarks?: boolean };
 };
 export type Comparable = {
+  /** Lease CMA: the price shown is the monthly rent. */
+  rent?: boolean;
   id: string; source: string; sourceRecordId: string | null; sourceUrl: string | null; isFixture: boolean; manual: boolean; status: CompStatus; address: string;
   city: string | null; state: string | null; zip: string | null; lat: number | null; lng: number | null; propertyType: PropertyType | null;
   originalListPrice: number | null; listPrice: number | null; soldPrice: number | null; soldDate: string | null; listDate: string | null; daysOnMarket: number | null;
@@ -67,7 +69,7 @@ export type Comparable = {
   listingDetails?: { site: PortalSite; url: string; fetchedAt: string; description?: string; features: string[]; daysOnMarket?: number } | null;
 };
 /** Seller listing report or buyer offer review; Full presentation or Numbers only. Missing = seller / full. */
-export type ReportType = "seller" | "buyer";
+export type ReportType = "seller" | "buyer" | "lease";
 export type ReportStyle = "full" | "numbers";
 
 export type ReportContent = {

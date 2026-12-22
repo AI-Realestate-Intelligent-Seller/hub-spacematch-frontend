@@ -29,6 +29,7 @@ import { AGENTS } from "@/lib/agents";
 import { Choice, Field } from "./NewRequestPage";
 import { VoiceFill, type VoiceResult } from "@/components/hub/VoiceFill";
 import { LeaseSampleCard } from "@/components/hub/CmaSamples";
+import { ListingPicker, type PickedListing } from "@/components/hub/ListingPicker";
 
 type Kind = "residential" | "commercial";
 
@@ -302,6 +303,8 @@ export function LeaseRequestPage() {
   const [uploadMsg, setUploadMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  // The listing this lease CMA is built on (new requests): the CMA Builder keeps its reports per listing.
+  const [listing, setListing] = useState<{ id: string; address: string } | null>(null);
   const prefilled = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -506,9 +509,28 @@ export function LeaseRequestPage() {
     return out;
   };
 
+  // "Use one of your listings" → address and owner filled in.
+  const fromListing = (l: PickedListing) => {
+    setListing({ id: l._id, address: l.address });
+    setForm(f => ({
+      ...f,
+      clientName: l.sellerName || f.clientName,
+      clientEmail: l.sellerEmail || f.clientEmail,
+      clientPhone: l.sellerPhone || f.clientPhone,
+      street: l.street || f.street,
+      unit: l.unit,
+      city: l.city || f.city,
+      state: l.state || f.state,
+      zip: l.zip || f.zip,
+    }));
+    const missing = [!l.city && "city", !l.zip && "ZIP"].filter(Boolean);
+    toast.success(`Filled in from ${l.address}${missing.length ? `. Add the ${missing.join(" and ")}.` : ""}`);
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const missing: string[] = [];
+    if (!editId && !listing) missing.push("a listing (pick one under Property address)");
     if (!form.agentName) missing.push("agent");
     if (!form.propertyType) missing.push("building type");
     if (!form.clientName.trim()) missing.push("client name");
@@ -570,6 +592,7 @@ export function LeaseRequestPage() {
       );
       const payload = {
         reportType: "lease" as const,
+        ...(editId || !listing ? {} : { listingId: listing.id }),
         lease: leaseOut,
         kind,
         // biome-ignore lint/suspicious/noExplicitAny: storage ids from upload
@@ -622,6 +645,13 @@ export function LeaseRequestPage() {
         return;
       }
       const created = await cmaApi.submit(payload);
+      // Started in the CMA Builder on the picked listing: open its CMA (comparables arrive in the background).
+      if (created.listingId && created.status === "building") {
+        toast.success(`Lease CMA started for ${listing?.address ?? form.street}. Collecting rentals now.`);
+        navigate(`/listings/${created.listingId}/cma`);
+        return;
+      }
+      if (created.status === "needs_info") toast.error(created.statusNote ?? "The lease CMA couldn't start. Check the details.");
       setDone(created._id);
       if (created.status === "approval") toast.info(created.statusNote ?? "Over the monthly limit: sent to an admin for approval.");
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -643,15 +673,11 @@ export function LeaseRequestPage() {
               Lease CMA request received
             </h1>
             <p className="text-muted-foreground">
-              We'll pull{" "}
-              {kind === "commercial"
-                ? "commercial lease comps"
-                : "MLS rental comps"}{" "}
-              for <strong className="text-foreground">{form.street}</strong> and
-              build a branded rent analysis with a suggested asking{" "}
-              {kind === "commercial" ? "rate" : "rent"} and a comps workbook.
-              Follow its status under My requests. The PDF shows up there when
-              it's ready.
+              The request for{" "}
+              <strong className="text-foreground">{form.street}</strong> is
+              saved. It starts in the CMA Builder as soon as it can (an admin
+              approval or a missing detail may be holding it). Follow its status
+              under My requests.
             </p>
             <div className="flex gap-3 justify-center pt-2">
               <Button asChild>
@@ -720,8 +746,8 @@ export function LeaseRequestPage() {
         </div>
         <p className="text-muted-foreground">
           {com
-            ? "For a storefront, office, industrial or other commercial space. We pull lease comps, compare $/SF and lease structure, and build a branded rent analysis with a suggested asking rate."
-            : "For a house, condo or apartment for rent. We pull MLS rental comps, adjust for size, parking, laundry and finishes, and build a branded rent analysis with a suggested asking rent."}{" "}
+            ? "For a storefront, office, industrial or other commercial space. Pick the listing, and the CMA Builder opens a rent analysis where you add the lease comps (by hand or CSV), compare $/SF and set the asking rate."
+            : "For a house, condo or apartment for rent. Pick the listing, and the CMA Builder collects asking rents for similar homes nearby from Zillow and Realtor.com, adjusts for size, bathrooms and parking, and opens the rent analysis for you to review and publish."}{" "}
           Only <strong>*</strong> fields are required.
         </p>
       </div>
@@ -893,6 +919,14 @@ export function LeaseRequestPage() {
           <CardTitle>3 · Property address</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-6">
+          {!editId && (
+            <ListingPicker
+              className="sm:col-span-6"
+              onPick={fromListing}
+              hideCmaOpen
+              hint="The lease CMA is built on this listing in the CMA Builder. Fills in the owner and address."
+            />
+          )}
           <Field label="Street address *" className="sm:col-span-4">
             <Input
               name="street"

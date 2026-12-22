@@ -31,7 +31,9 @@ function Actions({ r, onRevised }: { r: Report; onRevised: (id: string) => void 
   const { data: sources } = useApiData(canRecollect ? `cma:providers:${listingId}` : null, () => cmaBuilderApi.providers(listingId));
   const sourceAvailable = sources?.items.some(source => source.id === r.provider && source.available);
   const switchSource = sourceAvailable === false;
-  const fallbackSource = sources?.items.find(source => source.available && !source.isFixture && source.kind === "api")
+  // A lease CMA only takes rental listings (or manual entry); a sale CMA never takes rentals.
+  const lease = r.content.reportType === "lease";
+  const fallbackSource = sources?.items.find(source => source.available && !source.isFixture && source.kind === "api" && (source.id === "rentals") === lease)
     ?? sources?.items.find(source => source.available && source.id === "manual");
   const run = async (kind: "revise" | "refresh" | "switch-source" | "retry" | "cancel") => {
     setBusy(kind);
