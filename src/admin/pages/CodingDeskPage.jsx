@@ -6,6 +6,7 @@ import DataTable, { Badge, Cell, Metrics, Segmented } from '../components/common
 import ManagementDialog from '../components/common/ManagementDialog';
 import ManagementList from '../components/common/ManagementList';
 import CodingPlan from '../components/CodingPlan';
+import CodingRepo from '../components/CodingRepo';
 import CodingVoice from '../components/CodingVoice';
 import { routes } from '../routes';
 import { codingRequests, dollars, TASK_STATUS, useGetCodingTasksQuery, when } from '../services/codingApi';
@@ -23,10 +24,11 @@ const MAX_SHOTS = 5;
 const actions = {
   create: {
     title: 'New coding task', label: 'Start the task', success: 'Task added. The AI is starting on it.', wide: true,
-    describe: () => 'Say what should change, the way you’d tell a person: type it, or tap the mic and explain it out loud. Then build a plan, read it, and start the task. Nothing reaches the live site until you approve it.',
-    fields: ({ models, budget, maxBudget }, { setReady }) => (
+    describe: () => 'Say what should change, the way you’d tell a person: type it, or tap the mic and explain it out loud. Pick which code it’s for: the Hub, or one of your own GitHub repositories. Then build a plan, read it, and start the task. Nothing is changed until you approve it.',
+    fields: ({ models, budget, maxBudget, hubReady }, { setReady }) => (
       <div className="management-stack">
         <CodingVoice />
+        <CodingRepo hubReady={hubReady} />
         <label>Title<input name="title" required minLength={3} maxLength={120} autoFocus placeholder="Add a phone filter to New Leads" /></label>
         <label>What should change?
           <textarea name="details" required minLength={10} maxLength={10000} rows={7}
@@ -64,7 +66,7 @@ const actions = {
       return codingRequests.create({
         title: form.get('title'), details: form.get('details'), doneWhen: form.get('doneWhen') || undefined,
         model: form.get('model'), budgetCents: Math.round(Number(form.get('budget')) * 100), shotKeys,
-        plan: form.get('plan') || undefined, planSessionId,
+        plan: form.get('plan') || undefined, planSessionId, repo: form.get('repo') || undefined,
       });
     },
   },
@@ -76,15 +78,17 @@ export default function CodingDeskPage() {
   const [params, setParams] = useSearchParams();
   const query = useGetCodingTasksQuery(undefined, { pollingInterval: 20_000, skipPollingIfUnfocused: true });
   const view = views[params.get('view')] ? params.get('view') : 'open';
-  const ready = query.data && !query.data.missing.length;
+  // The AI settings are enough for tasks in admins' own repos; the Hub also needs its GitHub tokens.
+  const ready = query.data && !(query.data.missingForOwn ?? query.data.missing).length;
+  const hubReady = Boolean(query.data && !query.data.missing.length);
 
   return (
     <>
       <ManagementList title="Coding desk" label="coding tasks" query={query}
-        description="Describe a change to the Hub. The AI codes it, you try it on a preview with test data, and Approve puts it on the live site."
+        description="Describe a change to the Hub, or to one of your own GitHub repositories. The AI codes it; for the Hub you try it on a preview with test data and Approve puts it live, for your repo you read its pull request and Approve merges it."
         primaryAction={(
           <button type="button" className="primary" disabled={!ready}
-            onClick={() => dispatch(openModal({ scope: 'coding', action: 'create', models: query.data.models, budget: query.data.defaultBudgetCents, maxBudget: query.data.maxBudgetCents }))}>
+            onClick={() => dispatch(openModal({ scope: 'coding', action: 'create', hubReady, models: query.data.models, budget: query.data.defaultBudgetCents, maxBudget: query.data.maxBudgetCents }))}>
             <Plus size={16} aria-hidden="true" />New task
           </button>
         )}
@@ -98,7 +102,7 @@ export default function CodingDeskPage() {
         )}>
         {({ tasks, missing }) => (
           <>
-            {missing.length > 0 && <p className="page-note warn">The Coding desk isn’t set up yet. Missing on the backend: {missing.join(', ')}.</p>}
+            {missing.length > 0 && <p className="page-note warn">The Coding desk isn’t fully set up for the Hub yet. Missing on the backend: {missing.join(', ')}.</p>}
             <div className="toolbar">
               <Segmented label="Coding tasks" value={view} onChange={(next) => setParams(next === 'open' ? {} : { view: next }, { replace: true })}
                 options={Object.entries(views).map(([key, [text, test]]) => [key, text, tasks.filter(test).length])} />
@@ -106,8 +110,8 @@ export default function CodingDeskPage() {
             <DataTable label="Coding tasks" rows={tasks.filter(views[view][1])} rowLabel={(t) => t.title}
               empty={view === 'open' ? 'No open tasks. Press “New task” to add one.' : 'Nothing here yet.'}
               columns={[
-                { header: 'Task', className: 'wide', cell: (t) => <Cell main={<Link to={routes.coding + '/' + t.id}>#{t.number} {t.title}</Link>} sub={t.note} /> },
-                { header: 'Status', cell: (t) => <Badge tone={TASK_STATUS[t.status][1]}>{TASK_STATUS[t.status][0]}</Badge> },
+                { header: 'Task', className: 'wide', cell: (t) => <Cell main={<Link to={routes.coding + '/' + t.id}>#{t.number} {t.title}</Link>} sub={t.repo ? [t.repo, t.note].filter(Boolean).join(' · ') : t.note} /> },
+                { header: 'Status', cell: (t) => <Badge tone={TASK_STATUS[t.status][1]}>{t.repo && t.status === 'live' ? 'Merged' : TASK_STATUS[t.status][0]}</Badge> },
                 { header: 'AI cost', align: 'end', cell: (t) => <Cell main={dollars(t.spentCents)} sub={'of ' + dollars(t.budgetCents)} /> },
                 { header: 'Added', className: 'nowrap', cell: (t) => <Cell main={when(t.createdAt)} sub={t.createdBy} /> },
               ]} />

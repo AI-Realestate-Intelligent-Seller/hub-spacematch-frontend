@@ -1,7 +1,7 @@
 // Coding desk "Build plan" (New task form): the AI reads the code and writes a plan; the admin reads it, then
 // "Start the task" builds it in the same session (backend coding.plan.ts). The form can't start until a plan is
 // ready. Changing the wording afterwards only warns (the request wins over the plan when it builds); changing the
-// model or the screenshots needs an updated plan, because the planning session has the old ones.
+// model, the screenshots or the repo needs an updated plan, because the planning session has the old ones.
 import { Check, Circle, ClipboardList, Loader2, RefreshCw, Square, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiError, sendRequest } from '../services/api';
@@ -19,7 +19,7 @@ const STAGES = [
 const shotsOf = (form) => form.elements.shots ? [...form.elements.shots.files] : [];
 const shotId = (files) => files.map((f) => f.name + ':' + f.size + ':' + f.lastModified).join('|');
 const textOf = (form) => ['title', 'details', 'doneWhen'].map((k) => form.elements[k]?.value.trim() ?? '').join('\u0000');
-const setupOf = (form) => (form.elements.model?.value ?? '') + '|' + shotId(shotsOf(form));
+const setupOf = (form) => (form.elements.model?.value ?? '') + '|' + shotId(shotsOf(form)) + '|' + (form.elements.repo?.value ?? '');
 const clock = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 /** The plan as written: label lines become headings, "- " lines become lists. */
@@ -135,7 +135,7 @@ export default function CodingPlan({ setReady }) {
       const started = await sendRequest(codingRequests.plan({
         title: f.elements.title.value, details: f.elements.details.value, doneWhen: f.elements.doneWhen.value || undefined,
         model: f.elements.model.value, budgetCents: Math.round(Number(f.elements.budget.value) * 100), shotKeys,
-        sessionId: plan?.sessionId ?? follow.current?.sessionId,
+        sessionId: plan?.sessionId ?? follow.current?.sessionId, repo: f.elements.repo?.value || undefined,
       }));
       follow.current = { ...started, shotKeys, text0, setup0 };
       setChanged('');
@@ -203,7 +203,7 @@ export default function CodingPlan({ setReady }) {
         <div className="plan-ready">
           <PlanText text={plan.text} />
           <p className="field-hint">Read {status?.filesRead ?? 0} file{status?.filesRead === 1 ? '' : 's'} · planning cost {dollars(cost)}, counted in the task’s cost.</p>
-          {changed === 'setup' && <p className="page-note warn"><TriangleAlert size={15} aria-hidden="true" /> You changed the model or the screenshots. Update the plan before you start.</p>}
+          {changed === 'setup' && <p className="page-note warn"><TriangleAlert size={15} aria-hidden="true" /> You changed the model, the screenshots or which code it’s for. Update the plan before you start.</p>}
           {changed === 'text' && <p className="page-note warn"><TriangleAlert size={15} aria-hidden="true" /> You changed the request after this plan. Update the plan to match, or start anyway: the request wins where they differ.</p>}
           <div className="plan-actions">
             <button type="button" onClick={() => void build()}><RefreshCw size={14} aria-hidden="true" /> Update plan</button>

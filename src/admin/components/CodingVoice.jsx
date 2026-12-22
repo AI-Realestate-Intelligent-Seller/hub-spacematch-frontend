@@ -66,6 +66,7 @@ export default function CodingVoice() {
         before.current = current;
         write({ title: r.title || current.title, details: r.details || current.details, doneWhen: r.doneWhen || current.doneWhen });
         setMissing(r.missing ?? []);
+        if (r.repo) form()?.dispatchEvent(new CustomEvent('coding-repo', { detail: { repo: r.repo } })); // CodingRepo picks it
         setPhase('done');
       })
       .catch((e) => { setPhase('idle'); setErr(apiError(e).message || 'Couldn’t read that. Try again.'); });

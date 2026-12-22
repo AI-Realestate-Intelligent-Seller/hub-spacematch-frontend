@@ -23,7 +23,7 @@ export type ChatItem =
   | { role: "assistant"; text: string; steps: string[]; at: number; buttons?: ChatButton[]; sources?: { title: string; url: string }[]; sourcesSearched?: boolean; references?: { n: number; title: string; url?: string }[]; images?: ChatImage[]; files?: ChatFile[]; coding?: CodingWatch[] };
 /** A Coding desk plan or task Kohda started in this reply: the chat follows it live (CodingWatch.tsx). */
 export type CodingWatch =
-  | { kind: "plan"; session: string; file: string; title: string }
+  | { kind: "plan"; session: string; file: string; title: string; repo?: string }
   | { kind: "task"; id?: string; _id?: string; number?: number; title: string };
 /** An action Kohda proposed, waiting for Confirm / Cancel. */
 export type PendingAction = { _id: string; label: string; summary: string; fields: [string, string][] };

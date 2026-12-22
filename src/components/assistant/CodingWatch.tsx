@@ -8,7 +8,7 @@ import { type ChatButton, type CodingWatch as Watch, idOf } from "../../lib/assi
 
 type PlanStatus = { stage: "starting" | "reading" | "writing" | "ready" | "failed"; note: string; steps: string[]; filesRead: number; costCents: number; plan?: string; error?: string };
 type TaskLog = { at: string; text: string };
-type Task = { id: string; number: number; title: string; status: string; note: string | null; problem: string | null; spentCents: number; budgetCents: number; previewUrl: string | null; log: TaskLog[] };
+type Task = { id: string; number: number; title: string; status: string; note: string | null; problem: string | null; spentCents: number; budgetCents: number; previewUrl: string | null; log: TaskLog[]; targetRepo?: string | null; targetBranch?: string | null; pullUrl?: string | null };
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const BUSY_TASK = ["working", "checking", "deploying"];
@@ -20,6 +20,12 @@ const TASK_STAGE: Record<string, string> = {
   deploying: "Going live",
   live: "Live on the Hub",
   rejected: "Rejected",
+};
+/** A task in an admin's own GitHub repo: a pull request instead of a preview, merged instead of put live. */
+const OWN_STAGE: Record<string, string> = {
+  checking: "Checking: the repository's own checks",
+  ready: "Ready: read the pull request",
+  live: "Merged",
 };
 const PLAN_STEPS = ["starting", "reading", "writing", "ready"] as const;
 const PLAN_LABEL = { starting: "Starting the AI", reading: "Reading the code", writing: "Writing the plan", ready: "Plan ready" } as const;
@@ -107,7 +113,7 @@ function PlanWatch({ watch, canReply, onButton, Text }: Props & { watch: Extract
         ))}
       </ol>
       {s.stage !== "ready" && s.steps.length > 0 && <p className="kohda-coding-note">{s.steps[s.steps.length - 1]}</p>}
-      <p className="kohda-coding-meta">{dollars(s.costCents)} so far · nothing in the Hub changes until it's built and approved</p>
+      <p className="kohda-coding-meta">Repo: {watch.repo ?? "SpaceMatch Hub"} · {dollars(s.costCents)} so far · nothing changes until it's built and approved</p>
       {s.stage === "ready" && s.plan && (
         <>
           <div className={open ? "kohda-coding-plan" : "kohda-coding-plan kohda-coding-plan-short"}><Text text={s.plan} /></div>
@@ -141,6 +147,7 @@ function TaskWatch({ watch, canReply, onButton }: Props & { watch: Extract<Watch
   const buttons: ChatButton[] = [];
   if (t.status === "ready") {
     if (t.previewUrl) buttons.push({ label: "Open preview", kind: "open", value: `${page}?preview=1` });
+    if (t.pullUrl && /^https:\/\/github\.com\//.test(t.pullUrl)) buttons.push({ label: "Open pull request", kind: "open", value: t.pullUrl });
     if (canReply) {
       buttons.push(
         { label: "Approve", kind: "reply", value: `Approve task #${t.number}` },
@@ -155,12 +162,12 @@ function TaskWatch({ watch, canReply, onButton }: Props & { watch: Extract<Watch
   const recent = t.log.slice(-3);
   return (
     <Card icon={icon} title={name}>
-      <p className="kohda-coding-stage" data-state={busy ? "now" : t.status}>{TASK_STAGE[t.status] ?? t.status}</p>
+      <p className="kohda-coding-stage" data-state={busy ? "now" : t.status}>{(t.targetRepo && OWN_STAGE[t.status]) || TASK_STAGE[t.status] || t.status}</p>
       {t.note && <p className="kohda-coding-note">{t.note}</p>}
       {busy && recent.length > 0 && (
         <ul className="kohda-coding-log">{recent.map(l => <li key={`${l.at}${l.text}`}>{l.text}</li>)}</ul>
       )}
-      <p className="kohda-coding-meta">{dollars(t.spentCents)} of {dollars(t.budgetCents)} used{t.status === "ready" ? " · the preview runs on test data" : ""}</p>
+      <p className="kohda-coding-meta">{t.targetRepo ? `${t.targetRepo} · ` : ""}{dollars(t.spentCents)} of {dollars(t.budgetCents)} used{t.status === "ready" && !t.targetRepo ? " · the preview runs on test data" : ""}</p>
       <Actions onButton={onButton} buttons={buttons} />
     </Card>
   );

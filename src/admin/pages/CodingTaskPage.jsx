@@ -1,4 +1,5 @@
-// One coding task: where it is, what the AI did, the preview, and Approve / Ask for changes / Reject.
+// One coding task: where it is, what the AI did, the preview (or, in an admin's own GitHub repo, the pull request), and
+// Approve / Ask for changes / Reject.
 import { PlanText } from '../components/CodingPlan';
 import { ArrowLeft, Check, ExternalLink, MessageSquareText, RotateCw, Wallet, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +16,7 @@ import { webLink } from '../utils/links';
 import { apiError, sendRequest } from '../services/api';
 
 const BUSY = ['working', 'checking', 'deploying'];
-const REPOS = { frontend: 'Website', backend: 'API', kohda: 'Kohda' };
+const REPOS = { frontend: 'Website', backend: 'API', kohda: 'Kohda', own: 'Repository' };
 /** Kohda runs on Render: no preview, only its checks (and it has a part only when the task changed it). */
 const PREVIEWED = ['frontend', 'backend'];
 const CHECK = { waiting: ['Running', 'info'], passed: ['Passed', 'ok'], failed: ['Failed', 'bad'] };
@@ -23,6 +24,7 @@ const BUILD = { waiting: ['Building', 'info'], passed: ['Ready', 'ok'], failed: 
 const LIVE = { waiting: ['Going live', 'info'], passed: ['Live', 'ok'], failed: ['Failed', 'bad'] };
 const RETRY = {
   start: 'Try again', stopped: 'Let it continue', empty: 'Try again', checks: 'Ask the AI to fix it', preview: 'Ask the AI to fix it', conflict: 'Update with the live code',
+  github: 'Try again', merge: 'Try approving again',
 };
 const changedRepos = (task) => Object.keys(REPOS).filter((r) => task.repos[r]?.files.length);
 const canRetry = (task) => task.status === 'attention' && RETRY[task.problem] &&
@@ -30,9 +32,16 @@ const canRetry = (task) => task.status === 'attention' && RETRY[task.problem] &&
 
 const actions = {
   approve: {
-    title: 'Approve and put it live?', label: 'Approve', success: 'Approved. It’s going to the live site now.',
-    describe: ({ task }) => '“' + task.title + '” will be merged and everyone will get it on the live site in a few minutes.',
-    fields: ({ task }) => (
+    title: 'Approve?', label: 'Approve', success: 'Approved.',
+    describe: ({ task }) => (task.targetRepo
+      ? 'The pull request for “' + task.title + '” will be merged into ' + (task.targetBranch ?? 'main') + ' of ' + task.targetRepo + '.'
+      : '“' + task.title + '” will be merged and everyone will get it on the live site in a few minutes.'),
+    fields: ({ task }) => task.targetRepo ? (
+      <div className="management-stack">
+        {task.cautions.map((text) => <p className="page-note warn" key={text}>{text}</p>)}
+        <label className="check-label"><input type="checkbox" required /> I’ve read the pull request</label>
+      </div>
+    ) : (
       <div className="management-stack">
         {task.cautions.map((text) => <p className="page-note warn" key={text}>{text}</p>)}
         {task.databaseChange ? (
@@ -47,7 +56,7 @@ const actions = {
   },
   changes: {
     title: 'Ask for changes', label: 'Send to the AI', success: 'Sent. The AI is working on it.',
-    describe: () => 'The AI keeps what it did and changes only this. You get a new preview afterwards.',
+    describe: ({ task }) => 'The AI keeps what it did and changes only this. ' + (task.targetRepo ? 'The pull request is updated afterwards.' : 'You get a new preview afterwards.'),
     fields: () => <label>What should be different?<textarea name="text" required minLength={3} maxLength={5000} rows={6} autoFocus /></label>,
     request: ({ task }, form) => codingRequests.act(task.id, 'changes', { text: form.get('text') }),
   },
@@ -67,9 +76,11 @@ const actions = {
     request: ({ task }, form) => codingRequests.act(task.id, 'budget', { budgetCents: Math.round(Number(form.get('budget')) * 100) }),
   },
   reject: {
-    title: 'Reject this task?', label: 'Reject task', danger: true, success: 'Task rejected. The live site wasn’t changed.',
-    describe: ({ task }) => 'The AI stops and its code for “' + task.title + '” is thrown away' +
-      (task.databaseChange ? ', and what it added to the preview’s test database is removed' : '') + '. The live site isn’t affected. This can’t be undone.',
+    title: 'Reject this task?', label: 'Reject task', danger: true, success: 'Task rejected. Nothing was merged.',
+    describe: ({ task }) => (task.targetRepo
+      ? 'The AI stops, its pull request in ' + task.targetRepo + ' is closed and its branch removed. Nothing is merged. This can’t be undone.'
+      : 'The AI stops and its code for “' + task.title + '” is thrown away' +
+        (task.databaseChange ? ', and what it added to the preview’s test database is removed' : '') + '. The live site isn’t affected. This can’t be undone.'),
     request: ({ task }) => codingRequests.act(task.id, 'reject'),
   },
 };
@@ -149,10 +160,14 @@ function Actions({ task }) {
   const closed = ['live', 'deploying', 'rejected'].includes(task.status) || task.problem === 'deploy';
   if (closed) return null;
   const preview = webLink(task.previewUrl);
+  const pull = webLink(task.pullUrl);
   return (
     <div className="task-actions">
       {preview && task.status !== 'working' && (
         <OpenPreview task={task} url={preview} />
+      )}
+      {pull && task.status !== 'working' && (
+        <a className="button primary" href={pull} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" />Open pull request</a>
       )}
       {task.status === 'ready' && <button type="button" onClick={() => open('approve')}><Check size={16} aria-hidden="true" />Approve</button>}
       {canRetry(task) && <button type="button" className="primary" onClick={() => open('retry')}><RotateCw size={16} aria-hidden="true" />{RETRY[task.problem]}</button>}
@@ -164,7 +179,7 @@ function Actions({ task }) {
 }
 
 function Task({ task }) {
-  const [name, tone] = TASK_STATUS[task.status];
+  const [name, tone] = task.targetRepo && task.status === 'live' ? ['Merged', 'ok'] : TASK_STATUS[task.status];
   const repos = Object.keys(REPOS).filter((r) => task.repos[r]);
   const changed = changedRepos(task);
   return (
@@ -175,7 +190,8 @@ function Task({ task }) {
           <p>{task.note || (task.status === 'working' ? 'You can close this page. You’ll get a notification when it’s ready.' : null)}</p>
         </div>
         <Actions task={task} />
-        {task.status === 'ready' && <p className="field-hint">The preview is a separate copy with test data. Open preview signs you in there as yourself, with no password.</p>}
+        {task.status === 'ready' && !task.targetRepo && <p className="field-hint">The preview is a separate copy with test data. Open preview signs you in there as yourself, with no password.</p>}
+        {task.status === 'ready' && task.targetRepo && <p className="field-hint">There’s no preview for your own repositories: read the changes on the pull request. Approve merges it into {task.targetBranch ?? 'main'}.</p>}
       </section>
       <div className="task-layout">
         <div className="task-column">
@@ -192,10 +208,11 @@ function Task({ task }) {
         <div className="task-column">
           {repos.length > 0 && (
             <section className="panel task-card">
-              <h2>Checks and preview</h2>
+              <h2>{task.targetRepo ? 'Checks' : 'Checks and preview'}</h2>
               <ul className="task-list">
                 {repos.map((r) => {
                   const work = task.repos[r];
+                  if (r === 'own' && work.merged) return <Result key={r} label={'Merged into ' + (task.targetBranch ?? 'main')} check={{ state: 'passed' }} names={{ passed: ['Merged', 'ok'] }} />;
                   if (work.live) return <Result key={r} label={REPOS[r] + ' on the live site'} check={work.live} names={LIVE} />;
                   return [
                     work.files.length > 0 && <Result key={r + 'c'} label={REPOS[r] + ' checks'} check={work.checks} names={CHECK} />,
@@ -237,7 +254,7 @@ export default function CodingTaskPage() {
           <header className="page-header">
             <div>
               <h1>#{task.number} {task.title}</h1>
-              <p className="muted">Added by {task.createdBy}, {when(task.createdAt)} · {task.modelName} · {dollars(task.spentCents)} of {dollars(task.budgetCents)} used
+              <p className="muted">{task.repoLabel ?? 'SpaceMatch Hub'} · Added by {task.createdBy}, {when(task.createdAt)} · {task.modelName} · {dollars(task.spentCents)} of {dollars(task.budgetCents)} used
                 {task.approvedBy && ' · Approved by ' + task.approvedBy + ', ' + when(task.approvedAt)}</p>
             </div>
             <div className="page-actions">{isFetching && <span className="muted"><Spinner /> Updating</span>}</div>
