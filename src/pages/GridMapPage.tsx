@@ -1,21 +1,24 @@
-import { Download, Link2, Maximize2 } from "lucide-react";
+import { ArrowLeft, Download, Link2, Maximize2 } from "lucide-react";
 import { useRef } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { MAP_PAGE, SUBURB_REGIONS, posterUrl } from "@/lib/maps";
 
-// /grid-map: Chicago address grid map. The map is a self-contained static page (public/maps/chicago-grid.html:
+// /grid-map: Chicago & suburbs map. The map is a self-contained static page (public/maps/chicago-grid.html:
 // Leaflet + City of Chicago neighborhoods, CTA lines and a grid model fitted to ~2,100 geocoded addresses and
-// intersections). Map tiles and address lookup come from Esri's public services. The 24x36 poster PDF sits beside it.
+// intersections, plus 223 suburbs with county lines and Metra stops, from the live Hub 2026-12-22, merged with
+// our search/tooltip pass). Map tiles and address lookup come from Esri's public services. Posters: lib/maps.ts.
 // The page passes ?q= / ?at= through to the map, and the "Try" buttons search inside it (postMessage, same origin).
 
-const MAP = "/maps/chicago-grid.html";
-const POSTER = "/maps/SpaceMatch_Chicago_Grid_Map_24x36.pdf";
+const MAP = MAP_PAGE;
+const POSTER = posterUrl("chicago");
 const TRY: { q: string; tip: string }[] = [
   { q: "Fullerton & Ashland", tip: "Two streets: the corner's grid numbers" },
   { q: "6300 S 1600 E", tip: "A grid point: the real streets at that spot" },
   { q: "Logan Square", tip: "A neighborhood: where it sits and how far it runs" },
   { q: "233 S Wacker Dr", tip: "An address: its grid point and neighborhood" },
+  { q: "Naperville", tip: "A suburb: its county, Metra stops and region" },
 ];
 
 const btn =
@@ -55,10 +58,13 @@ export function GridMapPage() {
       <div className="space-y-3" data-testid="grid-map-page">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="font-['Playfair_Display'] text-[28px] font-semibold leading-tight text-[#0A0A0A]">Chicago grid map</h1>
+            <Link to="/maps" className="mb-1 inline-flex items-center gap-1 text-[15px] font-semibold text-[#7a5a26] hover:underline" data-testid="grid-all-maps">
+              <ArrowLeft className="size-4" /> All maps
+            </Link>
+            <h1 className="font-['Playfair_Display'] text-[28px] font-semibold leading-tight text-[#0A0A0A]">Chicago &amp; suburbs map</h1>
             <p className="mt-1 max-w-[62ch] text-[16px] leading-snug text-stone-700">
-              Find any address on the city grid. Type an address, two streets or a neighborhood, or tap the map for that spot's grid
-              address, neighborhood and nearest L stop.
+              Type an address, a grid point like 2400 N 1600 W, two streets, or a suburb. Tap the city for its grid address, or a suburb
+              for its county and Metra stops. Use Jump to for each suburb region.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -79,6 +85,21 @@ export function GridMapPage() {
             </Tip>
           </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2" data-testid="suburb-posters">
+          <span className="text-[15px] font-semibold text-stone-700">Suburb posters (24x36):</span>
+          {SUBURB_REGIONS.map(r => (
+            <Tip key={r.id} tip={`${r.name}: ${r.sub}, ${r.towns} towns`}>
+              <a
+                href={posterUrl(r.id)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#F7F5F1] px-3.5 text-[15px] font-semibold text-[#0A0A0A] ring-1 ring-[#E4DED3] transition-colors hover:bg-[#EFEAE1] hover:ring-[#9C7434] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9C7434]"
+              >
+                <Download className="size-4" /> {r.name.replace(" Suburbs", "")}
+              </a>
+            </Tip>
+          ))}
+        </div>
         <div className="flex flex-wrap items-center gap-2" data-testid="grid-try">
           <span className="text-[15px] font-semibold text-stone-700">Try:</span>
           {TRY.map(t => (
@@ -95,9 +116,9 @@ export function GridMapPage() {
         </div>
         <iframe
           ref={frame}
-          title="Chicago grid map"
+          title="Chicago and suburbs map"
           src={src}
-          className="block h-[calc(100dvh-260px)] min-h-[520px] w-full rounded-2xl border-0 bg-[#0B0B0C] shadow"
+          className="block h-[calc(100dvh-300px)] min-h-[520px] w-full rounded-2xl border-0 bg-[#0B0B0C] shadow"
           data-testid="grid-frame"
           allow="clipboard-write; geolocation"
         />

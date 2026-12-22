@@ -79,6 +79,7 @@ import { NetSheetPage } from "@/pages/NetSheetPage";
 import { SignaturePage } from "@/pages/SignaturePage";
 import { MyPagePage } from "@/pages/MyPagePage";
 import { GridMapPage } from "@/pages/GridMapPage";
+import { MapsPage } from "@/pages/MapsPage";
 import { JoinPage } from "@/pages/JoinPage";
 import { LegalPage } from "@/pages/LegalPage";
 import { Skeleton } from "@/components/hub/FormState";
@@ -182,6 +183,7 @@ export function AuthenticatedRoutes() {
           <Route path="/signature" element={<SignaturePage />} />
           <Route path="/my-page" element={<MyPagePage />} />
           <Route path="/grid-map" element={<GridMapPage />} />
+          <Route path="/maps" element={<MapsPage />} />
           <Route path="/training" element={<TrainingPage />} />
           <Route path="/presentations" element={<PresentationsPage />} />
           <Route path="/playbooks" element={<PlaybooksPage />} />

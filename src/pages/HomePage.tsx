@@ -8,6 +8,7 @@ import { GetHelpDialog } from "@/components/hub/GetHelpDialog";
 import { GlobalSearch } from "@/components/hub/GlobalSearch";
 import { InstallCard } from "@/components/hub/InstallCard";
 import { MorningReportCard } from "@/components/hub/MorningReportCard";
+import { MapsTile } from "@/components/hub/MapsTile";
 import { BrokerHomeCard } from "@/components/hub/BrokerHomeCard";
 import { MOMENTS, myTools } from "@/lib/catalog";
 import { PROFILE_APPS, profileAppPath, smsHref, telHref } from "@/lib/hub";
@@ -667,6 +668,7 @@ export function HomePage() {
       )}
 
       <DeskTile />
+      <MapsTile />
       <AnnouncementsPreview />
 
       {/* Tools: one tap into the apps they use daily */}
