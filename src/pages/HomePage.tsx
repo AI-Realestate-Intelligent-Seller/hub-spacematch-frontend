@@ -9,6 +9,7 @@ import { GlobalSearch } from "@/components/hub/GlobalSearch";
 import { InstallCard } from "@/components/hub/InstallCard";
 import { MorningReportCard } from "@/components/hub/MorningReportCard";
 import { MapsTile } from "@/components/hub/MapsTile";
+import { PlanCard, PlanHelpNudge } from "@/components/hub/PlanCard";
 import { BrokerHomeCard } from "@/components/hub/BrokerHomeCard";
 import { MOMENTS, myTools } from "@/lib/catalog";
 import { PROFILE_APPS, profileAppPath, smsHref, telHref } from "@/lib/hub";
@@ -506,6 +507,10 @@ export function HomePage() {
       )}
 
       <StartHere />
+
+      {/* Your 90 days: first 90 days only, closable (Viktor's 11-26 plan upgrade) */}
+      <PlanCard />
+      {me?.isStaff && <PlanHelpNudge />}
 
       {me?.isStaff && <MorningReportCard />}
       {user?.role === "broker" && <BrokerHomeCard />}

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/apiData";
+import { useGrowthTeam } from "@/lib/learningApi";
 import { useScoreboard } from "@/lib/teamApi";
 
 const TZ = "America/Chicago";
@@ -28,6 +29,9 @@ function ago(t: number | null) {
 export function AdoptionPage() {
   const [week, setWeek] = useState<number | undefined>(undefined);
   const { data, error } = useScoreboard(week);
+  // 90-day plan progress per agent: tasks done and current week.
+  const plan = useGrowthTeam(true).data;
+  const planOf = new Map((plan ?? []).map(p => [p.email.toLowerCase(), p]));
 
   if (error instanceof ApiError && error.status === 403) return <div className="py-16 text-center text-stone-600">The adoption scoreboard is for Hub admins.</div>;
   if (error && !data) return <div className="py-16 text-center text-stone-600">{apiErrorMessage(error)}</div>;
@@ -143,7 +147,14 @@ export function AdoptionPage() {
                   ))}
                   {!areas.length && !acts.length && <span className="text-sm text-stone-400">Nothing this week</span>}
                 </div>
-                <div className="text-sm text-stone-600 md:text-right">Last seen: {ago(r.lastSeen)}</div>
+                <div className="text-sm text-stone-600 md:text-right">
+                  Last seen: {ago(r.lastSeen)}
+                  {planOf.get(r.email.toLowerCase()) && (
+                    <div className="mt-0.5 font-medium text-[#7a5a26]" data-testid="adoption-plan">
+                      90-day plan {planOf.get(r.email.toLowerCase())!.done}/{planOf.get(r.email.toLowerCase())!.total} · W{planOf.get(r.email.toLowerCase())!.week}
+                    </div>
+                  )}
+                </div>
               </li>
             );
           })}

@@ -1,5 +1,6 @@
 // Learn section on the Express backend (/api/v1/learning): SpaceMatch Academy and the 90-day plan.
 // Was convex/training.ts, trainingFiles.ts and growth.ts.
+import type { AutoState } from "../../convex/growthPlan";
 import { apiGet, apiSend, useApiData } from "./apiData";
 
 type TrackStatus = {
@@ -23,9 +24,20 @@ export type AcademyTeamRow = {
 };
 export type GrowthMine = { done: string[]; level: number; startedAt: number | null; total: number };
 export type GrowthTeamRow = {
-  name: string; email: string; done: number; total: number;
+  name: string; email: string; done: number; total: number; day: number; week: number;
   levels: { title: string; done: number; total: number }[];
   startedAt: number | null; updatedAt: number | null;
+};
+/** The 90-day plan's inputs; the page and Home card run computePlan() on them (convex/growthPlan.ts). */
+export type GrowthPlanData = {
+  name: string; email: string; isSelf: boolean; isAgent: boolean; canEdit: boolean; canHelp: boolean;
+  helperName: string; helpContact: string;
+  helped: { _id: string; byName: string }[]; helpOpen: string[]; // fromApi(): id → _id
+  stored: string[]; level: number; start: number; auto: AutoState; mailOn: boolean;
+};
+export type GrowthHelpRow = {
+  _id: string; agentEmail: string; agentName: string; phone: string | null; itemId: string; itemText: string;
+  status: "open" | "done"; createdAt: number; doneAt: number | null; doneByName: string | null;
 };
 
 export const useAcademy = () =>
@@ -50,7 +62,30 @@ export const learningApi = {
   certify: (email: string, trackId: string, on: boolean) => apiSend("PUT", "/learning/academy/certify", { email, trackId, on }),
   toggleGrowth: (itemId: string, done: boolean) => apiSend("PUT", `/learning/growth/items/${encodeURIComponent(itemId)}`, { done }),
   setGrowthLevel: (level: number) => apiSend("PUT", "/learning/growth/level", { level }),
+  /** Help mode: staff check a task on an agent's plan. */
+  helpToggleGrowth: (agentEmail: string, itemId: string, done: boolean) =>
+    apiSend("PUT", `/learning/growth/help-items/${encodeURIComponent(itemId)}`, { agentEmail, done }),
+  requestGrowthHelp: (itemId: string) => apiSend<{ already: boolean }>("POST", "/learning/growth/help", { itemId }),
+  cancelGrowthHelp: (itemId: string) => apiSend("DELETE", `/learning/growth/help/${encodeURIComponent(itemId)}`),
+  growthHelpDone: (agentEmail: string, id: string) => apiSend("POST", "/learning/growth/help/done", { agentEmail, id }),
+  setGrowthMail: (on: boolean) => apiSend("PUT", "/learning/growth/mail", { on }),
+  growthMailTest: (agentEmail?: string) => apiSend<{ sent?: string[]; skipped?: string }>("POST", "/learning/growth/mail/test", agentEmail ? { agentEmail } : {}, false),
 };
+
+/** One person's 90-day plan: own (no email) or, for staff, an agent's. */
+export const useGrowthPlan = (agentEmail?: string) =>
+  useApiData(`learning:growth-plan:${agentEmail ?? "me"}`, async () => {
+    const r = await apiGet<GrowthPlanData>(`/learning/growth/plan${agentEmail ? `?agent=${encodeURIComponent(agentEmail)}` : ""}`);
+    return { ...r, helped: r.helped ?? [], helpOpen: r.helpOpen ?? [], stored: r.stored ?? [], auto: r.auto ?? {} };
+  });
+
+/** Staff: who asked for help with their plan (open first, then the last 2 weeks of finished ones). */
+export const useGrowthHelp = (enabled: boolean) =>
+  useApiData(enabled ? "learning:growth-help" : null, async () => {
+    const r = await apiGet<{ open: GrowthHelpRow[]; done: GrowthHelpRow[] }>("/learning/growth/help");
+    const n = (h: GrowthHelpRow) => ({ ...h, phone: h.phone ?? null, doneAt: h.doneAt ?? null, doneByName: h.doneByName ?? null });
+    return { open: (r.open ?? []).map(n), done: (r.done ?? []).map(n) };
+  });
 
 export const useGrowth = () =>
   useApiData("learning:growth", async () => {

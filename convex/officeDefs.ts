@@ -8,3 +8,5 @@ export const OFFICE_ZIP = "60201";
 export const OFFICE_SHORT = `${OFFICE_LINE1}, ${OFFICE_CITY}`;
 /** "2822 Central St., Evanston, IL 60201" */
 export const OFFICE_ADDRESS = `${OFFICE_SHORT}, ${OFFICE_STATE} ${OFFICE_ZIP}`;
+/** The team's office line (same number as the business card and demo pages). */
+export const OFFICE_PHONE = "(773) 985-7153";

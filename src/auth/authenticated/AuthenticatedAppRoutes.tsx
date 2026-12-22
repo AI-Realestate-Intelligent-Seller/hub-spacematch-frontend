@@ -7,6 +7,7 @@ import { RosterGate } from "@/components/RosterGate";
 import { TeamRosterPage } from "@/pages/TeamRosterPage";
 import { AppLayout } from "@/components/AppLayout";
 import { GrowthPage } from "@/pages/GrowthPage";
+import { GrowthPrintPage } from "@/pages/GrowthPrintPage";
 import { HelpPage } from "@/pages/HelpPage";
 import { FeedbackPage } from "@/pages/FeedbackPage";
 import { GuidePage } from "@/pages/GuidePage";
@@ -139,6 +140,8 @@ export function AuthenticatedRoutes() {
           path="/admin-panel/*"
           element={<Suspense fallback={<main className="mx-auto max-w-6xl px-4 py-8"><Skeleton label="Loading the admin panel" /></main>}><AdminPanel /></Suspense>}
         />
+        {/* Printed 90-day plan week: signed in, but outside the app layout so it prints clean */}
+        <Route path="/growth/print" element={<GrowthPrintPage />} />
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<Navigate to="/home" replace />} />
           <Route path="/home" element={<HomePage />} />
