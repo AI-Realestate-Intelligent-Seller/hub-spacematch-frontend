@@ -6,12 +6,14 @@ import {
   Clock,
   ExternalLink,
   GraduationCap,
+  Play,
   Search,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { PLAYBOOKS, type PlaybookLink } from "@/lib/playbooks";
-import { useAcademy } from "@/lib/learningApi";
+import { TrainingVideoShelf } from "@/components/hub/TrainingVideoShelf";
+import { useAcademy, useAcademyVideo } from "@/lib/learningApi";
 import { useTrainingToggle } from "@/pages/TrainingPage";
 import { TRAINING_MODULE_IDS } from "../../convex/trainingDefs";
 import { AskMuseButton } from "@/components/hub/AskMuseButton";
@@ -62,8 +64,40 @@ function MarkDone({ id }: { id: string }) {
   );
 }
 
+// The playbook's short video (private: agents and staff). Keeps the first link it gets, so a reload after
+// "Mark as done" doesn't swap the source and stop a video that's playing.
+function PlaybookVideo({ video, title }: { video: string; title: string }) {
+  const { data, error } = useAcademyVideo(video);
+  const url = useRef<string | undefined>(undefined);
+  if (!url.current && data?.url) url.current = data.url;
+  if (!data && !error) return null;
+  return (
+    <section id="video" className="scroll-mt-24 overflow-hidden rounded-2xl bg-black ring-1 ring-[#ebe5da]" data-testid="playbook-video">
+      <div className="flex items-center gap-2 px-4 py-2.5 text-[15px] font-semibold text-[#D9BC8C]">
+        <Play className="size-4 fill-[#D9BC8C]" /> Watch first · about 1 minute
+      </div>
+      {url.current ? (
+        // biome-ignore lint/a11y/useMediaCaption: the training videos have no caption files; the written playbook below covers the same steps
+        <video src={url.current} controls playsInline preload="metadata" className="aspect-video w-full" aria-label={`Video: ${title}`} />
+      ) : (
+        <p className="p-5 text-[15px] text-white/80">
+          {error
+            ? "The video for this playbook is for SpaceMatch agents. Sign in with your agent account to watch it."
+            : "This video isn't available yet. The written playbook below covers the same steps."}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function PlaybookDetail({ id }: { id: string }) {
   const p = PLAYBOOKS.find(x => x.id === id);
+  // Opened from the video shelf (#video): scroll to the player once the page has drawn.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run again when another playbook opens
+  useEffect(() => {
+    if (window.location.hash === "#video")
+      setTimeout(() => document.getElementById("video")?.scrollIntoView({ behavior: "smooth" }), 300);
+  }, [id]);
   if (!p)
     return (
       <div className="space-y-3">
@@ -99,6 +133,7 @@ function PlaybookDetail({ id }: { id: string }) {
         </div>
         <AskMuseButton title={p.title} className="mt-4 bg-white/10 ring-1 ring-[#D9BC8C]/50 hover:bg-white/20" />
       </header>
+      {p.video && <PlaybookVideo video={p.video} title={p.title} />}
       {p.sections.map(s => (
         <section
           key={s.h}
@@ -172,6 +207,7 @@ export function PlaybooksPage() {
           .
         </p>
       </div>
+      {!q.trim() && <TrainingVideoShelf />}
       <div className="relative">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
         <input
@@ -199,6 +235,11 @@ export function PlaybooksPage() {
               <div className="mt-2 inline-flex items-center gap-1 text-xs text-stone-400">
                 <Clock className="size-3" /> {p.minutes} min · {p.who}
               </div>
+              {p.video && (
+                <span className="mt-2 ml-2 inline-flex items-center gap-1 rounded-full bg-[#9C7434] px-2 py-0.5 text-xs font-semibold text-white">
+                  <Play className="size-3 fill-white" /> Video
+                </span>
+              )}
             </div>
           </Link>
         ))}

@@ -224,6 +224,7 @@ export const ACADEMY_PLAYBOOKS: Playbook[] = [
     title: "The CMA-First Seller Appointment",
     who: "Every agent working seller leads",
     minutes: 4,
+    video: "vid-cma-first",
     summary:
       "Sellers decide who's serious by who shows up prepared. Our CMA engine lets you walk in with a branded report on their home before the first meeting.",
     tags: "seller lead appointment cma value home value pre-listing conversion",
@@ -531,4 +532,455 @@ export const ACADEMY_PLAYBOOKS: Playbook[] = [
       },
     ],
   },
+  {
+    id: "first-paycheck",
+    n: 33,
+    title: "Your First Paycheck: the 30-Day Plan",
+    who: "Agents who need a closing soon (new, or licensed with little production)",
+    minutes: 5,
+    video: "vid-first-paycheck",
+    summary:
+      "One hour a day for 30 days, aimed at one thing: a signed agreement. Brand and social media (the 90-day plan) keep running in the background, but this hour is only conversations.",
+    tags: "first deal paycheck 30 day plan new agent production appointments daily routine study what to learn",
+    sections: [
+      {
+        h: "Your daily hour",
+        items: [
+          "15 minutes: practice. Run the appointment call or today's objection with your Muse coach, out loud.",
+          "30 minutes: talk to people. New leads first (Speed-to-Lead), then quiet Lofty leads, then home-value calls to people you know.",
+          "15 minutes: log and book. Every call and text goes in Lofty with a next task. Book the next step before you hang up.",
+          "Same time every day. Put it on your calendar as an appointment you can't move.",
+        ],
+        links: [
+          { label: "Muse coach", to: "/muse" },
+          { label: "My inbox", to: "/inbox" },
+        ],
+      },
+      {
+        h: "Week by week",
+        items: [
+          "Week 1, get in front of people: Speed-to-Lead, the objections playbook, and work every lead in your inbox. Goal: 25 real conversations.",
+          "Week 2, seller appointments: 10 home-value calls a day to homeowners you know. Every yes gets a CMA request (4 per month are included). Goal: 2 CMA walk-throughs booked.",
+          "Week 3, fast money: rentals close in weeks, not months. Send renters buildings that pay commission, and host one open house on a team listing. Goal: 1 lease or 3 buyer leads from the open house.",
+          "Week 4, turn people into clients: buyer consultation with a signed buyer agreement, and how to write an Illinois offer. Pick one pay-at-closing lead source with Michael.",
+          "Goal by day 30: 2 appointments held and 1 signed agreement (listing, buyer or lease).",
+        ],
+      },
+      {
+        h: "Count these every Friday",
+        items: [
+          "Conversations (a real back-and-forth, not a voicemail).",
+          "Appointments set, appointments held.",
+          "Agreements signed.",
+          "If conversations are low, the problem is time on the phone. If appointments are low, practice the ask. If agreements are low, bring the recording or notes to Michael.",
+        ],
+        links: [{ label: "Weekly scorecard", to: "/playbooks/weekly-scorecard" }],
+      },
+      {
+        h: "Ask for help early",
+        items: [
+          "Before your first CMA walk-through or buyer consultation, do a 10-minute role-play with Michael or a team lead.",
+          "Pricing, fee questions, business or commercial leads: Michael, the same day.",
+          "Stuck on a lead? Write what you said and what they said, and ask in Slack. Specific questions get fast answers.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "home-value-calls",
+    n: 34,
+    title: "Home-Value Calls to People You Know",
+    who: "Every agent building a seller pipeline",
+    minutes: 5,
+    video: "vid-home-value-calls",
+    summary:
+      "The fastest way to a listing appointment is a homeowner who already knows you. Offer a free, no-pressure value report, then walk them through it in person.",
+    tags: "sphere calls home value cma script seller appointment past clients friends neighbors call list",
+    sections: [
+      {
+        h: "Who to call",
+        items: [
+          "Homeowners you know: past clients, friends, family, neighbors, parents from school, people from your gym or church.",
+          "Your Lofty sphere tagged A and B first, then C.",
+          "Only call people you know or who asked to hear from you. Cold numbers must be checked against the Do Not Call list first. Ask Michael before any cold calling.",
+        ],
+        links: [{ label: "The sphere system", to: "/playbooks/sphere-system" }],
+      },
+      {
+        h: "The call (under 3 minutes)",
+        items: [
+          '"Hi {name}, it\'s {you}. Quick one: I\'m doing free home-value updates for homeowners I know this month, since prices in {area} moved this year. Want me to run yours? No strings."',
+          'Yes → "Great. Anything you\'ve updated since you bought, like the kitchen, roof or a bathroom?" Then: "I\'ll have it in a couple of days. It\'s easier to walk through in person, 15 minutes. Is Tuesday evening or Saturday morning better?"',
+          'Not now → "Totally fine. Can I send it by text anyway, so you have it?" Then follow up by phone 2 days later.',
+          'Always end with: "And if you hear of anyone thinking about moving, I\'d love to help them."',
+        ],
+      },
+      {
+        h: "Common answers",
+        items: [
+          '"We\'re not selling." → "That\'s exactly who this is for. Most people just like knowing what their biggest asset is worth."',
+          '"I already know, I checked Zillow." → "Zillow is a good start. I look at the actual sales on your street and what buyers paid for updates. It\'s usually different."',
+          '"Just email it." → Send it, and book a call to walk through it. The walk-through is where the relationship happens.',
+        ],
+        links: [{ label: "Objections playbook", to: "/playbooks/objections" }],
+      },
+      {
+        h: "After the call",
+        items: [
+          "Log the call in Lofty, tag Home Value, and set the next task.",
+          "Request the CMA in the Hub the same day. You get 4 per month included.",
+          "Book the walk-through with two time options. Use the CMA-first appointment playbook to run it.",
+          "10 calls a day for a week is about 50 calls. Track how many say yes, so you learn your own numbers.",
+        ],
+        links: [
+          { label: "Request a CMA", to: "/new" },
+          { label: "CMA-first appointment", to: "/playbooks/cma-first" },
+        ],
+      },
+    ],
+  },
+  // >>> devonshire-case-study (generated by data/agent_training/devonshire_case_study/gen_ts.py)
+  {
+    id: "dev-story",
+    n: 35,
+    title: "Case Study: How We Won 25 Devonshire (Oak Brook)",
+    who: "Every agent who goes on listing appointments",
+    minutes: 6,
+    video: "vid-dev-story",
+    summary:
+      "A $1.7M Oak Brook listing, won on Dec 5, 2026 by Michael and Brendan. The owner filled in a home-value form on our website. Four days later we walked in with a printed plan for that exact house, built by the Hub, and walked the owner through it page by page. This track shows every step so you can run it on your next appointment.",
+    tags: "case study devonshire oak brook listing appointment won seller page printout cma brendan michael win how we won",
+    sections: [
+      {
+        h: "The timeline",
+        items: [
+          "Mon Dec 1, 11:46 AM: the owner asks for a home value on spacematchinc.com. The automatic estimate says about $1.54M.",
+          "Thu Dec 3: the Hub CMA pulls the MRED sales within a mile. Adjusted comps put the list price at $1,729,000, about $190K above the automatic estimate. Never walk in with a website estimate.",
+          "Sat Dec 5, morning: the CMA's seller page goes live in the Hub. Michael prints it: 10 pages, big type.",
+          "Sat Dec 5, 11:00 AM: a 30-minute walk through the house with the owner, about 40 minutes at the table with the printout, then a 25-minute video walk of everything to fix.",
+          "The price gap: the owner hoped for $2M, backed by a bank appraisal of $1.9M to $2.0M. At the table Brendan worked out what a brand-new house there would cost: $2.0M to $2.3M at most. A 1990s house can't sell for new-build money, so the ceiling is about $1.7M. The owner didn't like that answer at first.",
+          "Result: we won the listing anyway, because the plan answered his real goal (retire, downsize, get out) and every number had proof behind it.",
+        ],
+      },
+      {
+        h: "Why we won, in six lines",
+        items: [
+          "Proof, not promises: every claim pointed to a page in the printout with that house's own numbers.",
+          "Their life before their house: the owner's goal (move to a smaller ranch) shaped the whole plan.",
+          "The truth about price: he hoped for $2M. We showed that a brand-new house there costs $2.0M to $2.3M, so an older house tops out near $1.7M.",
+          "A system they could watch: agent call list, private preview, video ads, QR-tracked mailers and a live seller dashboard.",
+          "Two brokers on one house: Michael on pricing and the launch, Brendan on showings and negotiation.",
+          "A next step before we left: a written repair list from our video, and a search for their next home.",
+        ],
+      },
+      {
+        h: "How to use this track",
+        items: [
+          "Read the six short Devonshire modules in order. Each one names the Hub tool we used and has a button to it.",
+          "Keep the real Devonshire page open while you read. It is the exact page we printed.",
+          "Role-play the table talk with Muse or a team lead, then pass the 5-question check.",
+          "This was rebuilt from Michael's Fieldy recording. The owner's words are paraphrased and their personal details left out, because Illinois requires everyone's consent to record. Never share a client recording outside the team.",
+        ],
+        links: [
+          { label: "Open the Devonshire seller page", href: "https://hub.spacematchinc.com/plan/25-devonshire-dr-oak-brook" },
+          { label: "Request a CMA", to: "/new" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "dev-prep",
+    n: 36,
+    title: "Devonshire 1: Before You Go (CMA, Seller Page, Printout)",
+    who: "Any agent with a listing appointment this week",
+    minutes: 5,
+    video: "vid-dev-prep",
+    summary:
+      "The appointment was won before we rang the bell. One CMA request in the Hub built both the price and the seller page we printed.",
+    tags: "devonshire cma seller page build my seller page printout print my requests co-agent prepare listing appointment",
+    sections: [
+      {
+        h: "Step 1: Request the CMA the right way",
+        items: [
+          "Hub, Request a CMA. Purpose: Listing appointment. Leave Build my seller page switched on (it is on by default).",
+          "Put in every upgrade and the condition you know. For Devonshire: 5 bedrooms, 0.59 acre, Brook Forest, Butler 53 and Hinsdale 86 schools, plus the additions.",
+          "Going with a partner? Pick them as co-agent so both cards show on the page. Brendan's card sat next to Michael's.",
+        ],
+        links: [
+          { label: "Request a CMA", to: "/new" },
+        ],
+      },
+      {
+        h: "Step 2: Check the seller page on My requests",
+        items: [
+          "When the CMA is ready, My requests shows a Seller page panel: Open, Copy, Text, Email, co-agent, price shown or hidden, front photo, and how many times the owner opened it.",
+          "Read every number before the owner does. If something looks off (owner name, unit count, a bedroom you have not confirmed), fix it or ask Michael. Never print a number you can't explain.",
+          "Price: we hid it on the page. The CMA said $1,729,000 and we said it out loud at the table, after the owner had seen the market story.",
+        ],
+        links: [
+          { label: "My requests", to: "/requests" },
+        ],
+      },
+      {
+        h: "Step 3: Print it and bring it",
+        items: [
+          "Open the page and print it: browser Print, then your printer or Save as PDF. About 10 pages in big type.",
+          "Bring two copies: one for the owner to hold and write on, one for you.",
+          "Also bring the full CMA with adjusted comps, a net sheet and your listing agreement, ready to sign.",
+          "Why print? A plan on the kitchen table gets read, pointed at and kept. A link gets skimmed later, if at all.",
+        ],
+        links: [
+          { label: "Net sheet", to: "/net-sheet" },
+        ],
+      },
+      {
+        h: "Step 4: The night before",
+        items: [
+          "Read the page out loud once. Know the three market numbers by heart (Devonshire 4).",
+          "If the owner may expect more than the comps say, prepare the new-construction math: the newest new-build sale nearby and what a premium build would cost. At Devonshire that was the gap between $2M hoped and $1.7M real.",
+          "Split the roles the way the page does. At Devonshire: Michael owns pricing and the launch, Brendan owns showings and negotiation.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "dev-walkthrough",
+    n: 37,
+    title: "Devonshire 2: Walk the House First",
+    who: "Any agent on a listing appointment",
+    minutes: 4,
+    video: "vid-dev-walkthrough",
+    summary:
+      "We spent the first 30 minutes walking the house with the owner before anyone sat down. You learn the house, and the owner learns you.",
+    tags: "devonshire walkthrough tour inspection sump pump radon appraisal additions square footage notes listing appointment",
+    sections: [
+      {
+        h: "What we did",
+        items: [
+          "Let the owner give the tour. In each room we asked what is original, what was added and when.",
+          "Noticed the details out loud: the wood-burning fireplace, the Trex deck, the additions. Owners notice when you notice.",
+          "Flagged inspection items early and kindly. The sump pit needed a sealed lid, because a buyer's inspector and radon test will flag an open pit.",
+          "Asked about the paperwork. The owner had a bank appraisal in the $1.9M to $2.0M range and was hoping for $2M. Note it, don't argue it on the walk. We also asked how big the additions are; our camera measures the square footage on media day.",
+          "Ended the tour with: 'I already have an idea. Let's sit down and have a chat.'",
+        ],
+      },
+      {
+        h: "Why it works",
+        items: [
+          "You can't price or prep what you haven't seen. The repair list and the price talk both came from this walk.",
+          "It is low pressure. The owner is the expert for 30 minutes, which builds trust before you ask for anything.",
+          "It gives you true talking points for the video and the private-preview teaser.",
+        ],
+      },
+      {
+        h: "Your checklist on the walk",
+        items: [
+          "Notes on your phone: features, updates with years, anything a buyer's inspector will flag.",
+          "Photos only with permission.",
+          "Don't price room by room. Save the number for the table.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "dev-goal",
+    n: 38,
+    title: "Devonshire 3: Sit Down and Ask About Their Life First",
+    who: "Any agent on a listing appointment",
+    minutes: 4,
+    video: "vid-dev-goal",
+    summary:
+      "Michael's first question at the table was not about the house: 'What is your goal? If you had it your way?' The answer set up everything after it.",
+    tags: "devonshire discovery goal downsizing ranch timeline exit plan bridge loan heloc next home story listing appointment questions",
+    sections: [
+      {
+        h: "The questions we asked",
+        items: [
+          "'What is your goal, in your life? If you had it your way?'",
+          "'If you move to something smaller, what size feels right?' The owner wanted a ranch, about 2,500 to 3,000 square feet, everything on one floor.",
+          "'Let's say we found a house and you liked it. Are you ready whenever, or do you have a timeline?'",
+          "What they owe against the house today. Ask it plainly: you need it for the net sheet and for how they buy the next home.",
+          "Why we asked: 'I have to understand it to know what the exit plan is for you.'",
+        ],
+      },
+      {
+        h: "Tell a story that matches theirs",
+        items: [
+          "Michael told a matching story: a Lake Forest client downsizing from about 6,000 square feet. We used a home-equity line to buy the next home first, moved them, cleaned up, fixed the small cracks, then listed at $2.2M.",
+          "One story that sounds like their life beats ten statistics. Keep two or three ready from your own deals or the team's.",
+        ],
+      },
+      {
+        h: "Solve the next home, not just the sale",
+        items: [
+          "Downsizers are afraid of having nowhere to go. Show them you will find the next home: we started the ranch search the same day.",
+          "Name the money options and bring in a lender: a bridge loan or home-equity line to buy first, or sell first. Don't give loan advice yourself.",
+          "With the money lined up, they can offer like a cash buyer on the next home. That is a real edge when good ranches are scarce.",
+        ],
+        links: [
+          { label: "Lenders in Resources", to: "/resources" },
+          { label: "Net sheet", to: "/net-sheet" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "dev-price",
+    n: 39,
+    title: "Devonshire 4: From $2M Hoped to $1.7M Real (the New-Construction Test)",
+    who: "Any agent presenting a list price to an owner who expects more",
+    minutes: 6,
+    video: "vid-dev-price",
+    summary:
+      "The owner hoped for $2M and had a bank appraisal to back it. We didn't argue. Brendan worked out, at the table, what a brand-new house there would cost: $2.0M to $2.3M at most. A 1990s house can't beat new construction, so the ceiling is about $1.7M. Then the page's market numbers backed it up.",
+    tags: "devonshire pricing appraisal new construction build cost ceiling expectations 2 million overpriced adjusted comps price bracket multiple offers days on market",
+    sections: [
+      {
+        h: "Start where the owner is",
+        items: [
+          "The owner hoped for $2M. A bank appraisal done for a home-equity line said $1.9M to $2.0M. Our website estimate said about $1.54M, and Zillow about $1.6M.",
+          "Say why the bank number is high: 'That's a bank appraisal for an equity line. It tries to give you as much as possible. A buyer's lender will be stricter.'",
+          "A buyer's agent is a stranger protecting their client. They use adjusted comps: if a comp has 8 bedrooms and this house has 6, it gets adjusted down. Same for lot size.",
+        ],
+        links: [
+          { label: "Pricing conversations", to: "/playbooks/pricing" },
+        ],
+      },
+      {
+        h: "The new-construction test (this is what moved the room)",
+        items: [
+          "Ask the question a $2M buyer asks: 'For that money, could I buy brand new?'",
+          "The most recent nearby sale was new construction at $2.16M.",
+          "Brendan priced a new build right in front of the owner: start at a standard build cost, add the premium finish a $2M buyer expects, add the builder's profit ('they've got to make money'). Top of the range: $2.3M.",
+          "So brand new runs $2.0M to $2.3M. Devonshire was built in the 1990s, with additions and updates that are older choices, not today's finishes.",
+          "A buyer with $2M can buy new. An older house has to be the clear deal next to new, so the going rate is about $1.7M at most.",
+          "Do the math on paper with the owner watching. A number they watched you build is a number they can't call made up.",
+        ],
+      },
+      {
+        h: "Then the page backs it up",
+        items: [
+          "Within a mile, 16 of the last 31 sales from $1.3M to $2.16M closed within two weeks, at a median 100% of their first ask.",
+          "The 10 that sat 60+ days sold for a median 5.6% under their first ask: about $95,000 on a $1.7M home.",
+          "Only 1 public listing from $750K to $3M within a mile, and 2 private listings nearby go public in January. December is the window.",
+          "'If you put it in the right price bracket, people fight for your house and bring a higher number on their own free will.' Overprice it and you're cutting the price while everyone asks what's wrong with the house.",
+          "Our CMA number: $1,729,000. It sits right at the ceiling the new-construction math gave.",
+        ],
+      },
+      {
+        h: "When they don't like the answer",
+        items: [
+          "He didn't like $1.7M. We didn't drop the number. Michael went back to his goal: he's retired and wants to downsize and get out.",
+          "'I can do that, but you're going to have to listen to me.' Then show the plan that gets them there: the marketing, the next-home search, and calling neighbors to say we have a buyer ready.",
+          "That's when he said: come back with the game plan and we'll start.",
+          "Be honest about condition too. As is, buyers would discount it toward $1.5M. The repair list from the video walk is how we get it to $1.7M (Devonshire 6).",
+        ],
+      },
+      {
+        h: "Say it honestly",
+        items: [
+          "'I'm a straight shooter. I don't sugar-coat anything. We could say two million something, but the market isn't saying that, and I'd look bad at the end of the day.'",
+          "'We're not hungry for the commission. We want you to look back and say: these are good guys.'",
+        ],
+      },
+    ],
+  },
+  {
+    id: "dev-show",
+    n: 40,
+    title: "Devonshire 5: Show the System, Page by Page",
+    who: "Any agent on a listing appointment",
+    minutes: 6,
+    video: "vid-dev-show",
+    summary:
+      "'I want to show you something nobody else can prove they do, except us.' This is the part that won it. Every promise matched a page in the printout and a tool in the Hub.",
+    tags: "devonshire marketing showingtime marketview top agent network tan private listing video ads geofence mailers qr seller dashboard app homes.com stagifi two agents",
+    sections: [
+      {
+        h: "What we walked through, in order",
+        items: [
+          "Agent calls before launch. 'We don't just sit on the MLS waiting for buyers. We go look for them.' The page lists the 23 agents who brought buyers to the 31 nearby sales (3 of them brought 12), plus ShowingTime MarketView agent targeting. We call them before we go live.",
+          "Private preview. MLS Private plus the Top Agent Network (1,269 top agents) before the public sees it. 'We're creating demand before it starts.'",
+          "Video ads that follow buyers. 'Ever looked at something online and then it follows you to every site? We do that for your house.' Teaser video ads on Instagram, Facebook, YouTube and TikTok, aimed at $1M+ buyers in the area.",
+          "Our own buyers. Personal emails and texts to the buyers in our database whose search fits the price and area.",
+          "Neighbor mailers with a QR code for each home. 'When someone scans it, it comes to my phone, my team calls them, and I know which house it came from.'",
+          "The seller app. 'I don't just tell you and promise you things. You'll have an app. In the middle of the night you can open it and see everything we're doing.' Show the demo dashboard.",
+          "Two brokers. 'Am I going to be here for every open house? I can't. That's why you see both of us here.' The door is always open for buyers.",
+          "Phase 2 if the preview doesn't bring the right offer: media day, digital staging by Stagifi (our own company), MLS Active, viral boost, Homes.com member placement, Day 7 and Day 14 reviews.",
+        ],
+      },
+      {
+        h: "Where each one lives in the Hub",
+        items: [
+          "Seller page and printout: Request a CMA, then My requests.",
+          "Seller dashboard demo: open it on your phone and hand it over.",
+          "QR-tracked neighbor postcards: Mail the neighbors.",
+          "Video ads, boosts and launch: your listing in Listings, then the 2-step launch.",
+          "Teaser and launch Reels: Reel Studio.",
+          "Private-preview steps: the Before-market playbook.",
+          "Digital staging and media: Resources, Listing prep.",
+        ],
+        links: [
+          { label: "Seller dashboard demo", to: "/demo/seller" },
+          { label: "Mail the neighbors", to: "/mailers" },
+          { label: "Listings", to: "/listings" },
+          { label: "Reel Studio", to: "/reels" },
+          { label: "Before-market playbook", to: "/playbooks/before-market" },
+        ],
+      },
+      {
+        h: "Say it the verified way",
+        items: [
+          "Quote the numbers printed on the page, not memory. Our buyer database on the page is 13,168 buyers (Dec 2026).",
+          "ShowingTime: say 'every agent who brought a buyer to a sale near you in the past year.' Don't say 'every broker who ever looked here'; we can't prove that.",
+          "Top Agent Network: invite-only, 1,269 agents. Our September broadcast was opened by 51%.",
+          "Homes.com figures are averages for member listings, not a promise. Say so.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "dev-close",
+    n: 41,
+    title: "Devonshire 6: The Video Walk, the Ask and the Follow-Up",
+    who: "Any agent on a listing appointment",
+    minutes: 4,
+    video: "vid-dev-close",
+    summary:
+      "We didn't leave with 'we'll be in touch.' We filmed every fix, promised a written plan, and started the search for the next home.",
+    tags: "devonshire video walk repair list follow up next step close ask happily uncomfortable lofty listing appointment",
+    sections: [
+      {
+        h: "The video walk (25 minutes)",
+        items: [
+          "'I want to do a quick video so I can map out what needs to be done.' Walk every room, inside and out, filming.",
+          "What we caught at Devonshire: drywall and ceiling cracks, a cracked window seal, baseboards to replace, a missing furnace cover, the sump pit lid, cleaning, and straightening outside. All handyman-level.",
+          "Say what doesn't need doing too. Owners relax when the list is short and specific.",
+        ],
+      },
+      {
+        h: "The ask",
+        items: [
+          "'We're going to move as fast as you want to move.'",
+          "'I'll write you a big note on what we should do and how to present the house, and we'll review it together.'",
+          "Set the next meeting date before you leave.",
+          "Set expectations for offers now: 'A good deal is when everyone's happily uncomfortable. Not everyone gets everything they want.'",
+        ],
+      },
+      {
+        h: "Within 24 hours",
+        items: [
+          "Send the written repair and prep list from your video. Cris can format it: use a Marketing request.",
+          "Text the seller page link so the family can see it too. The panel on My requests shows when it's opened.",
+          "Start the next-home search, and introduce a lender if they need a bridge loan or equity line.",
+          "Log everything in Lofty.",
+        ],
+        links: [
+          { label: "Forms (Marketing request)", to: "/forms" },
+          { label: "My requests", to: "/requests" },
+        ],
+      },
+    ],
+  },
+  // <<< devonshire-case-study
 ];

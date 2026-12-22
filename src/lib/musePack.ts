@@ -190,13 +190,16 @@ export function buildPack(opts: { name: string; firstName: string; now?: Date })
 
   // 7. Growth playbook
   h1("7. 90-Day Growth Playbook");
-  p("45 minutes a day for 90 days. Progress is tracked in the Hub (Growth Playbook).");
+  p("45 minutes a day for 90 days. Progress is tracked in the Hub (90-day plan).");
   for (const l of GROWTH_LEVELS) {
     h2(`${l.label}: ${l.title}`);
     p(`Who it's for: ${clean(l.who)}`);
     for (const w of l.weeks) {
       h3(clean(w.title));
-      w.items.filter(i => i.id !== "l1-muse").forEach(i => li(i.text));
+      w.items.filter(i => i.id !== "l1-muse" && !i.milestone).forEach(i => {
+        li(i.text);
+        if (i.script) p(`${i.script.title}: ${clean(i.script.body.replace(/\n/g, " / "))}`);
+      });
     }
     if (l.doneWhen) p(`Level done when: ${clean(l.doneWhen)}`);
   }

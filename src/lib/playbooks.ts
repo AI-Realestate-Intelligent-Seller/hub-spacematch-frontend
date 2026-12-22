@@ -8,6 +8,7 @@ export type { Playbook, PlaybookLink, PlaybookSection } from "./playbookTypes";
 const CORE_PLAYBOOKS: Playbook[] = [
   {
     id: "speed-to-lead",
+    video: "vid-speed-to-lead",
     n: 1,
     title: "Speed-to-Lead",
     who: "Every agent, every new lead",
@@ -55,6 +56,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
   },
   {
     id: "open-house",
+    video: "vid-open-house",
     n: 2,
     title: "Open House",
     who: "Hosting agent",
@@ -225,6 +227,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
   },
   {
     id: "buyer-consultation",
+    video: "vid-buyer-consultation",
     n: 5,
     title: "Buyer Consultation + Buyer Rep Agreement",
     who: "Agents working with buyers",
@@ -586,6 +589,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
   },
   {
     id: "objections",
+    video: "vid-objections",
     n: 13,
     title: "Handling Common Objections",
     who: "Every agent, listing and buyer appointments",
@@ -669,6 +673,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
   },
   {
     id: "offers-illinois",
+    video: "vid-offers-illinois",
     n: 15,
     title: "Writing & Negotiating Offers in Illinois",
     who: "Buyer's agents (and listing agents reviewing offers)",
@@ -761,6 +766,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
   },
   {
     id: "leasing",
+    video: "vid-leasing",
     n: 17,
     title: "Leasing: Landlords & Tenants",
     who: "Agents doing rentals",

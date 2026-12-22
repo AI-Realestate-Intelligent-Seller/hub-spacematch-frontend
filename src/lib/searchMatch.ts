@@ -185,7 +185,7 @@ export const INTENTS: {
   {
     re: /\b(playbook|how (do|to)|training|academy|certif|quiz|learn)/i,
     title: "SpaceMatch Academy",
-    sub: "7 tracks, drills, certification checks and your progress",
+    sub: "9 tracks, training videos, drills, certification checks and your progress",
     to: "/training",
     weight: 105, // catch-all: a specific tool ranks above
   },

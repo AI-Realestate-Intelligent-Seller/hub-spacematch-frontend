@@ -55,6 +55,12 @@ export const useAcademyTeam = (enabled: boolean) =>
 export const useAcademyFiles = (enabled: boolean) =>
   useApiData(enabled ? "learning:academy-files" : null, () => apiGet<Record<string, string | undefined>>("/learning/academy/files"));
 
+/** One playbook video's play link (null until it's imported). Links last an hour. */
+export const useAcademyVideo = (video: string | undefined) =>
+  useApiData(video ? `learning:academy-video:${video}` : null, () =>
+    apiGet<{ url?: string }>(`/learning/academy/videos/${encodeURIComponent(video ?? "")}`),
+  );
+
 export const learningApi = {
   toggleModule: (moduleId: string, done: boolean) => apiSend("PUT", `/learning/academy/modules/${encodeURIComponent(moduleId)}`, { done }),
   submitQuiz: (trackId: string, answers: number[]) =>

@@ -16,12 +16,15 @@ import {
   PhoneCall,
   Rocket,
   Store,
+  Trophy,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
+import { TrainingVideoShelf } from "@/components/hub/TrainingVideoShelf";
 import { apiErrorMessage } from "@/lib/apiData";
 import { learningApi, useAcademy, useAcademyFiles, useAcademyTeam } from "@/lib/learningApi";
 import {
@@ -40,13 +43,17 @@ const ICONS: Record<string, LucideIcon> = {
   Store,
   Megaphone,
   BarChart3,
+  Wallet,
+  Trophy,
 };
 const SHORT: Record<string, string> = {
+  paycheck: "Paycheck",
   start: "OS",
   leads: "Leads",
   listings: "Listings",
   buyers: "Buyers",
   edge: "Edge",
+  devonshire: "Case study",
   marketing: "Content/AI",
   numbers: "Numbers",
 };
@@ -529,7 +536,7 @@ function TeamProgress({ enabled }: { enabled: boolean }) {
                   </div>
                 </td>
                 <td className="px-3 py-2 text-xs font-semibold text-[#7a5a26]">
-                  {a.certified}/7
+                  {a.certified}/{TRAINING_TRACKS.length}
                 </td>
                 {a.tracks.map(t => (
                   <td
@@ -585,7 +592,7 @@ export function TrainingPage() {
   const toggle = useTrainingToggle();
   const done = new Set(mine?.done ?? []);
   const total =
-    mine?.total ?? TRAINING_TRACKS.reduce((n, t) => n + t.modules.length, 0);
+    mine?.total ?? new Set(TRAINING_TRACKS.flatMap(t => t.modules.map(m => m.id))).size;
   const pct = Math.round((done.size / total) * 100);
   const certified =
     mine?.tracks.filter(t => t.status === "certified").length ?? 0;
@@ -617,7 +624,7 @@ export function TrainingPage() {
             <div className="text-[11px] text-white/60">modules</div>
           </div>
           <div className="rounded-xl bg-white/10 py-2">
-            <div className="text-xl font-bold">{certified}/7</div>
+            <div className="text-xl font-bold">{certified}/{TRAINING_TRACKS.length}</div>
             <div className="text-[11px] text-white/60">certified</div>
           </div>
           <div className="rounded-xl bg-white/10 py-2">
@@ -647,6 +654,8 @@ export function TrainingPage() {
           </Link>
         )}
       </header>
+
+      <TrainingVideoShelf />
 
       <ol className="grid gap-2 rounded-2xl bg-white p-4 text-sm ring-1 ring-[#ebe5da] sm:grid-cols-4">
         {[

@@ -13,4 +13,6 @@ export type Playbook = {
   summary: string;
   tags: string;
   sections: PlaybookSection[];
+  /** Academy training-file key of a short video (Convex storage, agents only). */
+  video?: string;
 };
