@@ -69,6 +69,12 @@ export const INTENTS: {
     to: "/lease",
   },
   {
+    re: /\b(rental availability|apartment inventory|(?:available|vacant) (?:apartments?|units?)|luxury (?:rentals?|apartments?)|building websites?|move[ -]in date)\b/i,
+    title: "Rental availability",
+    sub: "Available units in the team's luxury buildings by neighborhood, move-in date and budget",
+    to: "/rental-availability",
+  },
+  {
     re: /(100 ?%|\b(rental build|apartment build|apartments?\b|renter|locator|full month|pays? (a |one )?month|(doesn.?t|don.?t|not|never|won.?t) pay|no commission))/i,
     title: "100% commission rentals",
     sub: "Chicago buildings that pay a full month's rent or more, and the ones that don't pay",

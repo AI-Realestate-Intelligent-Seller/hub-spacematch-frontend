@@ -74,6 +74,7 @@ export const CATALOG: CatalogGroup[] = [
       { to: "/maps", name: "SpaceMatch Maps", what: "Chicago grid map + suburb wall posters (24x36) to give clients", icon: MapPinned, keys: "maps map poster suburbs north northwest west southwest south county counties towns metra wall print client chicago" },
       { to: "/grid-map", name: "Chicago & suburbs map", what: "Any address on the city grid, plus every suburb: county, Metra, nearest L", icon: MapPinned, keys: "map grid address chicago suburbs suburb town county metra neighborhood street block mile north south east west l train cta poster where is" },
       { to: "/commission-rentals", name: "100% rentals", what: "Buildings that pay a full month's rent or more", icon: Building2, keys: "rental apartment commission pays renter" },
+      { to: "/rental-availability", name: "Rental availability", what: "Find available units by neighborhood, move-in date and budget", icon: Building2, keys: "luxury apartment inventory available units leasing move in building websites" },
     ],
   },
   {
@@ -385,6 +386,7 @@ export const MOMENTS: Moment[] = [
         steps: [
           { text: "Send Renter Intake, then Rental Application Prep.", buttons: [{ label: "Renter Intake", to: "/forms?open=renter-intake", icon: ClipboardList }, { label: "Application prep", to: "/forms?open=renter-application-prep", icon: ClipboardList, light: true }] },
           { text: "Before you tour, check which buildings pay 100% or more, and which don't pay.", buttons: [{ label: "100% rentals", to: "/commission-rentals", icon: Building2 }] },
+          { text: "See which units the team's luxury buildings have open, by neighborhood, move-in date and budget.", buttons: [{ label: "Rental availability", to: "/rental-availability", icon: Building2 }] },
           { text: "Approved? Send Lease & Move-in.", buttons: [{ label: "Move-in form", to: "/forms?open=renter-move-in", icon: ClipboardList }] },
         ],
       },

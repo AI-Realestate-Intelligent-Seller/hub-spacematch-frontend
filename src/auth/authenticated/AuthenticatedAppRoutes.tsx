@@ -48,6 +48,7 @@ import { CashBuyerPage } from "@/pages/CashBuyerPage";
 import { CashBuyerTool } from "@/pages/CashBuyerTool";
 import { PublicFormPage } from "@/pages/PublicFormPage";
 import { CommissionRentalsPage } from "@/pages/CommissionRentalsPage";
+import { RentalAvailabilityPage } from "@/pages/RentalAvailabilityPage";
 import { ResourcesPage } from "@/pages/ResourcesPage";
 import { ListingsPage } from "@/pages/ListingsPage";
 import { ListingDetailPage } from "@/pages/ListingDetailPage";
@@ -167,6 +168,7 @@ export function AuthenticatedRoutes() {
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/resources" element={<ResourcesPage />} />
           <Route path="/commission-rentals" element={<CommissionRentalsPage />} />
+          <Route path="/rental-availability" element={<RentalAvailabilityPage />} />
           <Route path="/listings" element={<ListingsPage />} />
           <Route path="/listings/:id" element={<ListingDetailPage />} />
           <Route path="/listings/:id/plan" element={<ListingPlanPage />} />
