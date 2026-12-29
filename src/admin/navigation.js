@@ -2,8 +2,9 @@
 import {
   Activity, BadgeDollarSign, CreditCard, Gauge, GraduationCap, BadgePercent, Store, Building2, ClipboardCheck, Clapperboard, ContactRound, FileSpreadsheet, Headset, Inbox,
   BellRing, BookOpen, Bot, CodeXml, KeyRound, LayoutDashboard, Mails, LifeBuoy, ListChecks, Mailbox, MailPlus, Megaphone, MessageSquareText, Settings,
-  UsersRound, Wallet,
+  ShieldCheck, UsersRound, Wallet,
 } from 'lucide-react';
+import { canOpenAdminPage } from '@/lib/permissions';
 import { routes } from './routes';
 
 export const navGroups = [
@@ -16,6 +17,7 @@ export const navGroups = [
       { to: routes.invitations, label: 'Invitations', Icon: MailPlus },
     ],
   },
+  { label: 'Permissions', Icon: ShieldCheck, items: [{ to: routes.permissions, label: 'Permissions', Icon: ShieldCheck }] },
   {
     label: 'Leads', Icon: Headset, items: [
       { to: routes.desk, label: 'Lead Desk', Icon: Headset },
@@ -67,4 +69,12 @@ export const navGroups = [
 ];
 
 const owns = (item, path) => (item.end ? path === item.to : path === item.to || path.startsWith(item.to + '/'));
-export const groupFor = (path) => navGroups.find((group) => group.items.some((item) => owns(item, path)));
+const mayOpen = (user, item) => canOpenAdminPage(user, item.to.slice(routes.overview.length));
+
+/** The sidebar for this person: only the pages their role may open (lib/permissions). */
+export const navGroupsFor = (user) => navGroups
+  .map((group) => ({ ...group, items: group.items.filter((item) => mayOpen(user, item)) }))
+  .filter((group) => group.items.length);
+export const groupFor = (groups, path) => groups.find((group) => group.items.some((item) => owns(item, path)));
+/** False only for a real page this person's role can't open (an unknown path still gets "not found"). */
+export const mayOpenPath = (user, path) => navGroups.every((group) => group.items.every((item) => !owns(item, path) || mayOpen(user, item)));

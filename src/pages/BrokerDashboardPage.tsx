@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/apiData";
 import { brokerLabel, useBrokers } from "@/lib/authApi";
 import { type BrokerLead, type BrokerAgent, type Dashboard, brokerApi, money, useBrokerDashboard, useBrokerOverview, useTeamListings } from "@/lib/brokerApi";
+import { can } from "@/lib/permissions";
 
 // Brokerage dashboard (Profile menu › Brokerage dashboard): the broker's team at a glance, their agents
 // (approve requests, invite, remove) and every listing of the team (view only: only the agent changes a listing). Admins/ops pick a broker first.
@@ -418,7 +419,7 @@ function LeadsTab({ rows, brokerId }: { rows: BrokerLead[]; brokerId?: string })
 
 export function BrokerDashboardPage() {
   const user = useCurrentUser();
-  const staff = user?.role === "admin" || user?.role === "ops";
+  const staff = can(user, "brokers.view");
   const [params, setParams] = useSearchParams();
   const brokers = useBrokers(!!staff).data;
   const brokerId = staff ? params.get("broker") || brokers?.[0]?.id : undefined;

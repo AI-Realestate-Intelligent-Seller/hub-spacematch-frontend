@@ -1,5 +1,7 @@
 import { ArrowRight, Building2, ClipboardCheck, Headset, Inbox, LifeBuoy, RefreshCw, UsersRound } from 'lucide-react';
+import { useSelector } from 'react-redux';
 import { Link } from 'react-router';
+import { can, canOpenAdminPage } from '@/lib/permissions';
 import { AccountChart, ActivityChart, DashboardPanel, ListingChart, MetricCard, WorkQueue } from '../components/overview/DashboardWidgets';
 import { Spinner } from '../components/common/LoadingState';
 import { routes } from '../routes';
@@ -27,14 +29,16 @@ function breakdown(items, key, labels, colors) {
 }
 
 export default function OverviewPage() {
-  const users = useGetUsersQuery();
-  const listings = useGetListingsQuery();
-  const activity = useGetAdoptionQuery();
-  const forms = useGetFormsInboxQuery('new');
-  const cma = useGetCmaRequestsQuery();
-  const desk = useGetDeskQuery();
-  const help = useGetHelpRequestsQuery();
-  const queries = [users, listings, activity, forms, cma, desk, help];
+  const me = useSelector((state) => state.auth.user);
+  const may = (permission) => can(me, permission); // each figure shows only to people who may see it
+  const users = useGetUsersQuery(undefined, { skip: !may('users.manage') });
+  const listings = useGetListingsQuery(undefined, { skip: !may('listings.manage') });
+  const activity = useGetAdoptionQuery(undefined, { skip: !may('adoption.view') });
+  const forms = useGetFormsInboxQuery('new', { skip: !may('forms.team') });
+  const cma = useGetCmaRequestsQuery(undefined, { skip: !may('cma.manage') });
+  const desk = useGetDeskQuery(undefined, { skip: !may('desk.manage') });
+  const help = useGetHelpRequestsQuery(undefined, { skip: !may('help.manage') });
+  const queries = [users, listings, activity, forms, cma, desk, help].filter((query) => !query.isUninitialized);
   const fetching = queries.some(({ isFetching }) => isFetching);
   const hasErrors = queries.some(({ isError }) => isError);
   const lastUpdated = Math.max(0, ...queries.map(({ fulfilledTimeStamp }) => fulfilledTimeStamp || 0));
@@ -49,7 +53,7 @@ export default function OverviewPage() {
     { label: 'CMA approvals', description: 'Requests awaiting a decision', value: approvals, to: routes.cma, Icon: ClipboardCheck, query: cma },
     { label: 'Lead Desk follow-up', description: 'Leads to vet or reassign', value: desk.data?.rows.filter(({ stage }) => ['to_vet', 'needs_agent'].includes(stage)).length, to: routes.desk, Icon: Headset, query: desk },
     { label: 'Open help requests', description: 'New, in progress, or waiting', value: help.data?.toMe.filter(({ status }) => status !== 'done').length, to: routes.help, Icon: LifeBuoy, query: help },
-  ];
+  ].filter(({ query }) => !query.isUninitialized);
 
   function refresh() {
     void Promise.allSettled(queries.map(({ refetch }) => refetch()));
@@ -74,33 +78,33 @@ export default function OverviewPage() {
       {hasErrors && !fetching && <p className="refresh-error" role="alert">Some dashboard data is unavailable. Refresh to try again.</p>}
 
       <section className="dashboard-metrics" aria-label="Key metrics">
-        <MetricCard label="Active accounts" value={activeAccounts?.length} detail={users.data?.items.length + ' total accounts'}
-          to={routes.users} Icon={UsersRound} tone="gold" query={users} />
-        <MetricCard label="Active listings" value={activeListings?.length} detail={listings.data?.items.length + ' total listings'}
-          to={routes.listings} Icon={Building2} tone="green" query={listings} />
-        <MetricCard label="New form responses" value={newForms} detail="Awaiting review"
-          to={routes.forms} Icon={Inbox} tone="slate" query={forms} />
-        <MetricCard label="CMA approvals" value={approvals} detail="Awaiting a decision"
-          to={routes.cma} Icon={ClipboardCheck} tone="rust" query={cma} />
+        {may('users.manage') && <MetricCard label="Active accounts" value={activeAccounts?.length} detail={users.data?.items.length + ' total accounts'}
+          to={routes.users} Icon={UsersRound} tone="gold" query={users} />}
+        {may('listings.manage') && <MetricCard label="Active listings" value={activeListings?.length} detail={listings.data?.items.length + ' total listings'}
+          to={routes.listings} Icon={Building2} tone="green" query={listings} />}
+        {may('forms.team') && <MetricCard label="New form responses" value={newForms} detail="Awaiting review"
+          to={routes.forms} Icon={Inbox} tone="slate" query={forms} />}
+        {may('cma.manage') && <MetricCard label="CMA approvals" value={approvals} detail="Awaiting a decision"
+          to={routes.cma} Icon={ClipboardCheck} tone="rust" query={cma} />}
       </section>
 
       <div className="dashboard-grid">
-        <DashboardPanel title="Weekly Hub activity" subtitle="Agents who opened the Hub or took action by week" link={routes.adoption} linkLabel="Adoption" query={activity}>
+        {may('adoption.view') && <DashboardPanel title="Weekly Hub activity" subtitle="Agents who opened the Hub or took action by week" link={routes.adoption} linkLabel="Adoption" query={activity}>
           <ActivityChart weeks={activity.data?.trend ?? []} />
-        </DashboardPanel>
-        <DashboardPanel title="Needs attention" subtitle="Open work across the workspace">
+        </DashboardPanel>}
+        {queue.length > 0 && <DashboardPanel title="Needs attention" subtitle="Open work across the workspace">
           <WorkQueue items={queue} />
-        </DashboardPanel>
-        <DashboardPanel title="Listing pipeline" subtitle="Current listings by status" link={routes.listings} linkLabel="Listings" query={listings}>
+        </DashboardPanel>}
+        {may('listings.manage') && <DashboardPanel title="Listing pipeline" subtitle="Current listings by status" link={routes.listings} linkLabel="Listings" query={listings}>
           <ListingChart rows={breakdown(listings.data?.items ?? [], 'status', Object.fromEntries(Object.keys(listingColors).map((status) => [status, status])), listingColors)} />
-        </DashboardPanel>
-        <DashboardPanel title="Account access" subtitle="Active Hub accounts by role" link={routes.users} linkLabel="Users" query={users}>
+        </DashboardPanel>}
+        {may('users.manage') && <DashboardPanel title="Account access" subtitle="Active Hub accounts by role" link={routes.users} linkLabel="Users" query={users}>
           <AccountChart rows={breakdown(activeAccounts ?? [], 'role', roleLabels, roleColors)} />
-        </DashboardPanel>
+        </DashboardPanel>}
       </div>
       <nav className="panel dashboard-links" aria-label="More admin tools">
         <strong>More admin tools</strong>
-        {[['Ad Orders', routes.adOrders], ['New Leads', routes.newLeads], ['Feedback', routes.feedback], ['Settings', routes.settings]].map(([label, path]) => (
+        {[['Ad Orders', routes.adOrders], ['New Leads', routes.newLeads], ['Feedback', routes.feedback], ['Settings', routes.settings]].filter(([, path]) => canOpenAdminPage(me, path.slice(routes.overview.length))).map(([label, path]) => (
           <Link key={path} to={path}>{label}<ArrowRight size={14} aria-hidden="true" /></Link>
         ))}
       </nav>

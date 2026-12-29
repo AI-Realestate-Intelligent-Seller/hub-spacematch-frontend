@@ -37,6 +37,7 @@ function UserActionForm({ target }) {
   const dispatch = useDispatch();
   const [updateUser, update] = useUpdateUserMutation();
   const [deleteUser, removal] = useDeleteUserMutation();
+  const isAdmin = useSelector((state) => state.auth.user?.role === 'admin');
   const isDelete = target.action === 'delete';
   const { isLoading, error } = isDelete ? removal : update;
   const action = actions[target.action];
@@ -71,7 +72,7 @@ function UserActionForm({ target }) {
         {isRoleChange && (
           <label>Role
             <select name="role" defaultValue={target.role} disabled={isLoading}>
-              {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              {Object.entries(roleLabels).filter(([key]) => isAdmin || key !== 'admin').map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </label>
         )}

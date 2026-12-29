@@ -29,6 +29,7 @@ import {
 } from "../../convex/growthDefs";
 import { computePlan, type PlanItem } from "../../convex/growthPlan";
 import { GrowthScoreCard, TeamScores } from "./growth/GrowthScore";
+import { can } from "@/lib/permissions";
 
 // 90-day plan (Viktor's 2026-11-26 upgrade): opens on this week, a button on every task that has a Hub tool,
 // scripts inline, auto-checks from Hub data, "Help me with this", staff Help mode (?agent=<email>),
@@ -433,7 +434,7 @@ function HelpRequests({ onOpen }: { onOpen: (email: string) => void }) {
 
 export function GrowthPage() {
   const user = useCurrentUser();
-  const isStaff = user?.role === "admin" || user?.role === "ops";
+  const isStaff = can(user, "learning.manage");
   const [params, setParams] = useSearchParams();
   const agentParam = params.get("agent")?.toLowerCase() || undefined;
   const viewEmail =

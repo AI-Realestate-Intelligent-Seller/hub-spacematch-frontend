@@ -59,4 +59,8 @@ export const formRequests = {
   assignee: (id) => formsInbox + '/' + encodeURIComponent(id) + '/agent',
 };
 
-export const settingsRequests = { loginDomains: '/settings/login-domains', cmaLimits: '/settings/cma-limits' };
+export const settingsRequests = {
+  permissions: '/settings/permissions',
+  rolePermissions: (role) => '/settings/permissions/' + role,
+  loginDomains: '/settings/login-domains', cmaLimits: '/settings/cma-limits',
+};

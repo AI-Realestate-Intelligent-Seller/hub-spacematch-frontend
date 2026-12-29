@@ -1,8 +1,9 @@
 import PaginatedTable from '../components/common/PaginatedTable';
 import { Building2, CalendarCheck, Pencil, Trash2 } from 'lucide-react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router';
 import ActionMenu from '../components/common/ActionMenu';
+import { can } from '@/lib/permissions';
 import CmaLimitsPanel from '../components/cma/CmaLimitsPanel';
 import LoadingState from '../components/common/LoadingState';
 import ManagementDialog from '../components/common/ManagementDialog';
@@ -135,7 +136,8 @@ export default function ListingsPage() {
   const [params, setParams] = useSearchParams();
   const detail = params.get('listing');
   const inbox = params.get('view') === 'showingtime';
-  const limits = params.get('view') === 'cma-limits';
+  const canLimits = useSelector((state) => can(state.auth.user, 'cma.manage'));
+  const limits = canLimits && params.get('view') === 'cma-limits';
   const search = params.get('q') || '';
   const status = params.get('status') || '';
   function filter(key, value) {
@@ -162,7 +164,7 @@ export default function ListingsPage() {
                 <div className="management-filters page-actions">
                   <button type="button" aria-pressed={!inbox && !limits} onClick={() => filter('view', '')}>Listing directory</button>
                   <button type="button" aria-pressed={inbox} onClick={() => filter('view', 'showingtime')}>ShowingTime inbox</button>
-                  <button type="button" aria-pressed={limits} onClick={() => filter('view', 'cma-limits')}>CMA limits</button>
+                  {canLimits && <button type="button" aria-pressed={limits} onClick={() => filter('view', 'cma-limits')}>CMA limits</button>}
                 </div>
                 {limits ? <CmaLimitsPanel /> : inbox ? <ShowingInbox listings={items} open={open} /> : (
                   <>

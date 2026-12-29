@@ -329,6 +329,17 @@ textarea {
 .report-panel { padding: 15px; }
 .report-panel > h2 { margin-bottom: 10px; }
 .report-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.permission-scroll { max-height: 70vh; overflow-y: auto; }
+.permission-table thead th { position: sticky; top: 0; z-index: 1; }
+.permission-table :is(th, td) { vertical-align: middle; }
+.permission-table :is(thead th, td):not(:first-child) { text-align: center; }
+.permission-table tbody th { font-weight: 550; }
+.permission-table .cell-sub { display: block; max-width: 460px; font-weight: 400; white-space: normal; }
+.permission-table input[type="checkbox"] { width: 17px; min-height: 17px; accent-color: var(--brand-ink); }
+.permission-table .permission-group th { background: var(--brand-soft); font-weight: 650; }
+.permission-note { display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.permission-footer { display: grid; gap: 12px; padding: 16px; border-top: 1px solid var(--border); }
+.history-changes { margin: 4px 0 8px; padding-left: 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .report-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .report-chips:not(:empty) { margin-top: 5px; }
 .report-chips .status, .management-item .status:not(.active) { background: var(--brand-soft); }
@@ -372,6 +383,28 @@ img.avatar { object-fit: cover; }
 .slack-workspace .muted, .slack-note { font-size: 13px; }
 .slack-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .settings-panel + .settings-panel { margin-top: 16px; }
+.page-header + .settings-panel { margin-bottom: 16px; max-width: none; }
+.kohda-actions { display: grid; gap: 14px; }
+.kohda-review { display: block; margin: 0; }
+.kohda-review p, .kohda-review ul { margin: 0; }
+.kohda-review ul { margin-top: 6px; padding-left: 18px; overflow-wrap: anywhere; }
+.kohda-actions-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.kohda-actions-bar input[type="search"] { flex: 1 1 220px; max-width: 360px; }
+.kohda-groups { max-height: 460px; overflow-y: auto; border: 1px solid var(--border, #e6e1d8); border-radius: 8px; }
+.kohda-groups > p { margin: 0; padding: 14px; }
+.kohda-groups details + details { border-top: 1px solid var(--border, #e6e1d8); }
+.kohda-groups summary { padding: 10px 14px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.kohda-groups summary .muted { margin-left: 10px; font-weight: 400; font-size: 13px; }
+.kohda-groups ul { display: grid; gap: 10px; margin: 0; padding: 4px 14px 14px 30px; list-style: none; }
+.kohda-groups .check-label { align-items: flex-start; font-weight: 400; }
+.kohda-groups code { font-size: 12px; overflow-wrap: anywhere; }
+.kohda-empty { margin: 0; padding: 24px; }
+.kohda-audience { display: grid; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.kohda-audience legend { padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 14px; }
+.kohda-audience .check-label { align-items: flex-start; }
+.kohda-slack { display: grid; gap: 10px; min-width: 0; }
+.kohda-slack h3 { margin: 0; font-weight: 700; font-size: 14px; }
+.kohda-slack :is(p, ul) { margin: 0; }
 .domain-form { display: grid; gap: 5px; }
 .domain-entry { display: flex; gap: 8px; flex-wrap: wrap; }
 .domain-field { position: relative; flex: 1 1 180px; }

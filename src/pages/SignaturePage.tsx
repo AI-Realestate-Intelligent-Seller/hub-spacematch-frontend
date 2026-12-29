@@ -9,6 +9,7 @@ import { TextField, btnDark, btnLight, card, copyText, inputCls, labelCls, useSi
 import { AGENTS, agentByEmail } from "@/lib/agents";
 import type { HubUser } from "@/lib/authApi";
 import { NO_LINKS, SIG_HOST, SOCIALS, type SigInput, type SocialKey, buildSignature, plainSignature, sigDefaults } from "@/lib/emailSignature";
+import { can } from "@/lib/permissions";
 
 const KEY = (email: string) => `sm-signature-v1:${email}`;
 type Draft = Partial<SigInput> & { forAgent?: string };
@@ -35,7 +36,7 @@ export function SignaturePage() {
 function SignatureEditor({ user }: { user: HubUser }) {
   const signer = useSigner();
   const isShared = user.email.toLowerCase() === "team@spacematchinc.com";
-  const canPick = isShared || user.role === "admin" || user.role === "ops";
+  const canPick = isShared || can(user, "agents.act_for");
   const [saved] = useState<Draft>(() => {
     try { return JSON.parse(localStorage.getItem(KEY(user.email)) ?? "{}") ?? {}; }
     catch { return {}; }

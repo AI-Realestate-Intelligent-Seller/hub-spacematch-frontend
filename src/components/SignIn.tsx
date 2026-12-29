@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Mail } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import { useSession } from "@/auth/session";
 import { ApiError } from "@/lib/api";
 import { ALLOWED_EMAIL_DOMAIN, authApi, authErrorMessage, useLoginDomains } from "@/lib/authApi";
@@ -95,12 +96,14 @@ type Step =
 
 export function SignIn() {
   const { refresh } = useSession();
+  // "Continue to login" on the sign-up page passes the email along, so only the password is left to type.
+  const fromSignUp = (useLocation().state as { email?: string } | null)?.email;
   const [step, setStep] = useState<Step>("signIn");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(fromSignUp ?? "");
   const timer = useCodeTimer();
 
   const go = (next: Step) => {

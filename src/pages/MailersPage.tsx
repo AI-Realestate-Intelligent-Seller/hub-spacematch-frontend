@@ -19,6 +19,7 @@ import { FIELD_LABELS, cleanRows, detectColumns, guessLastFirst, readSheet, type
 import { LOB_CARD_PRICE, LOB_MAIL_LABEL, lobAmount } from "../../convex/lobDefs";
 import { AgentCopyAddress, useCopyAddress } from "@/components/AgentCopyAddress";
 import { PayByCard } from "@/components/PayByCard";
+import { can } from "@/lib/permissions";
 
 const card = "rounded-2xl bg-white p-4 md:p-5 ring-1 ring-[#ebe5da]";
 const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]";
@@ -682,7 +683,7 @@ function CampaignDetail({ id }: { id: string }) {
 
 export function MailersPage() {
   const me = useCurrentUser();
-  const isStaff = me?.role === "admin" || me?.role === "ops";
+  const isStaff = can(me, "mailers.manage");
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<"new" | "mine" | "all">(params.get("open") ? "mine" : "new");
   const [agentName, setAgentName] = useState("");

@@ -16,6 +16,7 @@ import { placeOf, usd } from "@/lib/homeMath";
 import { EmptyState, FieldError, LoadError, Skeleton } from "@/components/hub/FormState";
 import { apiErrorMessage, fieldErrors, useApiData } from "@/lib/apiData";
 import { type EmailTemplate, emailTemplatesApi, unknownFields } from "@/lib/emailTemplatesApi";
+import { can } from "@/lib/permissions";
 
 type Tab = "library" | "rent" | "moveup" | "mine" | "review";
 const errMsg = apiErrorMessage;
@@ -42,7 +43,7 @@ export function EmailsPage() {
   const [params, setParams] = useSearchParams();
   const requestedTab = params.get("tab");
   const user = useCurrentUser();
-  const staff = user?.role === "admin" || user?.role === "ops";
+  const staff = can(user, "email_templates.review");
   const section = requestedTab === "rent" || requestedTab === "moveup" ? "rate"
     : requestedTab === "mine" || requestedTab === "review" ? requestedTab : "library";
   const { data, error, reload } = useApiData(`email-templates:${section}`, () => emailTemplatesApi.overview(section), { pollMs: 120_000 });

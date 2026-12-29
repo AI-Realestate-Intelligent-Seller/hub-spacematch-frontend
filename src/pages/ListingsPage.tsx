@@ -9,6 +9,7 @@ import { apiErrorMessage, fieldErrors, type ListingSummary, listingsApi, useList
 import { useSession } from "@/auth/session";
 import { LoadError, Skeleton } from "@/components/hub/FormState";
 import { CoAgentPicker, teamLine, useTeamChoices } from "@/components/hub/ListingTeam";
+import { can } from "@/lib/permissions";
 
 export const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3.5 py-2.5 text-[16px] outline-none focus:border-[#9C7434] focus:ring-2 focus:ring-[#9C7434]/20";
 export const errMsg = apiErrorMessage;
@@ -247,7 +248,7 @@ export function ListingsPage() {
   const shown = found.rows;
   const [open, setOpen] = useState(false);
   const [showUnmatched, setShowUnmatched] = useState(false);
-  const staff = data?.me.staff ?? (user?.role === "admin" || user?.role === "ops");
+  const staff = data?.me.staff ?? can(user, "listings.manage");
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">

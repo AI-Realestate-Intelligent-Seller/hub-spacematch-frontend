@@ -10,6 +10,7 @@ import { CALL_RESULTS, type Kind, PLAYBOOKS, TONE, annaTexting, nextStep, quickT
 import { fmtWhen } from "../../convex/deskDefs";
 import { ago, errMsg, input, label } from "@/components/hub/DeskBits";
 import { telHref } from "@/lib/hub";
+import { can } from "@/lib/permissions";
 
 // New Leads (Michael 2026-11-08): every new Lofty lead, what already happened, what to do next.
 type Row = NewLeadRow; // new backend (Lofty read-only)
@@ -50,7 +51,7 @@ function lastLine(r: Row) {
 
 export function NewLeadsPage() {
   const user = useCurrentUser();
-  const allowed = !!user && (user.role === "admin" || user.role === "ops");
+  const allowed = can(user, "new_leads.manage");
   const board = useNewLeadsBoard(allowed);
   const now = useNow();
   const [params, setParams] = useSearchParams();

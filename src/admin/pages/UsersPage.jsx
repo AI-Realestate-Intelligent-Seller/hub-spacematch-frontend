@@ -9,7 +9,7 @@ import { roleLabels } from '../utils/users';
 
 export default function UsersPage() {
   const [params, setParams] = useSearchParams();
-  const currentUserId = useSelector((state) => state.auth.user.id);
+  const currentUser = useSelector((state) => state.auth.user);
   const { data, error, isFetching, refetch } = useGetUsersQuery();
   const query = params.get('q') || '';
   const role = Object.hasOwn(roleLabels, params.get('role')) ? params.get('role') : '';
@@ -75,7 +75,7 @@ export default function UsersPage() {
             {error && !isFetching && <div className="refresh-error" role="alert">
               Couldn’t refresh users. Showing the last loaded results.
             </div>}
-            {users.length ? <UserTable users={users} currentUserId={currentUserId} /> : (
+            {users.length ? <UserTable users={users} currentUser={currentUser} /> : (
               <div className="request-state empty-state">
                 <span className="icon-tile" aria-hidden="true"><UsersRound size={21} /></span>
                 <h2>{data.items.length ? 'No matching accounts' : 'No user accounts yet'}</h2>

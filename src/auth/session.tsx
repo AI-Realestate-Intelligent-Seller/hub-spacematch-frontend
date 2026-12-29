@@ -153,11 +153,11 @@ export function useSession(): SessionContextValue {
  * Drop-in for the old `useQuery(api.auth.currentUser)`: same shape the pages read
  * (`_id`, `name`, `email`). undefined while loading, null when signed out.
  */
-export function useCurrentUser(): { _id: string; name: string; email: string; role: HubUser["role"] } | null | undefined {
+export function useCurrentUser(): { _id: string; name: string; email: string; role: HubUser["role"]; permissions?: string[] } | null | undefined {
   const ctx = useContext(SessionContext);
   if (!ctx || ctx.status === "loading") return undefined;
   if (!ctx.user) return null;
-  return { _id: ctx.user.id, name: ctx.user.name, email: ctx.user.email, role: ctx.user.role };
+  return { _id: ctx.user.id, name: ctx.user.name, email: ctx.user.email, role: ctx.user.role, permissions: ctx.user.permissions };
 }
 
 /** For shared UI (e.g. the header) that may render outside <SessionProvider>: signed-out when absent. */

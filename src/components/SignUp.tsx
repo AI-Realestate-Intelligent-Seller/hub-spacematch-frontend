@@ -1,6 +1,8 @@
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { useSession } from "@/auth/session";
+import { ApiError } from "@/lib/api";
 import { ALLOWED_EMAIL_DOMAIN, SIGNUP_AS_KEY, authApi, authErrorMessage, domainsLabel, isAllowedSignupEmail, useLoginDomains } from "@/lib/authApi";
 import { CodeHeader, CodeInput, resendLabel, useCodeTimer } from "./SignIn";
 import { Button } from "./ui/button";
@@ -20,6 +22,7 @@ export function SignUp() {
   const [step, setStep] = useState<Step>("signUp");
   const [joinAs, setJoinAs] = useState<"agent" | "broker">(() => (sessionStorage.getItem(SIGNUP_AS_KEY) as "broker" | null) ?? "agent");
   const [error, setError] = useState("");
+  const [existing, setExisting] = useState<string | null>(null); // this email already has an account
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
@@ -33,6 +36,7 @@ export function SignUp() {
             onSubmit={async e => {
               e.preventDefault();
               setError("");
+              setExisting(null);
               const form = new FormData(e.currentTarget);
               const name = String(form.get("name") ?? "");
               const email = String(form.get("email") ?? "").trim().toLowerCase();
@@ -52,7 +56,8 @@ export function SignUp() {
                 timer.restart(); // code just sent: start the 10-minute countdown
                 setStep({ email, password });
               } catch (err) {
-                setError(authErrorMessage(err, "Could not create account. Please try again."));
+                if (err instanceof ApiError && err.code?.startsWith("USER_ALREADY_EXISTS")) setExisting(email);
+                else setError(authErrorMessage(err, "Could not create account. Please try again."));
               } finally {
                 setLoading(false);
               }
@@ -95,6 +100,14 @@ export function SignUp() {
               <PasswordInput id="confirm" name="confirm" placeholder="••••••••" minLength={8} maxLength={128} autoComplete="new-password" className="h-11" required />
             </div>
             {error && <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{error}</p>}
+            {existing && (
+              <div role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="account-exists">
+                An account with {existing} already exists.{" "}
+                <Link to="/login" state={{ email: existing }} className="font-semibold underline underline-offset-2">
+                  Continue to login
+                </Link>
+              </div>
+            )}
             <Button type="submit" className="w-full h-11" disabled={loading}>
               {loading && <Loader2 className="size-4 animate-spin" />}
               {loading ? "Creating account..." : "Create Account"}
