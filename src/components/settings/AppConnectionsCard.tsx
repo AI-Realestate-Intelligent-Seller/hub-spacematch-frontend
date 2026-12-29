@@ -14,6 +14,7 @@ import { CalendarConnectionRow } from "./CalendarConnectionRow";
 import { DotloopConnectionRow } from "./DotloopConnectionRow";
 import { FubConnectionRow } from "./FubConnectionRow";
 import { GithubConnectionRow } from "./GithubConnectionRow";
+import { RezenConnectionRow } from "./RezenConnectionRow";
 
 const driveName = "Google Drive";
 const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-[#795a25] underline";
@@ -71,6 +72,9 @@ export function AppConnectionsCard() {
           };
           if (app.name === "Follow Up Boss") {
             return <FubConnectionRow key={slug} app={app} register={register} selected={selected === slug} linkClass={linkClass} />;
+          }
+          if (app.name === "reZEN (Real)") {
+            return <RezenConnectionRow key={slug} app={app} register={register} selected={selected === slug} linkClass={linkClass} />;
           }
           if (app.name === "dotloop") {
             return <DotloopConnectionRow key={slug} app={app} register={register} linkClass={linkClass} />;
