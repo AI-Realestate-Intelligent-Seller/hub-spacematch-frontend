@@ -42,7 +42,7 @@ export default function KohdaSlack({ approved, audience }) {
   return (
     <div id="slack" className="kohda-slack">
       <h3>Kohda in Slack</h3>
-      <p className="muted">People message Kohda in Slack and get the same help as in the Hub, with their own access. Their Slack email must match their Hub account. {WHO[audience]}</p>
+      <p className="muted">People message Kohda in Slack and get the same help as in the Hub, with their own access. Their Slack email must match their Hub account. {WHO[audience]} The morning report comes from this bot too, and admins can ask it for changes to the Hub.</p>
       {result && <p className={result.ok ? 'page-note' : 'page-note warn'} role="status">{result.text}</p>}
       {!data && !error && <LoadingState label="Loading Slack workspaces…" />}
       {data?.workspaces.length > 0 && (
