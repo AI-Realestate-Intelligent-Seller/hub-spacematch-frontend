@@ -14,7 +14,7 @@ import OverviewPage from './pages/OverviewPage';
 import SettingsPage from './pages/SettingsPage';
 import UsersPage from './pages/UsersPage';
 import { routes } from './routes';
-import { AssistantPanel } from '../components/assistant/AssistantPanel';
+import { KohdaChat } from '../components/assistant/KohdaChat';
 import { store } from './store';
 import { checkSession } from './store/authSlice';
 import './styles.css';
@@ -90,7 +90,7 @@ export default function AdminPanel() {
         </Routes>
       </div>
       {/* Kohda follows staff into the admin panel too (outside .admin-panel so its scoped styles don't apply). */}
-      <AssistantPanel />
+      <KohdaChat />
     </Provider>
   );
 }

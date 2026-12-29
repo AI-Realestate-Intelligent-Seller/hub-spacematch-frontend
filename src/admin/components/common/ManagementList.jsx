@@ -2,7 +2,7 @@ import { RefreshCw } from 'lucide-react';
 import LoadingState, { Spinner } from './LoadingState';
 import RequestState from './RequestState';
 
-export default function ManagementList({ title, description, label, query, primaryAction, summary, children }) {
+export default function ManagementList({ title, description, label, query, primaryAction, intro, summary, children }) {
   const { data, error, isFetching, refetch } = query;
   return (
     <>
@@ -16,6 +16,7 @@ export default function ManagementList({ title, description, label, query, prima
           {primaryAction}
         </div>
       </header>
+      {intro}
       {data && summary?.(data)}
       <section className="panel list-panel" aria-label={title}>
         {!data && (error && !isFetching

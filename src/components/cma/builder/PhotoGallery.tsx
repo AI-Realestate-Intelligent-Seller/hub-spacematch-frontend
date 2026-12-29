@@ -84,7 +84,7 @@ export function PhotoGallery({ photos }: { photos: { url: string }[] }) {
       </Dialog>
 
       {open && min && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full bg-[#0A0A0A] py-1.5 pl-1.5 pr-2 text-white shadow-lg" data-testid="photo-minimized">
+        <div className="fixed bottom-4 right-4 z-50 flex md:bottom-6 md:right-28 items-center gap-2 rounded-full bg-[#0A0A0A] py-1.5 pl-1.5 pr-2 text-white shadow-lg" data-testid="photo-minimized">
           <img src={photos[i]!.url} alt="" className="size-9 rounded-full object-cover" />
           <Images className="size-4 text-[#D9BC8C]" />
           <span className="text-sm">Photo {i + 1} of {n}</span>

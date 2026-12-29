@@ -6,7 +6,7 @@ import { MessageSquare, Plus, Send, Unplug } from 'lucide-react';
 import LoadingState, { Spinner } from './common/LoadingState';
 import { apiError, sendRequest } from '../services/api';
 
-const RESULT = {
+export const RESULT = {
   connected: (p) => `Connected to ${p.get('team') || 'the workspace'}. ${Number(p.get('welcomed') || 0) === 1 ? '1 person' : `${p.get('welcomed') || 0} people`} with a Hub account got a welcome message.`,
   cancelled: () => 'Slack wasn’t connected: Allow was not pressed.',
   expired: () => 'That took too long or was started by someone else. Press Add to Slack again.',
@@ -14,7 +14,8 @@ const RESULT = {
 };
 const when = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
-function Workspace({ w, onChanged }) {
+/** `base`: where this list's welcome and disconnect go (KohdaSlack.jsx has its own). */
+export function Workspace({ w, onChanged, base = '/slack-connect/workspaces' }) {
   const [busy, setBusy] = useState(null);
   const [sure, setSure] = useState(false);
   const [note, setNote] = useState('');
@@ -22,10 +23,10 @@ function Workspace({ w, onChanged }) {
     setBusy(kind); setNote('');
     try {
       if (kind === 'welcome') {
-        const r = await sendRequest({ url: `/slack-connect/workspaces/${w.teamId}/welcome`, method: 'POST', timeout: 120_000 });
-        setNote(`Sent to ${r.sent} of ${r.matched} people with a Hub account.`);
+        const r = await sendRequest({ url: `${base}/${w.teamId}/welcome`, method: 'POST', timeout: 120_000 });
+        setNote(r.matched == null ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}.` : `Sent to ${r.sent} of ${r.matched} people with a Hub account.`);
       } else {
-        await sendRequest({ url: `/slack-connect/workspaces/${w.teamId}`, method: 'DELETE' });
+        await sendRequest({ url: `${base}/${w.teamId}`, method: 'DELETE' });
         onChanged();
       }
     } catch (error) {
@@ -40,7 +41,7 @@ function Workspace({ w, onChanged }) {
         <strong>{w.teamName}</strong>
         <span className="muted">
           {w.byHand ? 'Connected in the server settings (SLACK_BOT_TOKEN)'
-            : `Added by ${w.installedBy}, ${when(w.createdAt)}${w.welcomed ? ` · welcomed ${w.welcomed}` : ''}`}
+            : `Added${w.installedBy ? ` by ${w.installedBy},` : ''} ${when(w.createdAt)}${w.welcomed ? ` · welcomed ${w.welcomed}` : ''}`}
         </span>
         {note && <span className="slack-note" role="status">{note}</span>}
       </div>

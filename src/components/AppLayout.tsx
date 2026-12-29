@@ -3,7 +3,7 @@ import { InstallBanner } from "@/components/hub/InstallBanner";
 import { ArrowUpRight, BarChart3, Building2, ChevronLeft, Clapperboard, FileBarChart, Grid2x2, Headset, Inbox, KeyRound, LifeBuoy, Lightbulb, Link2, ListChecks, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Type, UsersRound } from "lucide-react";
 import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
-import { AssistantPanel } from "@/components/assistant/AssistantPanel";
+import { KohdaChat } from "@/components/assistant/KohdaChat";
 // Phone button hidden until calling is connected on the backend; uncomment to bring it back.
 // import { CallButton } from "@/components/hub/CallDialog";
 import { useEffect, useState } from "react";
@@ -323,8 +323,8 @@ export function AppLayout() {
       {/* New people: "your details" step, then the Hub tour on Home. */}
       <OnboardingFlow />
 
-      {/* Kohda: "Ask Kohda" button + chat panel (hidden until the assistant has an Anthropic key). */}
-      <AssistantPanel />
+      {/* Kohda: the chat button and panel. Admin › Kohda decides who gets the new one. */}
+      <KohdaChat />
     </div>
   );
 }
