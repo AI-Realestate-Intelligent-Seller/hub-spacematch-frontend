@@ -10,8 +10,7 @@ const norm = (s: string) => s.toLowerCase();
 
 export function ToolsPage() {
   const user = useCurrentUser(); // new backend session
-  // Same rules as the backend: New Leads is admins + ops (new-leads.service canNewLeads).
-  const me = user && { isAdmin: user.role === "admin", isOps: user.role === "ops", canNewLeads: user.role === "admin" || user.role === "ops" };
+  const me = user; // canSee checks the same permissions as the backend
   const [q, setQ] = useState("");
   const words = norm(q).split(/\s+/).filter(Boolean);
   const hit = (text: string) => words.every(w => norm(text).includes(w));

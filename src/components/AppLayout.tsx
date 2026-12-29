@@ -24,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import { can, canOpenAdminPage } from "@/lib/permissions";
 
 // 5 areas (Michael 2026-10-29): Today · Clients · Listings · Marketing · Learn.
 // Pages inside an area show as chips under the header with a one-line purpose.
@@ -52,8 +53,7 @@ function UserMenu() {
   const { data: reelConfig } = useReelConfig(open);
   const user = useCurrentUser(); // new backend session
   const headshot = useMyHeadshot(user?._id);
-  const isAdmin = user?.role === "admin";
-  const isStaff = isAdmin || user?.role === "ops";
+  const isStaff = ["brokers.view", "admin_panel.open", "desk.manage", "new_leads.manage", "team.manage", "adoption.view"].some(p => can(user, p));
   const adPending = useApiData(open ? "ad-orders:config" : null, () => adOrdersApi.config(), { pollMs: 120_000 }).data?.pending ?? 0; // new backend
   const reelConfirm = reelConfig?.toConfirm ?? 0;
   const listConfirm = useApiData(open ? "seller-lists:config:" : null, () => sellerListsApi.config(), { pollMs: 120_000 }).data?.toConfirm ?? 0; // new backend
@@ -86,44 +86,44 @@ function UserMenu() {
           <Link to="/tools" data-testid="menu-all-tools"><Grid2x2 className="size-4" /> All tools</Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {(user?.role === "broker" || isStaff) && (
+        {(user?.role === "broker" || can(user, "brokers.view")) && (
           <DropdownMenuItem asChild>
             <Link to="/broker" data-testid="menu-broker-dashboard" className={user?.role === "broker" ? "font-semibold" : undefined}>
               <Building2 className="size-4" /> {user?.role === "broker" ? "Brokerage dashboard" : "Brokerages"}
             </Link>
           </DropdownMenuItem>
         )}
-        {isAdmin && (
+        {can(user, "admin_panel.open") && (
           <DropdownMenuItem asChild>
             <Link to={ADMIN_PANEL} data-testid="menu-admin-panel" className="font-semibold"><ShieldCheck className="size-4" /> Admin panel</Link>
           </DropdownMenuItem>
         )}
-        {isStaff && (
+        {can(user, "desk.manage") && (
           <DropdownMenuItem asChild>
             <Link to="/desk"><Headset className="size-4" /> Lead Desk</Link>
           </DropdownMenuItem>
         )}
-        {isStaff && (
+        {can(user, "new_leads.manage") && (
           <DropdownMenuItem asChild>
             <Link to="/new-leads"><Inbox className="size-4" /> New Leads</Link>
           </DropdownMenuItem>
         )}
-        {isStaff && (
+        {can(user, "team.manage") && (
           <DropdownMenuItem asChild>
             <Link to="/team"><UsersRound className="size-4" /> Team roster</Link>
           </DropdownMenuItem>
         )}
-        {isStaff && (
+        {can(user, "team.manage") && (
           <DropdownMenuItem asChild>
             <Link to="/logins"><KeyRound className="size-4" /> Agent logins</Link>
           </DropdownMenuItem>
         )}
-        {isAdmin && (
+        {can(user, "adoption.view") && (
           <DropdownMenuItem asChild>
             <Link to="/adoption"><BarChart3 className="size-4" /> Adoption scoreboard</Link>
           </DropdownMenuItem>
         )}
-        {(isAdmin || adPending > 0) && (
+        {(can(user, "ad_orders.manage") || adPending > 0) && (
           <DropdownMenuItem asChild>
             <Link to="/ad-orders"><Megaphone className="size-4" /> Ad orders{adPending ? <span className="ml-auto rounded-full bg-[#9C7434] px-2 py-0.5 text-xs font-bold text-white">{adPending}</span> : null}</Link>
           </DropdownMenuItem>
@@ -216,11 +216,12 @@ function AreaBar({ path }: { path: string }) {
 // inside the Hub, else Home.
 function BackBar({ path }: { path: string }) {
   const nav = useNavigate();
-  const isAdmin = useCurrentUser()?.role === "admin";
+  const user = useCurrentUser();
   if (path === "/home") return null;
   const canGoBack = typeof window !== "undefined" && (window.history.state?.idx ?? 0) > 0;
-  // Admins: the admin panel page that manages what this page shows.
-  const adminLink = isAdmin ? adminPanelLinkFor(path) : undefined;
+  // The admin panel page that manages what this page shows, for people who may open it.
+  const target = adminPanelLinkFor(path);
+  const adminLink = target && canOpenAdminPage(user, target.slice(ADMIN_PANEL.length)) ? target : undefined;
   return (
     <div className="mb-3 flex items-center gap-2 print:hidden" data-testid="back-bar">
       <button

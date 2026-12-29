@@ -1,5 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
 import { apiError, sendRequest } from '../services/api';
+import { can } from '@/lib/permissions';
 import { apiRequests } from '../services/apiRequests';
 
 const initialState = { status: 'checking', pending: null, user: null, error: null };
@@ -23,7 +24,7 @@ export const authFinished = finished;
 
 async function loadAdmin() {
   const user = await sendRequest({ url: apiRequests.currentUser });
-  if (user?.role === 'admin' && user.status === 'active') {
+  if (user?.status === 'active' && can(user, 'admin_panel.open')) {
     return { status: 'authenticated', user };
   }
   return { status: 'denied' };

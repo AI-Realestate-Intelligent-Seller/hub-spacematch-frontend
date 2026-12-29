@@ -3,6 +3,7 @@
 // Static copy, no AI. Every `to` must be an existing route; Settings anchors are the ids in SettingsPage.
 import { ALL_TOOLS, CATALOG, MOMENTS, type Access } from "./catalog";
 import { PROFILE_APPS, profileAppPath } from "./hub";
+import { can, canOpenAdminPage } from "./permissions";
 
 export type SearchPlace = {
   kind: "Page" | "Settings" | "Connect" | "Guide" | "Admin";
@@ -16,17 +17,18 @@ export type SearchPlace = {
 /** Not a page: GlobalSearch opens the assistant panel for this `to`. */
 export const ASSISTANT = "#assistant";
 
-export type SearchViewer = { role?: string } | null | undefined;
+export type SearchViewer = { role?: string; permissions?: string[] } | null | undefined;
 
 export function canSeePlace(p: SearchPlace, me: SearchViewer): boolean {
   const a = p.access ?? "all";
+  if (p.kind === "Admin") return canOpenAdminPage(me, p.to.slice("/admin-panel".length));
   if (a === "all") return true;
   const role = me?.role;
   if (!role) return false;
   if (a === "admin") return role === "admin";
   if (a === "broker") return role === "broker";
   if (a === "agentOrBroker") return role === "agent" || role === "broker";
-  return role === "admin" || role === "ops"; // staff, newLeads
+  return can(me, a);
 }
 
 const groupOf = (to: string) => CATALOG.find(g => g.tools.some(t => t.to === to))?.title ?? "";
@@ -44,7 +46,7 @@ const MORE_PAGES: SearchPlace[] = [
   { kind: "Page", title: "Home", sub: "Today's leads, showings and follow-ups", to: "/home", keys: "today dashboard start main" },
   { kind: "Page", title: "All tools", sub: "Every Hub tool, grouped by what it's for", to: "/tools", keys: "tools menu everything list features" },
   { kind: "Page", title: "Ask Kohda, the Hub assistant", sub: "Chat or talk: look things up, make Reels, send forms, write PDFs", to: ASSISTANT, keys: "kohda assistant ai chat chatbot jarvis ask help voice talk" },
-  { kind: "Page", title: "Morning reports", sub: "Each day's new leads, listings and changes", to: "/morning-reports", keys: "morning report daily summary digest", access: "staff" },
+  { kind: "Page", title: "Morning reports", sub: "Each day's new leads, listings and changes", to: "/morning-reports", keys: "morning report daily summary digest", access: "morning_report.view" },
   { kind: "Page", title: "Brokerage dashboard", sub: "Your agents and how they're doing", to: "/broker", keys: "broker brokerage agents dashboard", access: "broker" },
 ];
 
@@ -55,7 +57,7 @@ const SETTINGS: SearchPlace[] = [
   { kind: "Settings", title: "Notifications", sub: "Phone and browser alerts for new leads and replies", to: "/settings#notifications", keys: "notification notifications alerts push sound bell" },
   { kind: "Settings", title: "Hub on your phone", sub: "Add the Hub to your home screen like an app", to: "/settings#install", keys: "install app phone mobile home screen pwa iphone android" },
   { kind: "Settings", title: "My voice", sub: "Record your voice for the assistant and videos", to: "/settings#voice", keys: "voice clone recording audio speak" },
-  { kind: "Settings", title: "Team", sub: "Invite people and manage roles", to: "/settings#team", keys: "invite team roles members add user", access: "admin" },
+  { kind: "Settings", title: "Team", sub: "Invite people and manage roles", to: "/settings#team", keys: "invite team roles members add user", access: "users.manage" },
   { kind: "Settings", title: "Team Google Drive", sub: "The office Drive the Hub saves into", to: "/settings#drive", keys: "drive google team folder", access: "admin" },
   { kind: "Settings", title: "GitHub", sub: "Connect your GitHub account for Kohda and the Coding desk", to: "/settings?app=github", keys: "github git repositories repos code connectors connect", access: "admin" },
   { kind: "Settings", title: "Card payments (Stripe)", sub: "Accept card payments in the Hub", to: "/settings#payments", keys: "stripe card payments billing pay", access: "admin" },
@@ -91,6 +93,7 @@ const GUIDES: SearchPlace[] = MOMENTS.map(m => ({
 const ADMIN: SearchPlace[] = ([
   ["Overview", "", "admin dashboard"],
   ["Users", "/users", "users accounts roles agents"],
+  ["Permissions", "/permissions", "permissions roles access rbac"],
   ["Invitations", "/invitations", "invite invitations join"],
   ["Forms inbox", "/inbox", "forms leads replies"],
   ["Help requests", "/help", "help requests tickets"],

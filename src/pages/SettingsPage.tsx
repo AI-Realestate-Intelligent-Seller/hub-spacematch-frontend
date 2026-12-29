@@ -29,6 +29,7 @@ import { StripeCard } from "@/components/hub/StripeCard";
 import { toast } from "sonner";
 import { DriveOwnerCard } from "@/components/hub/DriveCards";
 import { useMyHeadshot } from "@/lib/myHeadshot";
+import { can } from "@/lib/permissions";
 
 export function SettingsPage() {
   const user = useCurrentUser(); // new backend session
@@ -165,7 +166,7 @@ export function SettingsPage() {
 
       <div id="voice" className="settings-section"><MyVoiceCard /></div>
 
-      {user?.role === "admin" && <div id="team" className="settings-section"><TeamManagementCard /></div>}
+      {can(user, "users.manage") && <div id="team" className="settings-section"><TeamManagementCard /></div>}
       {user?.role === "admin" && <div id="drive" className="settings-section"><DriveOwnerCard /></div>}
 
       <div id="payments" className="settings-section"><StripeCard /></div>

@@ -329,6 +329,17 @@ textarea {
 .report-panel { padding: 15px; }
 .report-panel > h2 { margin-bottom: 10px; }
 .report-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.permission-scroll { max-height: 70vh; overflow-y: auto; }
+.permission-table thead th { position: sticky; top: 0; z-index: 1; }
+.permission-table :is(th, td) { vertical-align: middle; }
+.permission-table :is(thead th, td):not(:first-child) { text-align: center; }
+.permission-table tbody th { font-weight: 550; }
+.permission-table .cell-sub { display: block; max-width: 460px; font-weight: 400; white-space: normal; }
+.permission-table input[type="checkbox"] { width: 17px; min-height: 17px; accent-color: var(--brand-ink); }
+.permission-table .permission-group th { background: var(--brand-soft); font-weight: 650; }
+.permission-note { display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 400; text-transform: none; letter-spacing: 0; }
+.permission-footer { display: grid; gap: 12px; padding: 16px; border-top: 1px solid var(--border); }
+.history-changes { margin: 4px 0 8px; padding-left: 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .report-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .report-chips:not(:empty) { margin-top: 5px; }
 .report-chips .status, .management-item .status:not(.active) { background: var(--brand-soft); }

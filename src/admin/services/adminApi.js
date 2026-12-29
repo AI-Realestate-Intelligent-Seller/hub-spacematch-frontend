@@ -22,7 +22,7 @@ export const adminApi = createApi({
       return { error };
     }
   },
-  tagTypes: ['Users', 'Invitations', 'Announcements', 'Feedback', 'Logins', 'Roster', 'Help', 'Desk', 'NewLeads', 'Listings', 'ShowingInbox', 'Cma', 'FormsInbox', 'LoginDomains', 'CmaLimits'],
+  tagTypes: ['Users', 'Invitations', 'Announcements', 'Feedback', 'Logins', 'Roster', 'Help', 'Desk', 'NewLeads', 'Listings', 'ShowingInbox', 'Cma', 'FormsInbox', 'LoginDomains', 'CmaLimits', 'Permissions'],
   refetchOnFocus: true,
   refetchOnReconnect: true,
   endpoints: (builder) => ({
@@ -38,6 +38,21 @@ export const adminApi = createApi({
           dispatch(adminApi.util.upsertQueryData('getLoginDomains', undefined, data));
         } catch {
           // The settings form displays the request error.
+        }
+      },
+    }),
+    getPermissions: builder.query({
+      query: () => ({ url: settingsRequests.permissions }),
+      providesTags: ['Permissions'],
+    }),
+    updateRolePermissions: builder.mutation({
+      query: ({ role, permissions }) => ({ url: settingsRequests.rolePermissions(role), method: 'PUT', data: { permissions } }),
+      async onQueryStarted(_input, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          await dispatch(adminApi.util.upsertQueryData('getPermissions', undefined, data));
+        } catch {
+          // The Permissions page displays the request error.
         }
       },
     }),
@@ -145,7 +160,7 @@ export const adminApi = createApi({
 });
 
 export const {
-  useGetLoginDomainsQuery, useUpdateLoginDomainsMutation, useGetFormsInboxQuery, useGetFormAgentsQuery, useGetCmaRequestsQuery, useGetCmaBuilderRequestsQuery, useGetCmaLimitsQuery, useUpdateCmaLimitsMutation, useGetCmaQuotaQuery, useGetListingsQuery, useGetListingDetailQuery, useGetListingAgentsQuery, useGetShowingInboxQuery,
+  useGetPermissionsQuery, useUpdateRolePermissionsMutation, useGetLoginDomainsQuery, useUpdateLoginDomainsMutation, useGetFormsInboxQuery, useGetFormAgentsQuery, useGetCmaRequestsQuery, useGetCmaBuilderRequestsQuery, useGetCmaLimitsQuery, useUpdateCmaLimitsMutation, useGetCmaQuotaQuery, useGetListingsQuery, useGetListingDetailQuery, useGetListingAgentsQuery, useGetShowingInboxQuery,
   useGetNewLeadsQuery, useGetDeskQuery, useGetUsersQuery, useUpdateUserMutation, useDeleteUserMutation, useStartViewAsMutation, useGetInvitationsQuery,
   useGetAnnouncementsQuery, useGetFeedbackQuery, useGetAdoptionQuery, useGetLoginsQuery, useGetRosterQuery, useGetHelpRequestsQuery, useGetHelpWhatsappQuery,
 } = adminApi;

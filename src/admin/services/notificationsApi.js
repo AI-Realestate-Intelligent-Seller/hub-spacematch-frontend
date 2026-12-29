@@ -4,6 +4,7 @@ import { adminApi } from './adminApi';
 export const notificationRequests = {
   overview: '/notifications/overview',
   send: '/notifications/send',
+  remind: '/notifications/remind',
 };
 
 export const notificationsApi = adminApi

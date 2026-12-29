@@ -4,11 +4,11 @@ import { useSession } from '@/auth/session';
 import { useMyHeadshot } from '@/lib/myHeadshot';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router';
-import { groupFor, navGroups } from '../../navigation';
+import { groupFor, mayOpenPath, navGroupsFor } from '../../navigation';
 import { routes } from '../../routes';
 import { checkSession } from '../../store/authSlice';
 import { closeModal, dismissNotice } from '../../store/modalSlice';
-import { initials } from '../../utils/users';
+import { initials, roleLabels } from '../../utils/users';
 import Brand from '../common/Brand';
 import LoadingState, { Spinner } from '../common/LoadingState';
 import UserActionModal from '../users/UserActionModal';
@@ -20,7 +20,8 @@ export default function AuthenticatedLayout() {
   const notice = useSelector((state) => state.modal.notice);
   const dispatch = useDispatch();
   const location = useLocation();
-  const group = groupFor(location.pathname);
+  const groups = navGroupsFor(user);
+  const group = groupFor(groups, location.pathname);
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -43,8 +44,8 @@ export default function AuthenticatedLayout() {
       <main className="session-loading">
         <div className="panel" style={{ width: 'min(100%, 440px)' }}>
           <div className="request-state" role="alert">
-            <h1>{denied ? 'Admins only' : 'The admin panel could not load'}</h1>
-            <p className="muted">{denied ? 'The admin panel is for SpaceMatch admin accounts.' : error}</p>
+            <h1>{denied ? 'No access to the admin panel' : 'The admin panel could not load'}</h1>
+            <p className="muted">{denied ? 'Your role can’t open the admin panel. Ask an admin if you need it.' : error}</p>
             {denied
               ? <Link className="button" to="/home"><ArrowLeft size={16} aria-hidden="true" /> Back to the Hub</Link>
               : <button type="button" onClick={() => dispatch(checkSession())}>Try again</button>}
@@ -60,9 +61,9 @@ export default function AuthenticatedLayout() {
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Admin navigation">
-          {navGroups.map((navGroup) => (
+          {groups.map((navGroup) => (
             <Link key={navGroup.label} to={navGroup.items[0].to}
-              className={navGroup === group ? 'active' : undefined} aria-current={navGroup === group ? 'page' : undefined}>
+              className={navGroup.label === group?.label ? 'active' : undefined} aria-current={navGroup.label === group?.label ? 'page' : undefined}>
               <navGroup.Icon size={18} aria-hidden="true" /> {navGroup.label}
               {navGroup.items.length > 1 && <span className="nav-count">{navGroup.items.length}</span>}
             </Link>
@@ -75,7 +76,7 @@ export default function AuthenticatedLayout() {
             {headshot.url
               ? <img className="avatar" src={headshot.url} alt="" onError={headshot.failed} />
               : <span className="avatar" aria-hidden="true">{initials(user.name)}</span>}
-            <div><strong>{user.name}</strong><span>Administrator</span></div>
+            <div><strong>{user.name}</strong><span>{roleLabels[user.role] ?? user.role}</span></div>
           </div>
           <div className="page-actions">
             <Link className="button" to="/home" aria-label="Back to the Hub"><ArrowLeft size={16} aria-hidden="true" /> <span className="button-label">Back to the Hub</span></Link>
@@ -104,7 +105,12 @@ export default function AuthenticatedLayout() {
             </nav>
           )}
           <Suspense fallback={<LoadingState label="Loading page…" variant="table" />}>
-            <Outlet />
+            {mayOpenPath(user, location.pathname) ? <Outlet /> : (
+              <div className="panel request-state">
+                <h1>You can’t open this page</h1>
+                <p className="muted">Your role doesn’t have this permission. Ask an admin if you need it.</p>
+              </div>
+            )}
           </Suspense>
         </main>
       </div>

@@ -33,6 +33,8 @@ export interface HubUser {
   email: string;
   name: string;
   role: Role;
+  /** What their role may do (lib/permissions can()). */
+  permissions?: string[];
   status: "active" | "removed";
   deletionRequestedAt?: string | null;
   emailVerified: boolean;
@@ -189,7 +191,7 @@ export function authErrorMessage(e: unknown, fallback = "Something went wrong. P
       return "Please confirm your email first. We've sent you a new code.";
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return "There's already an account with this email. Sign in instead.";
+      return "An account with this email already exists. Continue to login.";
     case "INVALID_OTP":
     case "OTP_EXPIRED":
       return "That code is wrong or has expired. Request a new one.";

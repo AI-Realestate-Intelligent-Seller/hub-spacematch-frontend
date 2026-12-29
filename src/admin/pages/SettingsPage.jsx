@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
 import { Globe, Plus, Trash2 } from 'lucide-react';
 import LoadingState, { Spinner } from '../components/common/LoadingState';
 import RequestState from '../components/common/RequestState';
@@ -100,6 +101,7 @@ function DomainSettings({ saved }) {
 }
 
 export default function SettingsPage() {
+  const isAdmin = useSelector((state) => state.auth.user.role === 'admin');
   const { data, error, isFetching, refetch } = useGetLoginDomainsQuery();
 
   return (
@@ -120,8 +122,8 @@ export default function SettingsPage() {
             : <LoadingState label="Loading login domains…" />
         )}
       </section>
-      <ReadAloudVoiceSettings />
-      <SlackSettings />
+      {isAdmin && <ReadAloudVoiceSettings />}
+      {isAdmin && <SlackSettings />}
     </>
   );
 }

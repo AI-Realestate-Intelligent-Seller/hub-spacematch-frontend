@@ -38,6 +38,7 @@ const LearningPage = lazy(() => import('./pages/LearningPage'));
 const AssistantPage = lazy(() => import('./pages/AssistantPage'));
 const KnowledgePage = lazy(() => import('./pages/KnowledgePage'));
 const ApiKeysPage = lazy(() => import('./pages/ApiKeysPage'));
+const PermissionsPage = lazy(() => import('./pages/PermissionsPage'));
 const CodingDeskPage = lazy(() => import('./pages/CodingDeskPage'));
 const CodingTaskPage = lazy(() => import('./pages/CodingTaskPage'));
 
@@ -54,6 +55,7 @@ export default function AdminPanel() {
           <Route element={<AuthenticatedLayout />}>
             <Route index element={<OverviewPage />} />
             <Route path={at(routes.users)} element={<UsersPage />} />
+            <Route path={at(routes.permissions)} element={<PermissionsPage />} />
             <Route path={at(routes.adoption)} element={<AdoptionPage />} />
             <Route path={at(routes.announcements)} element={<AnnouncementsPage />} />
             <Route path={at(routes.feedback)} element={<FeedbackPage />} />

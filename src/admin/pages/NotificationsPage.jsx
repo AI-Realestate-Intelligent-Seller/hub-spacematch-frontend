@@ -1,4 +1,4 @@
-import { BellRing, Send, Smartphone, UsersRound } from 'lucide-react';
+import { BellRing, Mail, Send, Smartphone, UsersRound } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { useSearchParams } from 'react-router';
 import DataTable, { Badge, Cell, Metrics, Segmented } from '../components/common/DataTable';
@@ -16,6 +16,17 @@ const views = {
 };
 
 const actions = {
+  remind: {
+    title: 'Send an email reminder?',
+    label: 'Send email',
+    describe: ({ name, email }) => name + ' (' + email + ') gets an email asking them to turn on notifications, with a link to their settings.',
+    request: ({ email }) => ({ url: notificationRequests.remind, method: 'POST', data: { email } }),
+    result: (r) => ({
+      title: r.emailSent ? 'Reminder sent' : 'The email didn’t go out',
+      description: r.emailSent ? 'Emailed ' + r.email + '.' : r.emailError || 'Try again in a minute.',
+      content: null,
+    }),
+  },
   send: {
     title: 'Send a notification',
     label: 'Send',
@@ -58,6 +69,7 @@ export default function NotificationsPage() {
   const [params, setParams] = useSearchParams();
   const view = params.get('view') || 'all';
   const open = (target = {}) => dispatch(openModal({ scope, action: 'send', ...target }));
+  const remind = (r) => dispatch(openModal({ scope, action: 'remind', email: r.email, name: r.name }));
 
   return (
     <>
@@ -82,15 +94,22 @@ export default function NotificationsPage() {
               </div>
               <DataTable label="People and their notifications" rows={rows} rowKey={(r) => r.email} rowLabel={(r) => r.name}
                 empty="Nobody here."
-                actions={(r) => data.configured && r.devices > 0 && ((close) => (
-                  <button type="button" onClick={() => { close(); open({ email: r.email, name: r.name }); }}><Send size={16} /> Send to {r.name}…</button>
+                actions={(r) => data.configured && ((close) => (
+                  <>
+                    <button type="button" disabled={!r.devices} title={r.devices ? undefined : 'Their notifications are off'}
+                      onClick={() => { close(); open({ email: r.email, name: r.name }); }}><Send size={16} /> Send to {r.name}…</button>
+                    <button type="button" disabled={r.devices > 0} title={r.devices ? 'Their notifications are already on' : undefined}
+                      onClick={() => { close(); remind(r); }}><Mail size={16} /> Send email reminder</button>
+                  </>
                 ))}
                 columns={[
                   { header: 'Person', cell: (r) => <Cell main={r.name} sub={r.email} /> },
                   { header: 'Role', cell: (r) => <Badge tone="neutral">{r.role}</Badge> },
+                  { header: 'Current status', cell: (r) => r.devices > 0 ? <Badge tone="ok">Enabled</Badge> : <Badge tone="neutral">Disabled</Badge> },
                   { header: 'Devices', cell: (r) => r.devices
                     ? <Cell main={r.devices} sub={r.deviceNames.join(' · ')} />
-                    : <span className="muted">Off</span> },
+                    : <span className="muted">None</span> },
+                  { header: 'Last enabled', className: 'nowrap', cell: (r) => r.lastEnabledAt ? formatLastSignIn(r.lastEnabledAt) : <span className="muted">-</span> },
                   { header: 'Muted', className: 'wide', cell: (r) => r.muted.length
                     ? <span className="report-chips">{r.muted.map((m) => <Badge key={m} tone="warn">{label[m] ?? m}</Badge>)}</span>
                     : <span className="muted">Nothing</span> },

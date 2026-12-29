@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router';
 import ActionMenu from '../components/common/ActionMenu';
 import ManagementDialog from '../components/common/ManagementDialog';
 import ManagementList from '../components/common/ManagementList';
+import LeadHistory from '../components/desk/LeadHistory';
 import { appointmentDate, deskActions, stages } from '../components/desk/deskActions';
 import { useGetDeskQuery } from '../services/adminApi';
 import { openModal } from '../store/modalSlice';
@@ -74,9 +75,7 @@ export default function LeadDeskPage() {
                         {lead.calendarError && <p className="danger-text">{lead.calendarError}</p>}
                         {lead.loftyLeadId && <p><a href={'https://crm.lofty.com/admin/home/lead/detail/' + encodeURIComponent(lead.loftyLeadId)} target="_blank" rel="noreferrer">Open in Lofty</a></p>}
                         {lead.loftyError && <p className="danger-text">{lead.loftyError}</p>}
-                        {Boolean(lead.history?.length) && <details><summary>History</summary><ul>
-                          {[...lead.history].reverse().map((entry, index) => <li key={index}>{showTime(entry.at)} · {entry.by} · {entry.text}</li>)}
-                        </ul></details>}
+                        {Boolean(lead.history?.length) && <LeadHistory history={lead.history} showTime={showTime} />}
                       </div>
                       <ActionMenu label={'Actions for ' + lead.name}>{(close) => (
                         <>

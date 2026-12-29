@@ -28,6 +28,7 @@ import {
   parseLeadText,
 } from "../../convex/deskDefs";
 import { HoursEditor, RatingChip, StageChip, ago, errMsg, hoursSummary, input, label, typeLabel } from "@/components/hub/DeskBits";
+import { can } from "@/lib/permissions";
 
 type Lead = DeskLead;
 type Board = Awaited<ReturnType<typeof deskApi.board>>;
@@ -55,7 +56,7 @@ const inTab = (l: Lead, tab: string, now: number) => {
 
 export function DeskPage() {
   const me = useCurrentUser();
-  const staff = me?.role === "admin" || me?.role === "ops";
+  const staff = can(me, "desk.manage");
   const { data: board, error, reload } = useApiData(staff ? "desk:board" : null, deskApi.board, { pollMs: 30_000 });
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") ?? "vet";
@@ -347,7 +348,11 @@ function LeadDetail({ lead: l, board }: { lead: Lead; board: Board }) {
         <div className="rounded-2xl bg-white p-4 ring-1 ring-[#ebe5da]">
           <h3 className="mb-2 text-[15px] font-semibold">History</h3>
           <ol className="space-y-1 text-sm text-stone-700">
-            {[...l.history].reverse().map((h, i) => <li key={i}><span className="text-stone-500">{fmtWhen(h.at)} · {h.by}:</span> {h.text}</li>)}
+            {[...l.history].reverse().map((h, i) => <li key={i}><span className="text-stone-500">{fmtWhen(h.at)} · {h.by}:</span> {h.text}
+              {!!h.changes?.length && <ul className="ml-4 list-disc text-stone-600">
+                {h.changes.map(c => <li key={c.field}><b>{c.field}:</b> {c.from ? <del>{c.from}</del> : "blank"} → {c.to || "blank"}</li>)}
+              </ul>}
+            </li>)}
           </ol>
         </div>
       </div>

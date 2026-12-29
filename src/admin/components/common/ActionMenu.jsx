@@ -28,7 +28,7 @@ export default function ActionMenu({ label, children }) {
         return;
       }
       position();
-      menu.querySelector('button')?.focus({ preventScroll: true });
+      menu.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
       window.addEventListener('resize', position);
       window.addEventListener('scroll', position, true);
     }

@@ -25,6 +25,7 @@ import { useNewLeadsNeedsNow } from "@/lib/newLeadsApi";
 import { useCurrentUser } from "@/auth/session";
 import { AGENTS } from "@/lib/agents";
 import { formatAddress } from "../../convex/address";
+import { can } from "@/lib/permissions";
 
 // Today = the one-screen Home (Michael 2026-10-29, #team-app-design 1793285849.414399):
 // search → (Start here for new agents) → 4 big actions → who to call today → tools.
@@ -295,7 +296,6 @@ export function HomePage() {
     ? {
         firstName: user.name.split(/\s+/)[0] ?? "",
         isAdmin: user.role === "admin",
-        isStaff: user.role === "admin" || user.role === "ops",
         isShared: false,
         agentName: AGENTS.find(a => a.email.toLowerCase() === user.email.toLowerCase())?.name ?? null,
       }
@@ -319,7 +319,7 @@ export function HomePage() {
   useEffect(() => {
     if (!viewAs && today) setDefaultLabel(today.team ? "Everyone (team)" : "You");
   }, [viewAs, today]);
-  const urgentLeads = useNewLeadsNeedsNow(!!me?.isStaff);
+  const urgentLeads = useNewLeadsNeedsNow(can(user, "new_leads.manage"));
   const [helpOpen, setHelpOpen] = useState(false);
   const [allApps, setAllApps] = useState(false);
   const [mine] = useState(() => myTools());
@@ -352,7 +352,7 @@ export function HomePage() {
   }, [todayAgent, team, today?.updatedAt, today?.refreshing, viewAs]);
 
   const recent = (requests ?? []).filter(r => Date.now() - r._creationTime < 21 * 86400000);
-  const forAgent = recent.filter(r => !todayAgent || !me?.isAdmin || r.agentName === todayAgent);
+  const forAgent = recent.filter(r => !todayAgent || !can(user, "cma.manage") || r.agentName === todayAgent);
   const ready = forAgent.filter(r => r.status === "ready").slice(0, 3);
   const needs = forAgent.filter(r => r.status === "needs_info");
   const approvals = canDecide
@@ -510,16 +510,16 @@ export function HomePage() {
 
       {/* Your 90 days: first 90 days only, closable (Viktor's 11-26 plan upgrade) */}
       <PlanCard />
-      {me?.isStaff && <PlanHelpNudge />}
+      {can(user, "learning.manage") && <PlanHelpNudge />}
 
-      {me?.isStaff && <MorningReportCard />}
+      {can(user, "morning_report.view") && <MorningReportCard />}
       {user?.role === "broker" && <BrokerHomeCard />}
 
       {/* Today */}
       <section>
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="font-['Playfair_Display'] text-2xl font-semibold text-[#0A0A0A]">Today</h2>
-          {me?.isStaff && pickable.length > 0 && (
+          {can(user, "agents.act_for") && pickable.length > 0 && (
             <select
               aria-label="View Today as"
               data-testid="today-view-as"

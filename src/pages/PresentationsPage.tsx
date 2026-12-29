@@ -13,6 +13,7 @@ import { listingsApi } from "@/lib/listingsApi";
 import { LoadError, Skeleton } from "@/components/hub/FormState";
 import { DECKS, REAL_START, buildDeck, chicagoToday, deckFileName, defaultEdition, hasAgentPage, prettyDate, realOnly, type DeckKind, type Edition } from "@/lib/deckBuilder";
 import { GUIDES, buildGuide, guideFileName, type GuideKind } from "@/lib/guideBuilder";
+import { can } from "@/lib/permissions";
 
 const inputCls = "w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-[15px]";
 
@@ -34,7 +35,7 @@ function PresentationEditor({ user, listing, focusGuide }: {
   listing?: Awaited<ReturnType<typeof listingsApi.deck>>;
   focusGuide: string | null;
 }) {
-  const canPick = user.role === "admin" || user.role === "ops";
+  const canPick = can(user, "agents.act_for");
   const defaultAgent = listing?.agent ?? {
     email: user.email, name: user.name, phone: user.phone || agentByEmail(user.email)?.phone || TEAM_LINE,
     title: user.title ?? "",

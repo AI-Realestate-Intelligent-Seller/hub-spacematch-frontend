@@ -7,8 +7,9 @@ import { openModal } from '../../store/modalSlice';
 import { formatLastSignIn, initials, roleLabels } from '../../utils/users';
 import ActionMenu from '../common/ActionMenu';
 
-export default function UserTable({ users, currentUserId }) {
+export default function UserTable({ users, currentUser }) {
   const dispatch = useDispatch();
+  const isAdmin = currentUser.role === 'admin'; // deleting, View as and admin accounts are for admins only
   const [startViewAs] = useStartViewAsMutation();
   const [viewError, setViewError] = useState('');
 
@@ -68,7 +69,7 @@ export default function UserTable({ users, currentUserId }) {
               </td>
               <td>{formatLastSignIn(user.lastLoginAt)}</td>
               <td className="actions-column">
-                {user.id === currentUserId ? <span className="muted">Your account</span> : (
+                {user.id === currentUser.id ? <span className="muted">Your account</span> : !isAdmin && user.role === 'admin' ? <span className="muted">Admins only</span> : (
                   <ActionMenu label={'Actions for ' + user.email}>
                     {(close) => (
                       <>
@@ -84,12 +85,12 @@ export default function UserTable({ users, currentUserId }) {
                             <UserRoundCheck size={15} aria-hidden="true" /> Restore access
                           </button>
                         )}
-                        {user.deletionRequestedAt && user.role !== 'admin' && (
+                        {isAdmin && user.deletionRequestedAt && user.role !== 'admin' && (
                           <button type="button" onClick={() => viewAs(user, close)}>
                             <Eye size={15} aria-hidden="true" /> View as user (read-only)
                           </button>
                         )}
-                        {user.status === 'removed' && user.role !== 'admin' && (
+                        {isAdmin && user.status === 'removed' && user.role !== 'admin' && (
                           <button className="danger-text" type="button" onClick={() => showAction('delete', user, close)}>
                             <Trash2 size={15} aria-hidden="true" /> Delete permanently
                           </button>

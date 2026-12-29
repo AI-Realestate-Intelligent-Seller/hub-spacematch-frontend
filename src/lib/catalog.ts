@@ -46,9 +46,11 @@ import {
   UsersRound,
   MapPinned,
 } from "lucide-react";
+import { can } from "./permissions";
 
 type Icon = React.ComponentType<{ className?: string }>;
-export type Access = "all" | "staff" | "admin" | "newLeads";
+/** Who sees a tool: everyone, admins, or people whose role has this permission ("desk.manage"). */
+export type Access = "all" | "admin" | `${string}.${string}`;
 export type CatalogTool = {
   to: string;
   name: string;
@@ -142,26 +144,23 @@ export const CATALOG: CatalogGroup[] = [
     title: "Office only",
     blurb: "Only staff see this group",
     tools: [
-      { to: "/desk", name: "Lead Desk", what: "Calls and leads waiting on the office", icon: Headset, access: "staff", keys: "desk calls" },
-      { to: "/new-leads", name: "New Leads", what: "Every new Lofty lead and its next step", icon: ListChecks, access: "newLeads", keys: "lofty leads anna" },
-      { to: "/team", name: "Team roster", what: "Add, edit or remove agents", icon: UsersRound, access: "staff", keys: "agents roster add agent" },
-      { to: "/logins", name: "Agent logins", what: "Who has signed in and who hasn't", icon: KeyRound, access: "staff", keys: "logins password" },
-      { to: "/adoption", name: "Adoption scoreboard", what: "Who used the Hub this week", icon: BarChart3, access: "admin", keys: "usage adoption" },
-      { to: "/admin-panel", name: "Admin panel", what: "Users, orders, approvals and every admin page", icon: ShieldCheck, access: "admin", keys: "admin panel dashboard overview manage" },
+      { to: "/desk", name: "Lead Desk", what: "Calls and leads waiting on the office", icon: Headset, access: "desk.manage", keys: "desk calls" },
+      { to: "/new-leads", name: "New Leads", what: "Every new Lofty lead and its next step", icon: ListChecks, access: "new_leads.manage", keys: "lofty leads anna" },
+      { to: "/team", name: "Team roster", what: "Add, edit or remove agents", icon: UsersRound, access: "team.manage", keys: "agents roster add agent" },
+      { to: "/logins", name: "Agent logins", what: "Who has signed in and who hasn't", icon: KeyRound, access: "team.manage", keys: "logins password" },
+      { to: "/adoption", name: "Adoption scoreboard", what: "Who used the Hub this week", icon: BarChart3, access: "adoption.view", keys: "usage adoption" },
+      { to: "/admin-panel", name: "Admin panel", what: "Users, orders, approvals and every admin page", icon: ShieldCheck, access: "admin_panel.open", keys: "admin panel dashboard overview manage" },
     ],
   },
 ];
 
 export const ALL_TOOLS: CatalogTool[] = CATALOG.flatMap(g => g.tools);
 
-export type Viewer = { isAdmin?: boolean; isOps?: boolean; canNewLeads?: boolean } | null | undefined;
+export type Viewer = { role?: string; permissions?: string[] } | null | undefined;
 export function canSee(t: CatalogTool, me: Viewer): boolean {
   const a = t.access ?? "all";
   if (a === "all") return true;
-  if (!me) return false;
-  if (a === "admin") return !!me.isAdmin;
-  if (a === "newLeads") return !!me.canNewLeads;
-  return !!(me.isAdmin || me.isOps);
+  return a === "admin" ? me?.role === "admin" : can(me, a);
 }
 
 // ── My tools: the 4 tools this agent opens most, counted on this phone (no backend, no credits) ──
