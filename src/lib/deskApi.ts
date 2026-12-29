@@ -4,7 +4,8 @@ import type { Hours } from "../../convex/deskDefs";
 
 export type DeskLead = Omit<Doc<"deskLeads">, "_creationTime" | "_id" | "createdBy" | "history"> & {
   _id: string;
-  history: (Doc<"deskLeads">["history"][number] & { changes?: { field: string; from: string; to: string }[] })[];
+  /** changes: what "Edited details" changed, field by field (backend desk.changes.ts). */
+  history: { at: number; by: string; text: string; changes?: { field: string; from: string; to: string }[] }[];
 };
 type Profile = { hours: Hours; hoursSet: boolean; languages: string[]; areas: string; specialties: string[]; active: boolean };
 type DeskAgent = Profile & { name: string; email: string; lastBookedAt: number; booked30: number };
