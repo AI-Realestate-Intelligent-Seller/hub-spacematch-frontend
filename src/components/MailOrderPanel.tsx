@@ -4,9 +4,11 @@
 // Pay by card (Stripe) comes back in a later phase.
 import { CheckCircle2, Download, Loader2, Repeat, Send } from "lucide-react";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
+import { useCurrentUser } from "@/auth/session";
 import { apiErrorMessage, useApiData } from "@/lib/apiData";
-import { type SellerListOrder, sellerListsApi } from "@/lib/sellerListsApi";
+import { type MailDrop, type SellerListOrder, sellerListsApi } from "@/lib/sellerListsApi";
 import { PayByCard } from "@/components/PayByCard";
 
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -29,11 +31,29 @@ function ProofImg({ src, fallback, alt }: { src?: string; fallback: string; alt:
   return <img src={ok && src ? src : fallback} alt={alt} className="aspect-[11/6] w-full bg-[#F7F5F1] object-cover" />;
 }
 
+/** The agent's own Lob account mails and bills these cards; only they can start it. */
+function OwnLobPay({ o, d, mode, busy, run }: { o: SellerListOrder; d: MailDrop; mode?: "test" | "live"; busy: string | null; run: (k: string, f: () => Promise<unknown>, ok?: string) => Promise<void> }) {
+  const me = useCurrentUser()?.email?.toLowerCase() === o.agentEmail.toLowerCase();
+  const live = mode === "live";
+  if (!mode) return <div>These cards were built for {me ? "your" : `${o.agentName}'s`} own Lob account, which isn't connected any more. {me && <Link to="/settings?app=lob" className="font-semibold text-[#D9BC8C] underline">Connect it again</Link>}</div>;
+  if (!me) return <div>These cards go out from {o.agentName}'s own Lob account. Only they can mail them.</div>;
+  return (
+    <div className="space-y-2" data-testid="own-lob">
+      <div>{live ? <>These go out from <b>your own Lob account</b>, and Lob bills you for them. Nothing to pay here.</> : <>Your Lob account has only a test key, so this is a <b>test run</b>: nothing is printed or billed. <Link to="/settings?app=lob" className="font-semibold text-[#D9BC8C] underline">Add your live key</Link> to mail for real.</>}</div>
+      <button type="button" disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-lg bg-[#D9BC8C] px-3 py-1.5 font-semibold text-[#0A0A0A]" data-testid="own-mail-now"
+        onClick={() => { if (window.confirm(live ? `Mail ${d.cards} cards now? Lob charges your account. This can't be undone.` : `Start a test run of ${d.cards} cards? Nothing is printed.`)) void run("now", () => sellerListsApi.mailNow(o._id), live ? "Mailing started" : "Test run started"); }}>
+        {busy === "now" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} {live ? "Mail it now" : "Start the test run"}
+      </button>
+    </div>
+  );
+}
+
 export function MailOrderPanel({ o, zelleTo, canConfirm }: { o: SellerListOrder; zelleTo: string; canConfirm: boolean }) {
   const { data, error } = useApiData(`seller-lists:mail:${o._id}`, () => sellerListsApi.mail(o._id), {
     pollMs: 5000,
     pollWhen: d => !!d?.drops.some(x => BUSY.includes(x.status)),
   });
+  const me = useCurrentUser()?.email?.toLowerCase() === o.agentEmail.toLowerCase();
   const [busy, setBusy] = useState<string | null>(null);
   if (data === undefined) return <div className="mt-3 text-sm text-stone-500">{error ? apiErrorMessage(error) : "Loading…"}</div>;
   if (!data) return null;
@@ -73,7 +93,10 @@ export function MailOrderPanel({ o, zelleTo, canConfirm }: { o: SellerListOrder;
       {data.drops.length === 0 && <p className="text-sm text-stone-600">Your cards are built once the list is ready.</p>}
       {[...data.drops].reverse().filter(d => d.status !== "scheduled").map(d => {
         const isActive = d.n === active?.n;
-        const paid = !!d.payment || (isActive && (p?.status === "confirmed" || p?.status === "waived"));
+        const own = d.account === "own";
+        const settled = own && (d.amount <= 0 || (p?.code === d.code && (p.status === "confirmed" || p.status === "waived"))); // only the agent's "Mail it now" is left
+        const canRetry = canConfirm || (own && me);
+        const paid = settled || !!d.payment || (isActive && (p?.status === "confirmed" || p?.status === "waived"));
         const step = stepOf(d.status, paid);
         const test = d.campaigns.some(c => c.lobMode && c.lobMode !== "live");
         const homes = d.cards - (d.copies ?? 0);
@@ -105,8 +128,8 @@ export function MailOrderPanel({ o, zelleTo, canConfirm }: { o: SellerListOrder;
             )}
             {d.status === "failed" && (
               <div className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-red-200" data-testid="drop-error">
-                <b>Stopped:</b> {d.error ?? "Something went wrong."} {(d.sent ?? 0) > 0 ? `${d.sent} cards were already accepted and will mail.` : "Nothing was mailed."} {canConfirm ? "" : "The office has been told and will retry it."}
-                {canConfirm && <div className="mt-2"><button type="button" disabled={!!busy} onClick={() => run("retry", () => sellerListsApi.retryDrop(o._id), "Retrying")} className="rounded-lg bg-[#0A0A0A] px-3 py-1.5 text-xs font-semibold text-white" data-testid="drop-retry">Retry</button></div>}
+                <b>Stopped:</b> {d.error ?? "Something went wrong."} {(d.sent ?? 0) > 0 ? `${d.sent} cards were already accepted and will mail.` : "Nothing was mailed."} {canRetry ? "" : "The office has been told and will retry it."}
+                {canRetry && <div className="mt-2"><button type="button" disabled={!!busy} onClick={() => run("retry", () => sellerListsApi.retryDrop(o._id), "Retrying")} className="rounded-lg bg-[#0A0A0A] px-3 py-1.5 text-xs font-semibold text-white" data-testid="drop-retry">Retry</button></div>}
               </div>
             )}
 
@@ -134,15 +157,20 @@ export function MailOrderPanel({ o, zelleTo, canConfirm }: { o: SellerListOrder;
                 <tbody>
                   {d.listAmount > 0 && <tr><td className="py-0.5 text-stone-600">List ({o.zips.length} ZIP{o.zips.length > 1 ? "s" : ""})</td><td className="py-0.5 text-right">{money(d.listAmount)}</td></tr>}
                   {d.n === 1 && d.listAmount === 0 && o.free && <tr><td className="py-0.5 text-stone-600">List (your first is free)</td><td className="py-0.5 text-right">$0.00</td></tr>}
-                  <tr><td className="py-0.5 text-stone-600">{d.cards} cards × {money(data.price)} (print + postage){d.copies ? <span className="block text-[11px] text-stone-500">incl. {d.copies === 1 ? "1 copy" : `${d.copies} copies`} mailed to you, one per design</span> : null}</td><td className="py-0.5 text-right">{money(d.cardAmount)}</td></tr>
-                  <tr className="border-t border-[#ebe5da] font-semibold"><td className="pt-1">Total</td><td className="pt-1 text-right">{money(d.amount)}</td></tr>
+                  <tr><td className="py-0.5 text-stone-600">{own ? `${d.cards} cards (print + postage, on ${me ? "your" : "their"} own Lob account)` : `${d.cards} cards × ${money(data.price)} (print + postage)`}{d.copies ? <span className="block text-[11px] text-stone-500">incl. {d.copies === 1 ? "1 copy" : `${d.copies} copies`} mailed to you, one per design</span> : null}</td><td className="py-0.5 text-right">{own ? "Billed by Lob" : money(d.cardAmount)}</td></tr>
+                  <tr className="border-t border-[#ebe5da] font-semibold"><td className="pt-1">{own ? "To pay here" : "Total"}</td><td className="pt-1 text-right">{money(d.amount)}</td></tr>
                 </tbody>
               </table>
             )}
 
-            {isActive && d.status === "ready" && p && (
+            {isActive && d.status === "ready" && settled && (
+              <div className="mt-3 rounded-xl bg-[#0A0A0A] p-3 text-sm text-white" data-testid="mail-pay"><OwnLobPay o={o} d={d} mode={data.ownLob?.mode} busy={busy} run={run} />
+                {d.n === 1 && me && d.amount <= 0 && <button type="button" disabled={!!busy} className="mt-2 text-xs text-stone-300 underline" data-testid="mail-cancel" onClick={() => { if (window.confirm("Don't mail these cards?")) void run("cancel", () => sellerListsApi.cancelMailing(o._id), "Mailing cancelled"); }}>Don't mail these</button>}
+              </div>
+            )}
+            {isActive && d.status === "ready" && p && !settled && (
               <div className={`mt-3 rounded-xl p-3 text-sm ${p.status === "confirmed" || p.status === "waived" ? "bg-emerald-50 text-emerald-800" : "bg-[#0A0A0A] text-white"}`} data-testid="mail-pay">
-                {data.own && p.status === "awaiting" ? (
+                {data.own && !own && p.status === "awaiting" ? (
                   <div className="space-y-2">
                     <div>Your own mailing: no Zelle needed. {money(d.amount)} is logged as its cost.</div>
                     <button type="button" disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-lg bg-[#D9BC8C] px-3 py-1.5 font-semibold text-[#0A0A0A]" data-testid="mail-now"
@@ -151,16 +179,16 @@ export function MailOrderPanel({ o, zelleTo, canConfirm }: { o: SellerListOrder;
                     </button>
                   </div>
                 ) : p.status === "sent" ? (
-                  <>You sent {money(p.amount)}. Lob starts mailing as soon as the payment is confirmed.</>
+                  <>You sent {money(p.amount)}. {own ? "Once the payment is confirmed, you can mail the cards from your own Lob account." : "Lob starts mailing as soon as the payment is confirmed."}</>
                 ) : p.status === "awaiting" ? (
                   <div className="space-y-2">
-                    <div>To mail them, Zelle <b className="text-[#D9BC8C]">{money(p.amount)}</b>{zelleTo ? <> to <b>{zelleTo}</b></> : null} with memo <b className="text-[#D9BC8C]">{p.code}</b>.</div>
+                    <div>{own ? "First pay for the list: Zelle" : "To mail them, Zelle"} <b className="text-[#D9BC8C]">{money(p.amount)}</b>{zelleTo ? <> to <b>{zelleTo}</b></> : null} with memo <b className="text-[#D9BC8C]">{p.code}</b>.</div>
                     {p.note && <div className="text-amber-200">{p.note}</div>}
                     <div className="flex flex-wrap items-center gap-3">
-                      <button type="button" disabled={!!busy} className="rounded-lg bg-[#D9BC8C] px-3 py-1.5 font-semibold text-[#0A0A0A]" onClick={() => run("sent", () => sellerListsApi.markSent(o._id), "Thanks! Once the payment is confirmed, Lob mails your cards.")} data-testid="mail-i-sent-it">I sent it</button>
+                      <button type="button" disabled={!!busy} className="rounded-lg bg-[#D9BC8C] px-3 py-1.5 font-semibold text-[#0A0A0A]" onClick={() => run("sent", () => sellerListsApi.markSent(o._id), own ? "Thanks! Once the payment is confirmed, you can mail your cards." : "Thanks! Once the payment is confirmed, Lob mails your cards.")} data-testid="mail-i-sent-it">I sent it</button>
                       {d.n === 1 && <button type="button" disabled={!!busy} className="text-xs text-stone-300 underline" data-testid="mail-cancel" onClick={() => { if (window.confirm(d.listAmount ? `Don't mail these cards? You'll only pay ${money(d.listAmount)} for the list.` : "Don't mail these cards?")) void run("cancel", () => sellerListsApi.cancelMailing(o._id), "Mailing cancelled"); }}>Don't mail these</button>}
                     </div>
-                    <PayByCard kind="list" id={o._id} amount={p.amount} dark after="Lob starts mailing as soon as the card goes through." />
+                    <PayByCard kind="list" id={o._id} amount={p.amount} dark after={own ? "Then you mail the cards from your own Lob account." : "Lob starts mailing as soon as the card goes through."} />
                   </div>
                 ) : null}
               </div>

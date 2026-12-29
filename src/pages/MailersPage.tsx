@@ -505,16 +505,20 @@ function LobPanel({ c, total }: { c: Campaign; total: number }) {
   }
   if (!info) return error ? <p role="alert">{apiErrorMessage(error)}</p> : null;
   const st = c.lobStatus;
+  const mine = c.agentEmail.toLowerCase() === info.email;
+  // Their own Lob account: tied to the mailing by its proof. Lob bills them, and only they can start it.
+  const own = st ? c.lobAccount === "own" : mine && !!info.own;
+  const mode = own && mine && info.own ? info.own.mode : info.mode;
   const amount = c.lobAmount ?? lobAmount(total + 1); // +1 = the agent's own copy
   const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const run = async (k: string, f: () => Promise<unknown>, ok?: string) => {
     setBusy(k);
     try { await f(); if (ok) toast.success(ok); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); }
   };
-  const overCap = info.mode === "live" && info.monthCards + total > info.freeMonthly;
+  const overCap = !own && info.mode === "live" && info.monthCards + total > info.freeMonthly;
   const done = (c.lobSent ?? 0) + (c.lobFailed ?? 0);
   const spin = (k: string, icon: ReactNode) => (busy === k ? <Loader2 className="size-4 animate-spin" /> : icon);
-  const confirmBtns = info.canConfirm && (st === "proof" || st === "requested") && (
+  const confirmBtns = !own && info.canConfirm && (st === "proof" || st === "requested") && (
     <div className="flex flex-wrap gap-2">
       {st === "requested" && <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Mail ${total} cards with Lob now? This can't be undone.`)) run("ok", () => mailersApi.action(c._id, { action: "approve", payment: "paid" }), "Mailing started"); }} className={btnDark} data-testid="lob-approve">{spin("ok", <CheckCircle2 className="size-4" />)} Payment received, mail it</button>}
       <button type="button" disabled={!!busy} onClick={() => { if (confirm(`Mail ${total} cards with Lob now, without charging the agent? This can't be undone.`)) run("waive", () => mailersApi.action(c._id, { action: "approve", payment: "waived" }), "Mailing started"); }} className={st === "requested" ? btnLight : btnDark} data-testid="lob-waive">{spin("waive", <Send className="size-4" />)} Mail without charge</button>
@@ -526,24 +530,24 @@ function LobPanel({ c, total }: { c: Campaign; total: number }) {
         <Send className="size-5 text-[#9C7434]" />
         <div className="flex-1">
           <div className="font-semibold">Mail it with Lob <span className="ml-1 rounded-full bg-[#0A0A0A] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#D9BC8C]">One click</span></div>
-          <div className="text-xs text-stone-500">Lob prints these exact cards and mails them for you. {money(info.price)} a card, print and postage included.</div>
+          <div className="text-xs text-stone-500">{own ? "Lob prints these exact cards and mails them from your own Lob account, and bills you there." : `Lob prints these exact cards and mails them for you. ${money(info.price)} a card, print and postage included.`}</div>
         </div>
         <ChevronDown className={`size-5 text-stone-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className="space-y-3 border-t border-[#f0ebe2] p-3 text-sm">
-          {info.mode === "test" && <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">Test mode: Lob renders the cards but prints and mails nothing.</div>}
+          {mode === "test" && <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 ring-1 ring-amber-200">Test mode: Lob renders the cards but prints and mails nothing.</div>}
           <div className="grid gap-2 sm:grid-cols-3">
-            {[["Cards", `${total} + 1 copy for you`], ["Price per card", money(info.price)], ["Total", money(amount)]].map(([l, v]) => (
+            {[["Cards", `${total} + 1 copy for you`], ["Price per card", own ? "Your Lob plan" : money(info.price)], ["To pay here", own ? money(0) : money(amount)]].map(([l, v]) => (
               <div key={l} className="rounded-lg bg-white p-2.5 ring-1 ring-[#ebe5da]"><div className="font-['Playfair_Display'] text-xl">{v}</div><div className="text-[11px] text-stone-500">{l}</div></div>
             ))}
           </div>
-          <p className="text-xs text-stone-600">6×11 jumbo postcards with each home's own QR code, {LOB_MAIL_LABEL}. Lob prints the address and postage on the back of each card. Nothing is mailed until Michael confirms.</p>
-          {!info.configured && <p className="text-xs text-stone-600">Lob proofs are unavailable until a test key is configured.</p>}
+          <p className="text-xs text-stone-600">6×11 jumbo postcards with each home's own QR code, {LOB_MAIL_LABEL}. Lob prints the address and postage on the back of each card. {own ? "Nothing is mailed until the agent taps Mail it now." : "Nothing is mailed until Michael confirms."}</p>
+          {!info.configured && !own && <p className="text-xs text-stone-600">Lob proofs are unavailable until a test key is configured.</p>}
           {c.lobError && st !== "sending" && <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800 ring-1 ring-red-200" data-testid="lob-error">{c.lobError}</div>}
 
           {!st && (
-            <button type="button" disabled={!!busy || !info.configured} onClick={() => run("proof", () => mailersApi.action(c._id, { action: "proof" }))} className={btnDark} data-testid="lob-proof">{spin("proof", <Eye className="size-4" />)} Step 1: See Lob's proof (free)</button>
+            <button type="button" disabled={!!busy || !(info.configured || own)} onClick={() => run("proof", () => mailersApi.action(c._id, { action: "proof" }))} className={btnDark} data-testid="lob-proof">{spin("proof", <Eye className="size-4" />)} Step 1: See Lob's proof (free)</button>
           )}
           {st === "proofing" && <div className="flex items-center gap-2 text-stone-600" data-testid="lob-proofing"><Loader2 className="size-4 animate-spin" /> Lob is rendering a proof card…</div>}
           {(st === "proof" || st === "requested") && c.lobProofUrl && (
@@ -557,12 +561,15 @@ function LobPanel({ c, total }: { c: Campaign; total: number }) {
               <span className="ml-2 text-xs text-stone-500">The white box on the back is where Lob prints the address and postage.</span>
             </div>
           )}
-          {(st === "proof" || !st) && <AgentCopyAddress agentEmail={c.agentEmail} cardPrice={info.price} state={copyAddr} />}
+          {(st === "proof" || !st) && <AgentCopyAddress agentEmail={c.agentEmail} cardPrice={own ? null : info.price} state={copyAddr} />}
           {st === "sent" && (c.copyLobId || c.copyError) && <p className="text-xs text-stone-600" data-testid="lob-copy">{c.copyLobId ? `Your copy: mailed to ${c.copyTo}.` : `Your copy wasn't mailed: ${c.copyError}`}</p>}
           {st === "proof" && (
             <div className="flex flex-wrap gap-2">
-              {!info.canConfirm && <button type="button" disabled={!!busy || !copyAddr.address || !info.zelleTo} onClick={() => run("req", () => mailersApi.action(c._id, { action: "request" }), "Request sent to Michael")} className={btnDark} data-testid="lob-request">{spin("req", <Send className="size-4" />)} Step 2: Request mailing ({money(amount)})</button>}
-              <button type="button" disabled={!!busy || !info.configured} onClick={() => run("proof", () => mailersApi.action(c._id, { action: "proof" }))} className={btnLight}>{spin("proof", <RotateCw className="size-4" />)} New proof</button>
+              {own && (mine
+                ? <button type="button" disabled={!!busy || !copyAddr.address || !info.own} onClick={() => { if (confirm(mode === "live" ? `Mail ${total} cards now? Lob charges your account. This can't be undone.` : `Start a test run of ${total} cards? Nothing is printed.`)) run("own", () => mailersApi.action(c._id, { action: "approve", payment: "waived" }), mode === "live" ? "Mailing started" : "Test run started"); }} className={btnDark} data-testid="lob-own-send">{spin("own", <Send className="size-4" />)} {mode === "live" ? "Step 2: Mail it now" : "Step 2: Start the test run"}</button>
+                : <p className="w-full text-xs text-stone-600">These cards go out from {c.agentName}'s own Lob account. Only they can mail them.</p>)}
+              {!own && !info.canConfirm && <button type="button" disabled={!!busy || !copyAddr.address || !info.zelleTo} onClick={() => run("req", () => mailersApi.action(c._id, { action: "request" }), "Request sent to Michael")} className={btnDark} data-testid="lob-request">{spin("req", <Send className="size-4" />)} Step 2: Request mailing ({money(amount)})</button>}
+              <button type="button" disabled={!!busy || !(info.configured || (mine && !!info.own))} onClick={() => run("proof", () => mailersApi.action(c._id, { action: "proof" }))} className={btnLight}>{spin("proof", <RotateCw className="size-4" />)} New proof</button>
             </div>
           )}
           {st === "requested" && (
@@ -590,7 +597,7 @@ function LobPanel({ c, total }: { c: Campaign; total: number }) {
               {(c.lobFailed ?? 0) > 0 && <div className="text-xs text-red-800">{c.lobFailed === 1 ? "1 address was" : `${c.lobFailed} addresses were`} refused by Lob (not mailed, not charged). They're marked in the list below.</div>}
             </div>
           )}
-          {st === "failed" && info.canConfirm && (
+          {st === "failed" && (own ? mine : info.canConfirm) && (
             <button type="button" disabled={!!busy} onClick={() => run("retry", () => mailersApi.action(c._id, { action: "approve", payment: c.lobPayment ?? "paid" }), "Retrying")} className={btnDark} data-testid="lob-retry">{spin("retry", <RotateCw className="size-4" />)} Retry the cards that didn't go</button>
           )}
         </div>

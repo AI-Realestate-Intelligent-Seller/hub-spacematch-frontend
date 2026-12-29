@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useCurrentUser } from "@/auth/session";
 import { useApiData, apiErrorMessage } from "@/lib/apiData";
-import { OAUTH_APPS } from "@/lib/appConnectionsApi";
 import { driveApi } from "@/lib/driveApi";
 import { PROFILE_APPS, appSlug, profileAppPath, toolHref } from "@/lib/hub";
 import { toolSetupApi, useToolSetup } from "@/lib/toolSetupApi";
@@ -15,7 +14,8 @@ import { CalendarConnectionRow } from "./CalendarConnectionRow";
 import { DotloopConnectionRow } from "./DotloopConnectionRow";
 import { FubConnectionRow } from "./FubConnectionRow";
 import { GithubConnectionRow } from "./GithubConnectionRow";
-import { OAuthAppConnectionRow } from "./OAuthAppConnectionRow";
+import { LobConnectionRow } from "./LobConnectionRow";
+import { SlackConnectionRow } from "./SlackConnectionRow";
 
 const driveName = "Google Drive";
 const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-[#795a25] underline";
@@ -77,9 +77,6 @@ export function AppConnectionsCard() {
           if (app.name === "dotloop") {
             return <DotloopConnectionRow key={slug} app={app} register={register} linkClass={linkClass} />;
           }
-          if (OAUTH_APPS[app.name]) {
-            return <OAuthAppConnectionRow key={slug} app={app} provider={OAUTH_APPS[app.name]} register={register} linkClass={linkClass} />;
-          }
           const personalDrive = app.name === driveName;
           const checked = personalDrive ? Boolean(drive.data?.connected) : Boolean(setup.data?.includes(app.name));
           const source = personalDrive ? drive : setup;
@@ -110,6 +107,15 @@ export function AppConnectionsCard() {
         })}
         <CalendarConnectionRow
           register={node => { if (node) rows.current.set("google-calendar", node); else rows.current.delete("google-calendar"); }}
+          linkClass={linkClass}
+        />
+        <SlackConnectionRow
+          register={node => { if (node) rows.current.set("slack", node); else rows.current.delete("slack"); }}
+          linkClass={linkClass}
+        />
+        <LobConnectionRow
+          register={node => { if (node) rows.current.set("lob", node); else rows.current.delete("lob"); }}
+          selected={selected === "lob"}
           linkClass={linkClass}
         />
         {user?.role === "admin" && (

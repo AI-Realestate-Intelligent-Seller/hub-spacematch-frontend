@@ -77,6 +77,7 @@ export default function ReadAloudVoiceSettings() {
       </div>
       {!data && !error && <LoadingState label="Loading the read-aloud voice…" />}
       {data && !data.available && <p className="page-note warn">Voice cloning isn’t set up on the server yet: it needs a Fish Audio or ElevenLabs key (FISH_API_KEY or REEL_SCRIBE_KEY). Read aloud uses the default voice.</p>}
+      {data?.problem && <p className="page-note warn" role="alert">{data.problem}</p>}
       {voice?.status === 'ready' && (
         <div className="slack-workspace">
           <div>

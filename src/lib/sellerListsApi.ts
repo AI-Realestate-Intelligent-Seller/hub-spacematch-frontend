@@ -19,6 +19,7 @@ export type MailDrop = {
   campaignIds: string[];
   cards: number;
   copies: number;
+  account?: "own"; // mailed and billed on the agent's own Lob account
   listAmount: number;
   cardAmount: number;
   amount: number;
@@ -56,6 +57,7 @@ export type OrderMailView = {
   stopped: boolean;
   drops: (MailDrop & { campaigns: MailCampaignView[] })[];
   own: boolean;
+  ownLob?: { mode: "test" | "live" };
   price: number;
   seriesDrops: number;
   gapDays: number;
@@ -105,7 +107,7 @@ export interface SellerListConfig {
   mailTops: number[];
   seriesDrops: number;
   gapDays: number;
-  lob: { configured: boolean; mode: "test" | "live" };
+  lob: { configured: boolean; mode: "test" | "live"; own: boolean };
   maxZips: number;
   maxBuildings: number;
   source: string;
@@ -132,6 +134,7 @@ export const sellerListsApi = {
   mail: (id: string) => apiGet<OrderMailView | null>(`/seller-lists/${enc(id)}/mail`),
   stopSeries: (id: string) => apiSend<SellerListOrder>("POST", `/seller-lists/${enc(id)}/stop-series`),
   cancelMailing: (id: string) => apiSend<SellerListOrder>("POST", `/seller-lists/${enc(id)}/cancel-mailing`),
+  mailNow: (id: string) => apiSend<SellerListOrder>("POST", `/seller-lists/${enc(id)}/mail-now`),
   retryDrop: (id: string) => apiSend<{ message: string }>("POST", `/seller-lists/${enc(id)}/retry-drop`),
   lobMonth: () => apiGet<{ cards: number; freeMonthly: number; mode: "test" | "live"; configured: boolean }>("/seller-lists/lob-month"),
   copyAddress: (as?: string) => apiGet<{ email: string; address?: CopyAddress }>(`/seller-lists/copy-address${asQ(as)}`),

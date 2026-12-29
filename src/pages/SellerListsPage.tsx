@@ -50,7 +50,7 @@ const mailLabel = (o: SellerListOrder) => {
   const d = dropOf(o);
   if (!d) return "Building your cards";
   const n = o.mail?.mode === "series" ? `Card ${d.n}: ` : "";
-  const labels: Record<string, string> = { building: "Building your cards", proofing: "Making proofs", ready: o.payment?.status === "sent" ? "Payment sent" : "Ready to pay", mailing: "Mailing", mailed: "Mailed", failed: "Stopped", scheduled: "Next card scheduled", stopped: "Stopped" };
+  const labels: Record<string, string> = { building: "Building your cards", proofing: "Making proofs", ready: d.account === "own" && (d.amount <= 0 || o.payment?.status === "confirmed" || o.payment?.status === "waived") ? "Ready to mail" : o.payment?.status === "sent" ? "Payment sent" : "Ready to pay", mailing: "Mailing", mailed: "Mailed", failed: "Stopped", scheduled: "Next card scheduled", stopped: "Stopped" };
   return n + (labels[d.status] ?? d.status);
 };
 
@@ -154,6 +154,7 @@ function NewList({ as, cfg, onPlaced, mode, setMode }: { as?: string; cfg?: Sell
   const cardPrice = cfg?.cardPrice ?? 1.16;
   const listFee = cfg?.firstFree ? 0 : perZip * zipCount;
   const maxCards = (top || 400) * zipCount;
+  const ownLob = !!cfg?.lob.own; // the agent's own Lob account mails the cards and bills them
   const estimate = listFee + maxCards * cardPrice;
   const outside = Object.values(notCovered);
   return (
@@ -179,12 +180,13 @@ function NewList({ as, cfg, onPlaced, mode, setMode }: { as?: string; cfg?: Sell
         </div>
         {mail && (
           <ol className="mt-3 grid gap-2 text-[13px] text-stone-600 sm:grid-cols-4" data-testid="mail-steps">
-            {[byBuilding ? "You pick the buildings" : "You pick ZIPs and how many homes", "We pull the list and build your cards (a few minutes)", "You see your cards and the total, then Zelle once", "Payment confirmed, Lob mails them. Replies land in your Hub inbox"].map((t, i) => (
+            {[byBuilding ? "You pick the buildings" : "You pick ZIPs and how many homes", "We pull the list and build your cards (a few minutes)", ...(ownLob ? ["You see your cards, then tap “Mail it now”", "They go out from your own Lob account. Replies land in your Hub inbox"] : ["You see your cards and the total, then Zelle once", "Payment confirmed, Lob mails them. Replies land in your Hub inbox"])].map((t, i) => (
               <li key={t} className="rounded-xl bg-[#F7F5F1] p-2.5"><b className="font-display text-lg text-[#9C7434]">{i + 1}</b> {t}</li>
             ))}
           </ol>
         )}
-        {mail && cfg?.lob.mode === "test" && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="lob-test-mode">Lob is in test mode: cards and proofs are real, but nothing is printed, mailed or charged by Lob.</p>}
+        {mail && ownLob && cfg?.lob.mode === "live" && <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900" data-testid="lob-own">These cards go out from {as ? "the agent's" : "your"} own Lob account. Lob bills {as ? "them" : "you"} directly.</p>}
+        {mail && cfg?.lob.mode === "test" && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="lob-test-mode">{ownLob ? `${as ? "The agent's" : "Your own"} Lob account has only a test key` : "Lob is in test mode"}: cards and proofs are real, but nothing is printed, mailed or charged by Lob.</p>}
       </section>
 
       <section className={card}>
@@ -295,7 +297,7 @@ function NewList({ as, cfg, onPlaced, mode, setMode }: { as?: string; cfg?: Sell
             <div>
               <div className="mb-1.5 text-sm font-semibold">{mail ? "Homes to mail per ZIP" : "List size per ZIP"}</div>
               <div className="flex flex-wrap gap-2">{TOPS.filter(([n]) => !mail || (cfg?.mailTops ?? [200, 400, 800]).includes(n)).map(([n, l]) => <button key={n} type="button" className={pill(top === n)} onClick={() => setTop(n)} data-testid={`top-${n}`}>{l}</button>)}</div>
-              <p className="mt-1.5 text-xs text-stone-500">“Top” = most likely to sell first: owners who've owned longest and gained the most equity.{mail ? ` Mailing is ${money2(cardPrice)} a card, so 400 homes ≈ ${money(Math.round(400 * cardPrice))} per card sent.` : ""}</p>
+              <p className="mt-1.5 text-xs text-stone-500">“Top” = most likely to sell first: owners who've owned longest and gained the most equity.{mail && !ownLob ? ` Mailing is ${money2(cardPrice)} a card, so 400 homes ≈ ${money(Math.round(400 * cardPrice))} per card sent.` : ""}</p>
             </div>
           )}
           {mail && (
@@ -320,7 +322,12 @@ function NewList({ as, cfg, onPlaced, mode, setMode }: { as?: string; cfg?: Sell
         <div className="text-xs font-semibold text-[#9C7434]">Step 3</div>
         <h2 className="font-display text-xl">Order it</h2>
         <div className="mt-2 rounded-xl bg-[#0A0A0A] p-3 text-sm text-white" data-testid="price-box">
-          {mail && byBuilding ? (
+          {mail && ownLob ? (
+            <div className="space-y-1" data-testid="own-lob-price">
+              <div><b className="text-[#D9BC8C]">Lob bills {as ? "the agent" : "you"} for the cards</b>{listFee ? <>. Here you only pay for the list: <b className="text-[#D9BC8C]">{money(listFee)}</b></> : cfg?.firstFree ? ". The list is free (your first)" : ""}.</div>
+              <div className="text-xs text-stone-300">{byBuilding ? "One card for every owner we find" : `Up to ${maxCards.toLocaleString()} cards`}, at the price of {as ? "their" : "your"} Lob plan. You see the cards before anything is mailed{listFee ? `, pay for the list by Zelle${cfg?.zelleTo ? ` to ${cfg.zelleTo}` : ""},` : ","} and then {as ? "the agent mails" : "you mail"} them.</div>
+            </div>
+          ) : mail && byBuilding ? (
             <div className="space-y-1" data-testid="bld-price">
               <div><b className="text-[#D9BC8C]">{money2(cardPrice)} a card</b> for every owner we find{listFee ? ` + list ${money(listFee)} ($${perZip} per ZIP the buildings are in)` : cfg?.firstFree ? " + list free (your first)" : ""}. A 200-owner building ≈ {money(Math.round(200 * cardPrice))}{series ? " per card" : ""}.</div>
               <div className="text-xs text-stone-300">Print, postage and mailing included. You see your cards, the number of owners and the exact total before anything is mailed, then pay once by Zelle{cfg?.zelleTo ? ` to ${cfg.zelleTo}` : ""}.</div>
@@ -336,7 +343,7 @@ function NewList({ as, cfg, onPlaced, mode, setMode }: { as?: string; cfg?: Sell
             <>This list is <b className="text-[#D9BC8C]">{money(perZip * zipCount)}</b> (${perZip} per ZIP code{byBuilding ? " the buildings are in" : ""}). Pay by Zelle{cfg?.zelleTo ? ` to ${cfg.zelleTo}` : ""} once it's ready.</>
           )}
         </div>
-        {mail && <div className="mt-2"><AgentCopyAddress agentEmail={as} cardPrice={cardPrice} perDesign state={copy} /></div>}
+        {mail && <div className="mt-2"><AgentCopyAddress agentEmail={as} cardPrice={ownLob ? null : cardPrice} perDesign state={copy} /></div>}
         {blocked && <div className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Pay list {blocked.code} ({money(blocked.amount)}) in “My lists” first, then order the next one.</div>}
         <button type="button" disabled={busy || !!blocked || outside.length > 0 || (mail && !copy.address) || (byBuilding ? !realBlds.length : !zips.length && !/\d{5}/.test(draft))} onClick={submit} className={`${btnDark} mt-3 w-full py-3`} data-testid="order-list">
           {busy ? <Loader2 className="size-4 animate-spin" /> : <ListChecks className="size-4" />}

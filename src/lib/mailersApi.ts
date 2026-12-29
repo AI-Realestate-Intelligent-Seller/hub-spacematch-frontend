@@ -7,6 +7,7 @@ export type Campaign = {
   households: number; scans: number; scannedHouseholds: number; leads: number;
   note?: string | null; cost?: number | null; mailedOn?: string | null; wpCode?: string | null; wpScans: number;
   orderId?: string | null; lobStatus?: "proofing" | "proof" | "requested" | "sending" | "sent" | "failed" | null;
+  lobAccount?: "own" | null;
   lobMode?: "live" | "test" | null; lobMemo?: string | null; lobProofUrl?: string | null;
   lobProofThumbs?: string[] | null; lobError?: string | null; lobAmount?: number | null;
   lobSent: number; lobFailed: number; lobExpected?: string | null; lobPayment?: "paid" | "waived" | null;
@@ -15,7 +16,7 @@ export type Campaign = {
 type CampaignHome = Household & {
   _id: string; scans: number; lastScanAt?: number; leadAt?: number; submissionId?: string | null; lobId?: string | null; lobError?: string | null;
 };
-type LobInfo = { configured: boolean; mode: "test" | "live"; canConfirm: boolean; price: number; monthCards: number; freeMonthly: number; zelleTo: string };
+type LobInfo = { own?: { mode: "test" | "live" }; email: string; configured: boolean; mode: "test" | "live"; canConfirm: boolean; price: number; monthCards: number; freeMonthly: number; zelleTo: string };
 type Action =
   | { action: "print"; note?: string }
   | { action: "status"; status: MailStatus; cost?: number }

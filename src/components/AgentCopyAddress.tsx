@@ -14,7 +14,7 @@ export function useCopyAddress(agentEmail?: string, enabled = true) {
   return { loading: data === undefined && !error, address: data?.address ?? null, allowed: !error };
 }
 
-export function AgentCopyAddress({ agentEmail, cardPrice, perDesign, state }: { agentEmail?: string; cardPrice: number; perDesign?: boolean; state?: ReturnType<typeof useCopyAddress> }) {
+export function AgentCopyAddress({ agentEmail, cardPrice, perDesign, state }: { agentEmail?: string; /** null: Lob bills the agent's own account. */ cardPrice: number | null; perDesign?: boolean; state?: ReturnType<typeof useCopyAddress> }) {
   const ownState = useCopyAddress(agentEmail, !state);
   const { loading, address, allowed } = state ?? ownState;
   const [edit, setEdit] = useState(false);
@@ -24,8 +24,7 @@ export function AgentCopyAddress({ agentEmail, cardPrice, perDesign, state }: { 
     if (address) setF({ line1: address.line1, line2: address.line2 ?? "", city: address.city, state: address.state, zip: address.zip });
   }, [address]);
   if (loading) return null;
-  const price = `$${cardPrice.toFixed(2)}`;
-  const note = `You get your own copy of ${perDesign ? "each card design" : "this card"} in the mail, so you see exactly what homeowners get. It's billed like any other card (${price}).`;
+  const note = `You get your own copy of ${perDesign ? "each card design" : "this card"} in the mail, so you see exactly what homeowners get. It's billed like any other card${cardPrice === null ? ", on the agent's own Lob account" : ` ($${cardPrice.toFixed(2)})`}.`;
   if (!allowed) return <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="copy-address-locked">This agent needs to add their mailing address for their own copy before mailing.</div>;
 
   async function submit() {
