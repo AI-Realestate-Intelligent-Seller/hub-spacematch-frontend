@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useCurrentUser } from "@/auth/session";
+import { useCurrentUser, useSession } from "@/auth/session";
 import { AssistantPanel } from "@/components/assistant/AssistantPanel";
 import { api } from "@/lib/api";
 import { notifyDataChanged, useApiData } from "@/lib/apiData";
 import { assistantApi } from "@/lib/assistantApi";
 import { OPEN_ASSISTANT_EVENT } from "@/lib/assistantEvents";
 import { driveApi, pickFromMyDrive } from "@/lib/driveApi";
+import { usersApi } from "@/lib/authApi";
+import { setFirstRun, useFirstRun } from "@/lib/firstRun";
 import { isViewingAs } from "@/lib/viewAs";
 
 /** GET /kohda-connect/chat: which chat this person gets (Admin › Kohda › New Kohda). */
@@ -18,7 +20,9 @@ type PanelHooks = {
   navigate?: (path: string) => void;
   changed?: () => void;
   pick?: { label: string; choose: () => Promise<unknown[]> };
-  open?: () => void;
+  /** This script can welcome someone new: open({ welcome: true, … }). */
+  welcomes?: boolean;
+  open?: (how?: { welcome: true; seen: () => void; failed: () => void }) => void;
   offset?: (px: number) => void;
   remove?: () => void;
 };
@@ -83,6 +87,7 @@ async function chooseFromDrive() {
 
 function StandaloneChat({ who, chat, onFailed }: { who: string; chat: Extract<Chat, { chat: "standalone" }>; onFailed: () => void }) {
   const navigate = useNavigate();
+  const { refresh } = useSession();
   const path = useLocation().pathname;
   const { data: drive } = useApiData("drive:personal", driveApi.personalStatus);
   const fromDrive = !!drive?.connected;
@@ -113,6 +118,25 @@ function StandaloneChat({ who, chat, onFailed }: { who: string; chat: Extract<Ch
     return () => window.removeEventListener("resize", place);
   }, [path, who, chat]);
 
+  // Someone's first time: the chat opens by itself and Kohda welcomes them. Once they've seen it, it's remembered.
+  const firstRun = useFirstRun();
+  useEffect(() => {
+    if (firstRun !== "welcome") return;
+    let here = true;
+    const failed = () => setFirstRun("tour");
+    void mounted?.ready.then(() => {
+      if (!here) return;
+      const panel = window.KohdaPanel;
+      if (!panel?.open || !panel.welcomes) return failed();
+      panel.open({
+        welcome: true,
+        seen: () => void usersApi.finishTour().then(refresh).then(() => setFirstRun("idle")).catch(() => undefined), // not saved: next time again
+        failed,
+      });
+    }, () => undefined);
+    return () => { here = false; };
+  }, [firstRun, refresh, who, chat]);
+
   // The Home search's "Ask Kohda" result opens the chat.
   useEffect(() => {
     const show = () => void mounted?.ready.then(() => window.KohdaPanel?.open?.(), () => undefined);
@@ -140,6 +164,13 @@ export function KohdaChat() {
       here = false;
     };
   }, [who]);
+
+  // The older chat has no welcome: the Hub tour runs instead.
+  const firstRun = useFirstRun();
+  const older = answer?.who === who && answer?.chat.chat === "hub";
+  useEffect(() => {
+    if (older && firstRun === "welcome") setFirstRun("tour");
+  }, [older, firstRun]);
 
   if (!who) return viewing ? <AssistantPanel /> : null;
   if (answer?.who !== who) return null;

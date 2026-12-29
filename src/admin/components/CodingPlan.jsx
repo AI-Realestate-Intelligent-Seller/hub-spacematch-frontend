@@ -47,8 +47,69 @@ export function PlanText({ text }) {
   );
 }
 
+/** The lines under the plan's "Questions:" ("None" is no question). The same reading as Kohda's coding/plan.py. */
+export function questionsIn(plan) {
+  const out = [];
+  let inside = false;
+  for (const raw of plan.replaceAll('’', "'").split('\n')) {
+    let line = raw.trim();
+    const label = line.replace(/^#+\s*|\*\*/g, '').match(/^(what you'll get|where|how i'll build it|questions|assumptions|size)\s*:\s*(.*)$/i);
+    if (label) { inside = label[1].toLowerCase() === 'questions'; line = label[2].trim(); }
+    if (!inside || !line) continue;
+    const item = line.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+    const text = (item ? item[1] : line).replaceAll('**', '').trim();
+    if (/^(none|no questions?|nothing|n\/?a)\b[\s.!]*(at this (time|point)|for now|right now)?[\s.!]*$/i.test(text)) continue;
+    if (item || label || !out.length) out.push(text); else out[out.length - 1] += ' ' + text;
+  }
+  return out.filter(Boolean).slice(0, 8);
+}
+
+/** The plan's questions, each with a box, and "What should change?". Either makes a new plan from the request plus this. */
+function PlanReply({ questions, assumed, onAssume, onSend }) {
+  const [answers, setAnswers] = useState(() => questions.map(() => ''));
+  const [changing, setChanging] = useState(false);
+  const [change, setChange] = useState('');
+  const asking = questions.length > 0 && !assumed;
+  const box = { rows: 2, maxLength: 1500 };
+  return (
+    <div className="plan-reply">
+      {asking && (
+        <>
+          <strong>Before it builds, the AI wants to know:</strong>
+          {questions.map((q, i) => (
+            <label key={q}>{q}
+              <textarea {...box} value={answers[i]} placeholder="Your answer" onChange={(e) => setAnswers(answers.map((a, n) => (n === i ? e.target.value : a)))} />
+            </label>
+          ))}
+          <div className="plan-actions">
+            <button type="button" className="primary" disabled={!answers.some((a) => a.trim())}
+              onClick={() => onSend("Answers to the plan's questions:\n" + questions.map((q, i) => '- ' + q + '\n  Answer: ' + (answers[i].trim() || 'Your choice: use your assumption.')).join('\n'))}>
+              Send answers
+            </button>
+            <button type="button" onClick={onAssume}>Use its assumptions</button>
+          </div>
+        </>
+      )}
+      {changing ? (
+        <>
+          <label>What should change in the plan?
+            <textarea {...box} rows={3} autoFocus value={change} placeholder="The rest of the plan stays." onChange={(e) => setChange(e.target.value)} />
+          </label>
+          <div className="plan-actions">
+            <button type="button" className="primary" disabled={change.trim().length < 3} onClick={() => onSend('Change to the plan: ' + change.trim())}>Make a new plan</button>
+            <button type="button" onClick={() => setChanging(false)}>Back</button>
+          </div>
+        </>
+      ) : (
+        <div className="plan-actions"><button type="button" onClick={() => setChanging(true)}><RefreshCw size={14} aria-hidden="true" /> Change the plan</button></div>
+      )}
+    </div>
+  );
+}
+
 export default function CodingPlan({ setReady }) {
   const box = useRef(null);
+  const [note, setNote] = useState('');
   const [phase, setPhase] = useState('idle'); // idle | sending | following | ready | failed
   const [status, setStatus] = useState(null);
   const [error, setError] = useState('');
@@ -56,13 +117,16 @@ export default function CodingPlan({ setReady }) {
   const [since, setSince] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [changed, setChanged] = useState(''); // '' | 'text' | 'setup'
+  const [assumed, setAssumed] = useState(false);
   const follow = useRef(null); // { sessionId, file, shotKeys, text0, setup0 }
   const uploaded = useRef({ id: '', keys: [] });
   const form = () => box.current?.closest('form');
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
-  useEffect(() => { setReady(phase === 'ready' && changed !== 'setup'); }, [phase, changed, setReady]);
+  const questions = plan ? questionsIn(plan.text) : [];
+  const waiting = questions.length > 0 && !assumed; // answer them, or say its assumptions are fine
+  useEffect(() => { setReady(phase === 'ready' && changed !== 'setup' && !waiting); }, [phase, changed, waiting, setReady]);
 
   // Notice edits made after the plan was asked for.
   useEffect(() => {
@@ -140,6 +204,7 @@ export default function CodingPlan({ setReady }) {
       follow.current = { ...started, shotKeys, text0, setup0 };
       setChanged('');
       setPlan(null);
+      setAssumed(false);
       setSince(Date.now());
       setNow(Date.now());
       setPhase('following');
@@ -147,6 +212,17 @@ export default function CodingPlan({ setReady }) {
       setError(apiError(cause).message || 'The plan couldn’t be started. Try again.');
       setPhase('failed');
     }
+  }
+
+  /** Answers or a change go into the request itself, where the admin can still read and edit them. */
+  async function reply(text) {
+    const field = form()?.elements.details;
+    if (!field) return;
+    const next = field.value.trim() + '\n\n' + text;
+    if (field.maxLength > 0 && next.length > field.maxLength) { setNote('That makes the details too long. Shorten them above, then try again.'); return; }
+    setNote('');
+    field.value = next;
+    await build();
   }
 
   async function stop() {
@@ -205,10 +281,10 @@ export default function CodingPlan({ setReady }) {
           <p className="field-hint">Read {status?.filesRead ?? 0} file{status?.filesRead === 1 ? '' : 's'} · planning cost {dollars(cost)}, counted in the task’s cost.</p>
           {changed === 'setup' && <p className="page-note warn"><TriangleAlert size={15} aria-hidden="true" /> You changed the model, the screenshots or which code it’s for. Update the plan before you start.</p>}
           {changed === 'text' && <p className="page-note warn"><TriangleAlert size={15} aria-hidden="true" /> You changed the request after this plan. Update the plan to match, or start anyway: the request wins where they differ.</p>}
-          <div className="plan-actions">
-            <button type="button" onClick={() => void build()}><RefreshCw size={14} aria-hidden="true" /> Update plan</button>
-            <span className="field-hint">Answer its questions or fix something by editing the details above, then update the plan.</span>
-          </div>
+          <PlanReply key={plan.file} questions={questions} assumed={assumed} onAssume={() => setAssumed(true)} onSend={(text) => void reply(text)} />
+          {note && <p className="error" role="alert">{note}</p>}
+          {changed && <div className="plan-actions"><button type="button" onClick={() => void build()}><RefreshCw size={14} aria-hidden="true" /> Update plan</button></div>}
+          {waiting && <p className="field-hint plan-gate">“Start the task” unlocks once you answer, or choose its assumptions.</p>}
         </div>
       )}
 

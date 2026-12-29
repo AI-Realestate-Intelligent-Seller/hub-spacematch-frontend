@@ -1,7 +1,7 @@
 // First visit after joining (invite link or sign-up + email code):
 //   1. "Your details" (name, cell, title, license, bio, photo): required once, can't be dismissed.
 //   2. Connect Google Drive (optional): their Agent Videos folder is created when they connect.
-//   3. Home + the Hub tour (HubTour), until they finish or skip it.
+//   3. Home: Kohda opens and welcomes them (lib/firstRun.ts). When their chat can't, the Hub tour (HubTour) runs instead.
 // People already on the Hub were marked done by migration 0031, so they never see this.
 import { Camera, Check, FolderPlus, Loader2, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SIGNUP_AS_KEY, authErrorMessage, brokerLabel, useBrokers, usersApi } from "@/lib/authApi";
+import { setFirstRun, useFirstRun } from "@/lib/firstRun";
 import { headshotChanged } from "@/lib/myHeadshot";
 import { driveApi } from "@/lib/driveApi";
 import { HubTour } from "./HubTour";
@@ -41,6 +42,14 @@ export function OnboardingFlow() {
   useEffect(() => {
     if (user && !user.onboardedAt && step === null) setStep("details");
   }, [user, step]);
+
+  const firstLook = !!user?.onboardedAt && !user.tourCompletedAt && !step && path === SIGNED_IN_HOME;
+  const firstRun = useFirstRun();
+  const userId = user?.id;
+  useEffect(() => {
+    if (firstLook && userId && firstRun === "idle") setFirstRun("welcome");
+  }, [firstLook, userId, firstRun]);
+  useEffect(() => (userId ? () => setFirstRun("idle") : undefined), [userId]);
 
   if (!user) return null;
   if (step) {
@@ -82,7 +91,7 @@ export function OnboardingFlow() {
   if (path === SIGNED_IN_HOME && params.get("tour") === "1") {
     return <HubTour onDone={() => setParams(p => { p.delete("tour"); return p; }, { replace: true })} />;
   }
-  return user.onboardedAt && !user.tourCompletedAt && path === SIGNED_IN_HOME ? <HubTour /> : null;
+  return firstLook && firstRun === "tour" ? <HubTour /> : null;
 }
 
 function StepDots({ step }: { step: Step }) {
