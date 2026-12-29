@@ -115,7 +115,7 @@ export default function StandaloneKohda({ onChange }) {
               </label>
             ))}
           </fieldset>
-          {!data.problem && <KohdaSlack key={project?.status} audience={data.audience} />}
+          {!data.problem && <KohdaSlack key={project?.status + (skills?.sentAt ?? '')} approved={approved} audience={data.audience} />}
         </>
       )}
       {note && <p className="domain-message" role="status">{note}</p>}

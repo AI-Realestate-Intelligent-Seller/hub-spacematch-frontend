@@ -9,7 +9,7 @@ import { apiError, sendRequest } from '../services/api';
 
 const WHO = { off: 'It answers nobody while the new chat is off.', admins: 'It answers admins only, like the new chat.', everyone: 'It answers everyone on the team.' };
 
-export default function KohdaSlack({ audience }) {
+export default function KohdaSlack({ approved, audience }) {
   const [params, setParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -58,7 +58,9 @@ export default function KohdaSlack({ audience }) {
           <span className="muted">Slack asks you to pick the workspace and press Allow.</span>
         </div>
       ) : (
-        <p className="page-note warn">{data.canConnect ? 'Approve what Kohda may do first. Then you can add it to Slack.' : 'Slack isn’t ready yet. Ask the person who runs the Hub’s server.'}</p>
+        <p className="page-note warn">{!data.canConnect ? 'Slack isn’t ready yet. Ask the person who runs the Hub’s server.'
+          : approved ? 'Kohda needs the Hub’s newest skills first. Press Refresh skills above.'
+          : 'Approve what Kohda may do first. Then you can add it to Slack.'}</p>
       ))}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
