@@ -3,7 +3,8 @@ import { Check, Download, FileText, ImagePlus, Loader2, Play, Sparkles, Star, Tr
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { FACT_FIELDS, LAUNCH_STEPS } from "../../../convex/launchSteps";
+import { FACT_FIELDS } from "@/lib/listingFacts";
+import { LAUNCH_STEPS } from "../../../convex/launchSteps";
 import { useApiData } from "@/lib/apiData";
 import { launchApi, MEDIA_ACCEPT, type MediaFile, type MlsRead, type MlsStatus, type MlsUpload } from "@/lib/launchApi";
 import { digitsOnly } from "@/lib/listingForms";

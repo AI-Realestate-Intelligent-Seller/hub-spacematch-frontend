@@ -145,3 +145,6 @@ export const marketMeApi = {
   reviewPing: (token: string, event: "open" | "click") => apiSend<{ ok: boolean }>("POST", `/public/reviews/${enc(token)}/${event}`, undefined, false),
   reviewNote: (token: string, note: string) => apiSend<{ ok: boolean }>("POST", `/public/reviews/${enc(token)}/note`, { note }, false),
 };
+
+/** ZIPs are for the daily hot sheet only: the monthly numbers don't cover them. */
+export const isIllinoisZip = (k: string) => /^6[0-2]\d{3}$/.test(k);

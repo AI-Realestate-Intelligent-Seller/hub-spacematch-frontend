@@ -3,7 +3,7 @@ import { ArrowLeft, Check, Copy, ExternalLink, Printer } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
-import { FACT_FIELDS } from "../../convex/launchSteps";
+import { FACT_FIELDS } from "@/lib/listingFacts";
 import { useSession } from "@/auth/session";
 import { LoadError, Skeleton } from "@/components/hub/FormState";
 import { MlsForm, ZipButton } from "@/components/hub/LaunchPanel";

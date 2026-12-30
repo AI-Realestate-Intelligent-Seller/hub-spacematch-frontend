@@ -5,7 +5,8 @@ import { FieldError } from "@/components/hub/FormState";
 import { btnGold, btnLight, Card, H2, input, label } from "@/components/hub/mm";
 import { apiErrorMessage } from "@/lib/apiData";
 import { digitsOnly } from "@/lib/formRules";
-import { isIllinoisZip, MARKET_AREAS, MAX_AGENT_AREAS } from "../../../convex/marketDefs";
+import { isIllinoisZip } from "@/lib/marketApi";
+import { MARKET_AREAS, MAX_AGENT_AREAS } from "../../../convex/marketDefs";
 
 const err = (e: unknown) => toast.error(apiErrorMessage(e));
 
