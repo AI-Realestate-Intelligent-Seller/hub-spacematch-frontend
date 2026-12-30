@@ -65,6 +65,10 @@ export const rules = {
         }
       }, "Use a full link starting with https://"),
   ),
+  homesUrl: optional(
+    z.string().trim().max(600, "Link is too long.")
+      .regex(/^https?:\/\/(www\.)?homes\.com\/property\/[a-z0-9-]+\/[a-z0-9]{6,20}([/?#]|$)/i, "Paste the Homes.com property link. It looks like https://www.homes.com/property/…"),
+  ),
   liveDate: optional(
     z
       .string()
@@ -92,11 +96,13 @@ export const detailsSchema = z.object({
   mlsNumber: rules.mlsNumber,
   price: rules.price,
   liveDate: rules.liveDate,
-  photoUrl: rules.httpsUrl,
+  // A link, or the path of a cover photo uploaded in Launch tools.
+  photoUrl: z.preprocess(v => (/^\/api\/v1\/public\/listing-photos\/\w{10,40}$/.test(String(v)) ? "" : v), rules.httpsUrl),
   sellerName: rules.sellerName,
   sellerPhone: rules.phone,
   sellerEmail: rules.email,
   zillow: rules.httpsUrl,
+  homes: rules.homesUrl,
   website: rules.httpsUrl,
   reel: rules.httpsUrl,
   tour: rules.httpsUrl,

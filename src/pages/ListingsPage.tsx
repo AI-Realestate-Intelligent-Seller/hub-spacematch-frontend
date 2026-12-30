@@ -257,7 +257,11 @@ export function ListingsPage() {
           <h1 className="font-display text-3xl">My Listings</h1>
           <p className="mt-1 max-w-xl text-sm text-stone-600">Tap a listing to open it. Each one has a private page the seller can follow: launch steps, showings, feedback and weekly numbers.</p>
         </div>
-        <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white"><Plus className="size-4" /> New listing</button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/launch-status" className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold ring-1 ring-black/10">Launch status</Link>
+          {staff && <Link to="/launch-desk" className="flex items-center gap-2 rounded-full bg-[#9C7434] px-5 py-2.5 text-sm font-semibold text-white">Launch desk</Link>}
+          <button onClick={() => setOpen(true)} className="flex items-center gap-2 rounded-full bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white"><Plus className="size-4" /> New listing</button>
+        </div>
       </div>
 
       {rows.length > 0 && (

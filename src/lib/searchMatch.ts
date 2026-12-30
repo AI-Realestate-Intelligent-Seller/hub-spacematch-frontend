@@ -126,7 +126,7 @@ export const INTENTS: {
     re: /\b(open house)/i,
     title: "Open house sign-in (QR)",
     sub: "Print or show the QR code",
-    to: "/forms?open=open-house-signin",
+    to: "/open-houses",
   },
   {
     re: /\b(commission|deal sheet|split)/i,

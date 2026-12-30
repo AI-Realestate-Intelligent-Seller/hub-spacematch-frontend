@@ -1,6 +1,7 @@
 // Public page behind every mailer QR code: /v/:code. Logs the scan (once per browser session),
 // shows the agent + property, and turns a reply into a lead in the agent's Hub inbox (new backend:
 // /public/mailers/:code; Lofty stays read-only, so no Lofty lead).
+import { phoneProblem } from "@/lib/phoneCheck";
 import { CheckCircle2, Loader2, Phone, Star } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
@@ -139,6 +140,7 @@ function MailerLanding({ code }: { code: string }) {
     if (data?.askAddress && f.propAddr.trim().length < 5) return setErr("Please add the address of your home");
     if (f.fullName.trim().length < 2) return setErr("Please add your name");
     if (!f.email.trim() && !f.phone.trim()) return setErr("Please add an email or a phone number so we can reach you");
+    if (phoneProblem(f.phone)) return setErr(phoneProblem(f.phone));
     if (!f.timeline) return setErr("When might you sell? Pick one (\"Just curious\" is fine)");
     if (isSample) { setDone(true); return; }
     setBusy(true);

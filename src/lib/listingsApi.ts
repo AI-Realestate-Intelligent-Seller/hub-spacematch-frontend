@@ -4,12 +4,13 @@
 // The API sends `id` and ISO dates; the pages were written against Convex (`_id`, millisecond
 // timestamps, missing = undefined). fromApi() converts responses to that shape so the pages
 // keep working with small changes.
+import type { ListingCopy } from "./launchApi";
 import { api } from "./api";
 
 // ---------- Types (as the pages see them, after fromApi) ----------
 
 export type LaunchStep = { key: string; done: boolean; doneAt?: number; note?: string };
-export type ListingLinks = { zillow?: string; website?: string; reel?: string; tour?: string; youtube?: string; tiktok?: string; facebook?: string };
+export type ListingLinks = { zillow?: string; homes?: string; website?: string; reel?: string; tour?: string; youtube?: string; tiktok?: string; facebook?: string };
 
 export interface Listing {
   _id: string;
@@ -31,6 +32,13 @@ export interface Listing {
   steps: LaunchStep[];
   links: ListingLinks;
   liveDate?: string;
+  /** Launch desk (lib/launchApi.ts). */
+  mlsStatus?: "Private" | "Active";
+  tanAt?: number;
+  tanBy?: string;
+  mediaLink?: string;
+  facts?: Record<string, string>;
+  copy?: ListingCopy;
   /** Read off the public Zillow page. Timestamps are ISO strings. lastCheck.result "blocked" = Zillow showed a bot check. */
   zillowPage?: {
     url?: string; views?: number; saves?: number; checkedAt?: string; price?: number; homeStatus?: string; daysOnZillow?: number;
@@ -40,6 +48,8 @@ export interface Listing {
     /** Property details from the last Firecrawl read (Zillow's numbers, for reference only). */
     facts?: ZillowFacts;
   };
+  /** Homes.com tags, filled from its emails. */
+  homesPage?: { propertyId: string; liveAt?: number; popularAt?: number; hotAt?: number; lastEmailAt: number };
   loftyLeadId?: string;
   loftyError?: string;
   loftyAt?: number;
@@ -92,7 +102,7 @@ export interface ListingEvent {
 
 export const METRIC_KEYS = [
   "zillowViews", "zillowSaves", "mlsSaved", "mlsMaybe", "mlsNotInterested",
-  "adViews", "adClicks", "reelViews", "tiktokViews", "fbViews", "youtubeViews",
+  "adViews", "adClicks", "reelViews", "tiktokViews", "fbViews", "youtubeViews", "homesViews", "homesFavorites",
 ] as const;
 export type MetricKey = (typeof METRIC_KEYS)[number];
 
@@ -186,6 +196,8 @@ export interface PortalData {
   social: { reelCheckedAt?: number; youtubeCheckedAt?: number };
   suggestions: { _id: string; title: string; why: string; action: string; approvedAt?: number }[];
   zillowTotals?: { views: number; saves: number };
+  /** The Homes.com tag the home has now. */
+  homesTag?: { name: string; at: number };
   updatedAt: number;
 }
 

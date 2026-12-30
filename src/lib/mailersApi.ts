@@ -6,6 +6,8 @@ export type Campaign = {
   _id: string; name: string; design: string; agentName: string; agentEmail: string; status: MailStatus;
   households: number; scans: number; scannedHouseholds: number; leads: number;
   note?: string | null; cost?: number | null; mailedOn?: string | null; wpCode?: string | null; wpScans: number;
+  /** Hand-deliver cards of this listing: printed from its Launch tools, never mailed. */
+  listingId?: string | null;
   orderId?: string | null; lobStatus?: "proofing" | "proof" | "requested" | "sending" | "sent" | "failed" | null;
   lobAccount?: "own" | null;
   lobMode?: "live" | "test" | null; lobMemo?: string | null; lobProofUrl?: string | null;

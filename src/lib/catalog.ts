@@ -21,6 +21,7 @@ import {
   FileBarChart,
   FileText,
   Film,
+  Flame,
   GraduationCap,
   Headset,
   Home,
@@ -88,6 +89,7 @@ export const CATALOG: CatalogGroup[] = [
       { to: "/lease", name: "Lease CMA", what: "Rent range and suggested asking rent", icon: Landmark, keys: "rent rental landlord lease" },
       { to: "/requests", name: "My CMA requests", what: "CMAs you ordered and their PDFs", icon: FileText, keys: "cma pdf workbook" },
       { to: "/listings", name: "My listings", what: "Each listing's live launch page for your seller", icon: Home, keys: "seller portal launch listing" },
+      { to: "/launch-status", name: "Launch status", what: "Each launch step by step: done, next and when", icon: ListChecks, keys: "launch status timeline progress steps when mls open house" },
       { to: "/net-sheet", name: "Net sheet", what: "What the seller walks away with", icon: Calculator, keys: "net proceeds transfer tax payoff" },
       { to: "/presentations", name: "Listing decks & guides", what: "Pre-listing package, appointment deck, buyer and seller guides", icon: Presentation, keys: "deck presentation pre-listing package guide" },
       { to: "/ad-orders", name: "Ads", what: "Listing ads you ordered and what you owe", icon: Megaphone, keys: "ads meta google facebook instagram ad kit" },
@@ -110,6 +112,8 @@ export const CATALOG: CatalogGroup[] = [
       { to: "/reviews", name: "Google reviews", what: "Send clients your review link and see who left one", icon: Star, keys: "google review reviews testimonial" },
       { to: "/card", name: "My business card", what: "Digital card with QR code. Clients save your contact in one tap", icon: CreditCard, keys: "business card vcard qr contact" },
       { to: "/open-houses", name: "Open house calendar", what: "Host open houses on team listings to meet buyers", icon: CalendarDays, keys: "open house calendar host slot" },
+      { to: "/hot-sheet", name: "Daily hot sheet", what: "Yesterday's MLS changes in your areas, and buyers they fit", icon: Flame, keys: "hot sheet mls new listings price cut expired cancelled buyers match" },
+      { to: "/past-clients/today", name: "Past clients of the day", what: "3 past clients from Lofty to check in with today", icon: Heart, keys: "past clients today birthday anniversary check in lofty" },
       { to: "/past-clients", name: "Past clients", what: "Who to text this month: anniversaries, holidays, updates", icon: Heart, keys: "past clients sphere anniversary touch plan follow up" },
       { to: "/post-ideas", name: "Post ideas", what: "4 posts a month with what to film and a caption", icon: Lightbulb, keys: "social instagram post ideas content calendar caption" },
       { to: "/market-update", name: "Market update kit", what: "Your areas' MLS numbers turned into a script and post", icon: LineChart, keys: "market update stats numbers mls median days on market" },
@@ -145,6 +149,7 @@ export const CATALOG: CatalogGroup[] = [
     blurb: "Only staff see this group",
     tools: [
       { to: "/desk", name: "Lead Desk", what: "Calls and leads waiting on the office", icon: Headset, access: "desk.manage", keys: "desk calls" },
+      { to: "/launch-desk", name: "Launch desk", what: "Listings to enter in MLS and Top Agent Network", icon: Rocket, access: "listings.manage", keys: "launch desk mls sheet tan top agent network photos remarks" },
       { to: "/new-leads", name: "New Leads", what: "Every new Lofty lead and its next step", icon: ListChecks, access: "new_leads.manage", keys: "lofty leads anna" },
       { to: "/team", name: "Team roster", what: "Add, edit or remove agents", icon: UsersRound, access: "team.manage", keys: "agents roster add agent" },
       { to: "/logins", name: "Agent logins", what: "Who has signed in and who hasn't", icon: KeyRound, access: "team.manage", keys: "logins password" },
@@ -308,7 +313,7 @@ export const MOMENTS: Moment[] = [
       {
         when: "Every week",
         steps: [
-          { text: "Open house: show the sign-in QR at the door. Sign-ins go to the Hub inbox and update the seller page count.", buttons: [{ label: "Sign-in QR", to: "/forms?open=open-house-signin", icon: ClipboardList }] },
+          { text: "Open house: show the sign-in QR at the door. Sign-ins go to the Hub inbox and update the seller page count.", buttons: [{ label: "Sign-in QR", to: "/open-houses", icon: ClipboardList }] },
           { text: "Approve showing feedback on the listing's Activity tab before the seller sees it.", buttons: [{ label: "My listings", to: "/listings", icon: Home }] },
         ],
       },

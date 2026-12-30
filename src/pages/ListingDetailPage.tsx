@@ -13,14 +13,15 @@ import { ListingAdOrder } from "../components/hub/AdOrder";
 import { PlanBuilder } from "./ListingPlanPage";
 import { listingPlanApi, planBuilding } from "@/lib/listingPlanApi";
 import { CmaListingButton } from "@/components/cma/CmaListingButton";
+import { LaunchPanel } from "@/components/hub/LaunchPanel";
 import { ListingTeam, teamLine } from "@/components/hub/ListingTeam";
 import { EmptyState, LoadError, Skeleton } from "@/components/hub/FormState";
 import { Skeleton as Placeholder } from "@/components/ui/skeleton";
 import { api as backendApi } from "@/lib/api";
 import { notifyDataChanged, useApiData } from "@/lib/apiData";
 
-type Tab = "steps" | "numbers" | "next" | "ads" | "activity" | "details";
-const TABS: [Tab, string][] = [["steps", "Launch steps"], ["numbers", "Weekly numbers"], ["next", "Next steps"], ["ads", "Ads & web"], ["activity", "Activity"], ["details", "Details"]];
+type Tab = "launch" | "steps" | "numbers" | "next" | "ads" | "activity" | "details";
+const TABS: [Tab, string][] = [["launch", "Launch tools"], ["steps", "Launch steps"], ["numbers", "Weekly numbers"], ["next", "Next steps"], ["ads", "Ads & web"], ["activity", "Activity"], ["details", "Details"]];
 const wkLabel = (w: string) => new Date(`${w}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const shiftWeek = (w: string, n: number) => new Date(new Date(`${w}T12:00:00Z`).getTime() + n * 7 * 864e5).toISOString().slice(0, 10);
 
@@ -71,6 +72,7 @@ function SellerLink({ l }: { l: Listing }) {
   );
 }
 
+const homesDay = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const zStatus: Record<string, string> = { FOR_SALE: "For sale", PENDING: "Pending", SOLD: "Sold", RECENTLY_SOLD: "Sold", COMING_SOON: "Coming soon", OFF_MARKET: "Off market" };
 
 // One listing = one record: jump into other tools with this listing filled in,
@@ -110,6 +112,14 @@ function Connected({ l }: { l: Listing }) {
           <span className="font-semibold">Zillow:</span>
           {/* Zillow's numbers are in the Weekly numbers tab ("From Zillow"). */}
           <ZillowConnect l={l} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 sm:col-span-2" data-testid="homes-sync">
+          <span className="font-semibold">Homes.com:</span>
+          {l.links?.homes && <a href={l.links.homes} target="_blank" rel="noreferrer" className="font-semibold text-[#9C7434] hover:underline">Open listing</a>}
+          {l.homesPage?.hotAt ? <span className="text-stone-600">Hot Property since {homesDay(l.homesPage.hotAt)}</span>
+            : l.homesPage?.popularAt ? <span className="text-stone-600">Popular Property since {homesDay(l.homesPage.popularAt)}</span>
+            : l.homesPage?.liveAt ? <span className="text-stone-600">Live since {homesDay(l.homesPage.liveAt)}</span> : null}
+          <span className="text-stone-500">{l.links?.homes ? "Type its views and favorites in Weekly numbers." : "The link fills in when Homes.com emails team@ about this listing. Or paste it in Details."}</span>
         </div>
       </div>
       {/* "Paste from Zillow" is hidden for now (Connect to Zillow replaces it). To bring it back: <ZillowPaste l={l} /> */}
@@ -252,6 +262,11 @@ const FIELDS = [
   ["mlsSaved", "MLS: favorite"],
   ["mlsMaybe", "MLS: maybe"],
   ["mlsNotInterested", "MLS: not interested"],
+] as const;
+// Totals so far, typed from the Homes.com member dashboard.
+const HOMES = [
+  ["homesViews", "Homes.com views"],
+  ["homesFavorites", "Homes.com favorites"],
 ] as const;
 type Metric = ListingMetric;
 const AUTO_KIND: Record<string, string> = { reelViews: "reel", youtubeViews: "youtube", tiktokViews: "tiktok", fbViews: "facebook" };
@@ -564,11 +579,11 @@ function Numbers({ l, metrics, thisWeek, myEmail }: { l: Listing; metrics: Metri
   const isEstimate = (k: string) => k.startsWith("zillow") && !!cur?.auto?.includes(ZILLOW_ESTIMATE);
   const [vals, setVals] = useState<Record<string, string>>({});
   useEffect(() => {
-    setVals(Object.fromEntries([...FIELDS, ...SOCIAL].map(([k]) => [k, cur?.[k] != null ? String(cur[k]) : ""])));
+    setVals(Object.fromEntries([...FIELDS, ...HOMES, ...SOCIAL].map(([k]) => [k, cur?.[k] != null ? String(cur[k]) : ""])));
   }, [wk, cur?._id, cur?.updatedAt]);
   const validate = (v: Record<string, string>) => {
     const errs: Record<string, string> = {};
-    for (const [k] of [...FIELDS, ...SOCIAL]) {
+    for (const [k] of [...FIELDS, ...HOMES, ...SOCIAL]) {
       const r = rules.count.safeParse(v[k] ?? "");
       if (!r.success) errs[k] = r.error.issues[0]?.message ?? "Use a whole number.";
     }
@@ -585,7 +600,7 @@ function Numbers({ l, metrics, thisWeek, myEmail }: { l: Listing; metrics: Metri
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const n: Record<string, number | null> = {};
-    for (const [k] of [...FIELDS, ...SOCIAL]) n[k] = vals[k] === "" || vals[k] == null ? null : Number(vals[k]);
+    for (const [k] of [...FIELDS, ...HOMES, ...SOCIAL]) n[k] = vals[k] === "" || vals[k] == null ? null : Number(vals[k]);
     setBusy(true);
     try {
       await listingsApi.saveMetrics(l._id, wk, n);
@@ -615,6 +630,18 @@ function Numbers({ l, metrics, thisWeek, myEmail }: { l: Listing; metrics: Metri
               <FieldError msg={errors[k]} />
             </label>
           ))}
+        </div>
+        <div className="mt-4 border-t border-stone-100 pt-3" data-testid="homes-fields">
+          <div className="font-medium">Homes.com (optional)</div>
+          <p className="text-[15px] text-stone-600">Totals so far. In Homes.com, open <a href="https://www.homes.com/customer/dashboard/listings/" target="_blank" rel="noreferrer" className="font-semibold text-[#9C7434] hover:underline">My listings</a> and copy the views and favorites. Your seller sees them next to Zillow.</p>
+          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {HOMES.map(([k, label]) => (
+              <label key={k} className="block text-xs font-medium text-stone-600">{label}
+                <input aria-label={label} className={fieldCls(errors[k])} inputMode="numeric" maxLength={8} value={vals[k] ?? ""} onChange={e => setVal(k, digitsOnly(e.target.value, 8))} aria-invalid={!!errors[k]} />
+                <FieldError msg={errors[k]} />
+              </label>
+            ))}
+          </div>
         </div>
         <div className="mt-4 border-t border-stone-100 pt-3" data-testid="social-fields">
           <div className="font-medium">Video views (lifetime)</div>
@@ -814,7 +841,7 @@ function Activity({ l, events, openHouse }: { l: Listing; events: ListingEvent[]
         <h3 className="font-semibold">Open house sign-ins ({openHouse.length})</h3>
         <p className="text-xs text-stone-500">From the Open House QR form with this address. Sellers see the count only.</p>
         {openHouse.length === 0 ? <p className="mt-2 text-sm text-stone-500">No sign-ins yet.</p> : <ul className="mt-2 text-sm">{openHouse.map(o => <li key={o._id} className="flex justify-between border-t border-stone-100 py-1.5"><span>{o.name}</span><span className="text-stone-500">{ago(o.at)}</span></li>)}</ul>}
-        <Link to={`/forms?open=open-house-signin&listing=${encodeURIComponent(l._id)}`} className="mt-2 inline-block text-sm font-semibold text-[#9C7434]">Get the open house QR →</Link>
+        <Link to="/open-houses" className="mt-2 inline-block text-sm font-semibold text-[#9C7434]">Open houses: schedule one and get its sign-in QR →</Link>
       </section>
 
       <section className="rounded-2xl bg-white p-4 ring-1 ring-black/5">
@@ -827,7 +854,7 @@ function Activity({ l, events, openHouse }: { l: Listing; events: ListingEvent[]
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{e.title}{e.when && <span className="font-normal text-stone-500"> · {e.when}</span>}</div>
                   {e.body && <div className="text-stone-600">{e.body}</div>}
-                  <div className="text-xs text-stone-400">{ago(e.createdAt)}{e.source === "showingtime" && " · ShowingTime"}{e.source === "zillow" && " · from Zillow"}</div>
+                  <div className="text-xs text-stone-400">{ago(e.createdAt)}{e.source === "showingtime" && " · ShowingTime"}{e.source === "zillow" && " · from Zillow"}{e.source === "homes" && " · from Homes.com"}</div>
                 </div>
                 {e.status === "hidden"
                   ? <button aria-label="Show to seller" onClick={() => setStatus({ eventId: e._id, status: "published" }).catch(() => {})}><Eye className="size-4 text-stone-400" /></button>
@@ -847,9 +874,11 @@ function Details({ l }: { l: Listing }) {
   const initial = (l: Listing) => ({
     address: l.address, mlsNumber: l.mlsNumber ?? "", price: centsToPrice(l.priceCents), photoUrl: l.photoUrl ?? "", liveDate: l.liveDate ?? "",
     sellerName: l.sellerName, sellerEmail: l.sellerEmail ?? "", sellerPhone: l.sellerPhone ?? "",
-    zillow: l.links?.zillow ?? "", website: l.links?.website ?? "", reel: l.links?.reel ?? "", tour: l.links?.tour ?? "",
+    zillow: l.links?.zillow ?? "", homes: l.links?.homes ?? "", website: l.links?.website ?? "", reel: l.links?.reel ?? "", tour: l.links?.tour ?? "",
   });
   const [f, setF] = useState(() => initial(l));
+  // An email can fill the Homes.com link while this form is open: only send it when it was changed here.
+  const [homesWas, setHomesWas] = useState(f.homes);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [weekly, setWeekly] = useState<boolean | null>(null); // value being saved
@@ -860,7 +889,7 @@ function Details({ l }: { l: Listing }) {
     sellerName: typeName,
     sellerPhone: typePhone,
     sellerEmail: v => v.replace(/\s/g, ""),
-    photoUrl: v => v.trim(), zillow: v => v.trim(), website: v => v.trim(), reel: v => v.trim(), tour: v => v.trim(),
+    photoUrl: v => v.trim(), zillow: v => v.trim(), homes: v => v.trim(), website: v => v.trim(), reel: v => v.trim(), tour: v => v.trim(),
   };
   const set = (k: Key) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = { ...f, [k]: (filters[k] ?? (v => v))(e.target.value) };
@@ -876,7 +905,7 @@ function Details({ l }: { l: Listing }) {
     const errs = check(detailsSchema, f);
     setErrors(errs);
     if (Object.keys(errs).length) return toast.error("Fix the highlighted fields first.");
-    const { zillow, website, reel, tour } = f;
+    const { zillow, homes, website, reel, tour } = f;
     setBusy(true);
     try {
       const saved = await listingsApi.update(l._id, {
@@ -888,8 +917,9 @@ function Details({ l }: { l: Listing }) {
         sellerName: f.sellerName.trim(),
         sellerEmail: orNull(f.sellerEmail),
         sellerPhone: orNull(f.sellerPhone),
-        links: { zillow: orNull(zillow), website: orNull(website), reel: orNull(reel), tour: orNull(tour) },
+        links: { zillow: orNull(zillow), ...(homes !== homesWas ? { homes: orNull(homes) } : {}), website: orNull(website), reel: orNull(reel), tour: orNull(tour) },
       });
+      setHomesWas(saved.links?.homes ?? "");
       setF(initial(saved)); // show the saved (normalised) values, e.g. formatted address
       toast.success("Saved");
     } catch (err) {
@@ -945,6 +975,7 @@ function Details({ l }: { l: Listing }) {
       <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">
         <h3 className="font-semibold">Links on the seller's page</h3>
         {field("zillow", "Zillow listing", "https://www.zillow.com/…", "url", { maxLength: 600 })}
+        {field("homes", "Homes.com listing", "https://www.homes.com/property/…", "url", { maxLength: 600 })}
         {field("website", "Property website", "https://…", "url", { maxLength: 600 })}
         {field("reel", "Instagram Reel", "https://www.instagram.com/reel/…", "url", { maxLength: 600 })}
         {field("tour", "3D tour", "https://…", "url", { maxLength: 600 })}
@@ -960,9 +991,39 @@ function Details({ l }: { l: Listing }) {
   );
 }
 
+/** The one thing to do next on this listing. */
+function NextAction({ l, pending, onOpen }: { l: Listing; pending: number; onOpen: (tab: Tab) => void }) {
+  const done = l.steps.filter(s => s.done).length;
+  const prelaunch = l.status === "Preparing" || l.status === "Coming soon";
+  const nextStep = LAUNCH_STEPS.find(d => !l.steps.find(s => s.key === d.key)?.done);
+  const next: { note: string; button: string; tab: Tab } = pending
+    ? { note: `${pending} ${pending === 1 ? "item needs" : "items need"} your review before the seller can see ${pending === 1 ? "it" : "them"}.`, button: "Review activity", tab: "activity" }
+    : prelaunch && nextStep
+      ? { note: nextStep.label, button: "Open launch tools", tab: "launch" }
+      : l.status === "Active"
+        ? { note: "Check this week's numbers before you talk with your seller.", button: "Review weekly numbers", tab: "numbers" }
+        : { note: "See the latest notes and feedback on this listing.", button: "View activity", tab: "activity" };
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-black/5" data-testid="listing-next-action">
+      <div className="min-w-0">
+        <h2 className="text-[11px] uppercase tracking-[0.25em] text-[#9C7434]">Next action</h2>
+        <p className="mt-1 font-semibold">{next.note}</p>
+        <p className="mt-0.5 text-sm text-stone-600">{done} of {LAUNCH_STEPS.length} launch steps done</p>
+      </div>
+      <button type="button" onClick={() => onOpen(next.tab)} className="rounded-xl bg-[#0A0A0A] px-5 py-2.5 text-sm font-semibold text-white">{next.button}</button>
+    </section>
+  );
+}
+
 export function ListingDetailPage() {
   const { id } = useParams();
-  const [tab, setTab] = useState<Tab>("steps");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => TABS.find(([k]) => k === params.get("tab"))?.[0] ?? "launch");
+  const tabContent = useRef<HTMLFieldSetElement>(null);
+  const openTab = (t: Tab) => {
+    setTab(t);
+    setTimeout(() => { tabContent.current?.scrollIntoView({ behavior: "smooth", block: "start" }); tabContent.current?.focus({ preventScroll: true }); }, 60);
+  };
   const section = tab === "numbers" || tab === "activity" ? tab : null;
   const summary = useListingsData(id ? `listings:summary:${id}` : null, () => listingsApi.get(id!, "summary"), {
     pollMs: section ? undefined : 30_000,
@@ -1006,7 +1067,9 @@ export function ListingDetailPage() {
   const pending = panel.data?.pending ?? data.pending ?? 0;
   // The agent's broker: sees everything, changes nothing (the API refuses changes too).
   const viewOnly = !!(data as { viewOnly?: boolean }).viewOnly;
-  const tabs = viewOnly ? TABS.filter(([k]) => k !== "next" && k !== "ads") : TABS;
+  const tabs = viewOnly ? TABS.filter(([k]) => k !== "launch" && k !== "next" && k !== "ads") : TABS;
+  const shown: Tab = tabs.some(([k]) => k === tab) ? tab : "steps";
+  const stepsDone = l.steps.filter(s => s.done).length;
   return (
     <div className="space-y-4">
       <Link to={viewOnly ? "/broker?tab=listings" : "/listings"} className="inline-flex items-center gap-1 text-sm text-stone-500"><ArrowLeft className="size-4" /> {viewOnly ? "Team listings" : "Listings"}</Link>
@@ -1041,6 +1104,7 @@ export function ListingDetailPage() {
           </select>}
         </div>
       </div>
+      {!viewOnly && <NextAction l={l} pending={pending} onOpen={openTab} />}
       <fieldset disabled={viewOnly} className="min-w-0 space-y-4">
         <SellerLink l={l} />
         <Connected l={l} />
@@ -1049,11 +1113,12 @@ export function ListingDetailPage() {
       {!viewOnly && <Link to={`/presentations?listing=${encodeURIComponent(l._id)}`} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-black/10"><Presentation className="size-4 text-[#9C7434]" /> Listing decks</Link>}
       <div className="flex gap-1 overflow-x-auto rounded-full bg-stone-100 p-1 text-sm [scrollbar-width:none]">
         {tabs.map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 ${tab === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{k === "activity" && pending ? `${label} (${pending})` : label}</button>
+          <button key={k} onClick={() => setTab(k)} className={`shrink-0 rounded-full px-4 py-1.5 ${shown === k ? "bg-white font-semibold shadow-sm" : "text-stone-600"}`}>{k === "activity" && pending ? `${label} (${pending})` : k === "steps" ? `${label} ${stepsDone}/${LAUNCH_STEPS.length}` : label}</button>
         ))}
       </div>
-      <fieldset disabled={viewOnly} className="min-w-0 space-y-4">
-      {tab === "steps" && <Steps l={l} />}
+      <fieldset disabled={viewOnly} ref={tabContent} tabIndex={-1} aria-label={tabs.find(([k]) => k === shown)?.[1]} className="min-w-0 scroll-mt-24 space-y-4 outline-none">
+      {shown === "launch" && <LaunchPanel l={l} onOpenTab={openTab} />}
+      {shown === "steps" && <Steps l={l} />}
       {section && !panel.data && (panel.error
         ? <LoadError error={panel.error} onRetry={() => void panel.reload()} what={tab === "numbers" ? "weekly numbers" : "activity"} />
         : <Skeleton label={tab === "numbers" ? "Loading weekly numbers" : "Loading activity"} rows={2} />)}

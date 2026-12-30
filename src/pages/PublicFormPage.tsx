@@ -1,3 +1,4 @@
+import { phoneProblem } from "@/lib/phoneCheck";
 import { submissionIdForForm } from "@/lib/submissionId";
 import { OFFICE_ADDRESS } from "../../convex/officeDefs";
 import { CheckCircle2, Loader2, Star, UserCheck } from "lucide-react";
@@ -183,6 +184,8 @@ function PublicForm({ formId, params, onNextGuest }: { formId: string; params: U
     if (def.audience === "client" && !answers.email?.trim() && !answers.phone?.trim()) {
       return setErr("Please add an email or a phone number so we can reach you");
     }
+    const badPhone = def.fields.filter(f => f.type === "tel").map(f => phoneProblem(answers[f.id])).find(Boolean);
+    if (badPhone) return setErr(badPhone);
     setBusy(true);
     try {
       const r = await formsApi.submit(def.id, { submissionId, link: link ?? undefined, agent: params.get("a") ?? undefined, answers, website: hp || undefined, ...(oh ? { oh, via: kiosk ? "kiosk" as const : "qr" as const } : {}) });

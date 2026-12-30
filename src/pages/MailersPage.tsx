@@ -27,7 +27,7 @@ const btnDark = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#0
 const btnLight = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#F7F5F1] px-4 py-2.5 text-sm font-semibold text-[#0A0A0A] ring-1 ring-[#ebe5da] disabled:opacity-50";
 const TUTORIAL_KEY = "hub-mailers-tutorial-seen";
 const availableDesigns = DESIGNS.slice(0, 8); // Designs with bundled print artwork.
-const designTitle = (id: string) => DESIGNS.find(d => d.id === id)?.title ?? id;
+const designTitle = (id: string) => id === "justlisted" ? "Just listed" : DESIGNS.find(d => d.id === id)?.title ?? id;
 const errMsg = apiErrorMessage;
 
 function Tutorial({ onClose }: { onClose?: () => void }) {
@@ -381,11 +381,13 @@ function NewMailing({ agentName, setAgentName, canPick, onCreated, preload, path
 function CampaignRow({ c, open, onToggle, showAgent }: { c: Campaign; open: boolean; onToggle: () => void; showAgent: boolean }) {
   const rate = c.households ? Math.round((c.scannedHouseholds / c.households) * 1000) / 10 : 0;
   const lobLabel = c.lobStatus === "requested" ? " · Lob: waiting for payment" : c.lobStatus === "sending" ? " · Lob: mailing…" : c.lobStatus === "failed" ? " · Lob: stopped" : c.lobStatus === "sent" && c.lobMode !== "live" ? " · Lob test run" : "";
-  const statusLabel = (c.status === "draft" ? "Ready to print" : c.status === "print_requested" ? "Sent to print" : `Mailed ${c.mailedOn ?? ""}`) + lobLabel;
+  const statusLabel = (c.listingId ? "Hand deliver" : c.status === "draft" ? "Ready to print" : c.status === "print_requested" ? "Sent to print" : `Mailed ${c.mailedOn ?? ""}`) + lobLabel;
   return (
     <div className={card} data-testid="mailer-campaign">
       <button type="button" onClick={onToggle} className="flex w-full flex-wrap items-center gap-x-6 gap-y-2 text-left">
-        <img src={`/mailers/thumbs/${c.design}-front.jpg`} alt="" className="h-12 w-[86px] rounded object-cover ring-1 ring-[#ebe5da]" />
+        {c.design === "justlisted"
+          ? <div className="grid h-12 w-[86px] place-items-center rounded bg-[#0A0A0A] text-[11px] font-semibold text-[#D9BD8C]">Just listed</div>
+          : <img src={`/mailers/thumbs/${c.design}-front.jpg`} alt="" className="h-12 w-[86px] rounded object-cover ring-1 ring-[#ebe5da]" />}
         <div className="min-w-[180px] flex-1">
           <div className="font-semibold">{c.name}</div>
           <div className="text-xs text-stone-500">{showAgent ? `${c.agentName} · ` : ""}{designTitle(c.design)} · {statusLabel}{c.wpCode ? ` · 6×9 QR: ${c.wpScans ?? 0} scan${c.wpScans === 1 ? "" : "s"}` : ""}</div>
@@ -633,9 +635,11 @@ function CampaignDetail({ id }: { id: string }) {
     try { await f(); toast.success(ok); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); }
   };
 
+  const hand = !!c.listingId;
   return (
     <div className="mt-4 space-y-4 border-t border-[#f0ebe2] pt-4">
-      <div className="flex flex-wrap gap-2">
+      {hand && <p className="text-sm text-stone-600">These cards are delivered by hand. Print them from <Link to={`/listings/${c.listingId}?tab=launch`} className="font-semibold text-[#9C7434]">the listing's Launch tools</Link>.</p>}
+      {!hand && <div className="flex flex-wrap gap-2">
         {hs.length > 0 && <button type="button" disabled={!!busy} onClick={pdf} className={btnDark} data-testid="mailer-pdf">{busy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Print PDF</button>}
         {hs.length > 0 && <button type="button" onClick={() => download(mailingListCsv(hs, d.baseUrl), `Mailing_list_${fileSafe(c.name)}.csv`, "text/csv")} className={btnLight}><FileSpreadsheet className="size-4" /> Mailing list (CSV)</button>}
         {!c.orderId && c.status === "draft" && hs.length > 0 && (
@@ -645,13 +649,13 @@ function CampaignDetail({ id }: { id: string }) {
           <button type="button" disabled={!!busy} onClick={() => run("mailed", () => mailersApi.action(id, { action: "status", status: "mailed" }), "Marked as mailed")} className={btnLight}><Mail className="size-4" /> Mark mailed today</button>
         )}
         {progress && <span className="self-center text-sm text-stone-500">{progress}</span>}
-      </div>
-      {hs.length > 0 && <LobPanel c={c} total={hs.length} />}
-      {!c.orderId && <WisePelicanPanel households={hs} agent={agent} defaultOpen={hs.length === 0} campaign={{ id, name: c.name, design: c.design as DesignId, wpCode: c.wpCode, wpScans: c.wpScans }} />}
-      {!c.orderId && c.status === "draft" && (
+      </div>}
+      {!hand && hs.length > 0 && <LobPanel c={c} total={hs.length} />}
+      {!hand && !c.orderId && <WisePelicanPanel households={hs} agent={agent} defaultOpen={hs.length === 0} campaign={{ id, name: c.name, design: c.design as DesignId, wpCode: c.wpCode, wpScans: c.wpScans }} />}
+      {!hand && !c.orderId && c.status === "draft" && (
         <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note for the office (optional): drop date, budget, printer…" className={inputCls} />
       )}
-      {!c.orderId && <div className="flex flex-wrap items-end gap-3 text-sm">
+      {!hand && !c.orderId && <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="w-40"><span className="mb-1 block text-xs font-semibold text-stone-600">Total cost ($)</span>
           <input inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} className={`${inputCls} py-1.5`} placeholder="e.g. 640" /></label>
         <button type="button" onClick={() => run("cost", () => mailersApi.action(id, { action: "status", status: c.status, cost: Number(cost) || 0 }), "Cost saved")} className={btnLight}>Save cost</button>

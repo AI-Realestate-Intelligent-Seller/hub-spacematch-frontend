@@ -83,7 +83,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
       {
         h: "Day of",
         items: [
-          "Print the Open House Sign-In QR code (Forms → Open house sign-in → QR), or show it on a tablet at the door.",
+          "Add your open house in the Open house calendar, then open its sign-in QR. Print it, or show it on a tablet at the door.",
           "Every visitor signs in. Sign-ins create a Lofty lead tagged Open House + the address, assigned to you, with their answers as a note.",
           "Open house leads are NOT in Anna's or the company drips. Following up is 100% on you.",
           'Ask two questions: "Are you working with an agent?" and "Do you have a home to sell first?"',
@@ -91,7 +91,7 @@ const CORE_PLAYBOOKS: Playbook[] = [
         links: [
           {
             label: "Open house sign-in (QR)",
-            to: "/forms?open=open-house-signin",
+            to: "/open-houses",
           },
         ],
       },

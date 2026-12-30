@@ -191,7 +191,7 @@ export function licLine(name: string, lic: string) {
 }
 
 // QR modules → one SVG path (horizontal runs), drawn as vector so it prints sharp at any size.
-function qrPath(url: string): { d: string; n: number } {
+export function qrPath(url: string): { d: string; n: number } {
   const q = QRCode.create(url, { errorCorrectionLevel: "M" });
   const n = q.modules.size;
   const data = q.modules.data;

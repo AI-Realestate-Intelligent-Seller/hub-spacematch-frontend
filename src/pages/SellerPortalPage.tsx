@@ -1,4 +1,4 @@
-import { Check, Eye, Heart, Home, Mail, MessageSquare, Phone, PlayCircle, Globe, Users, CalendarCheck, ThumbsUp, Megaphone, Loader2, Lightbulb, ArrowUpRight } from "lucide-react";
+import { Check, Eye, Flame, Heart, Home, Mail, MessageSquare, Phone, PlayCircle, Globe, Users, CalendarCheck, ThumbsUp, Megaphone, Loader2, Lightbulb, ArrowUpRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { LAUNCH_STEPS } from "../../convex/launchSteps";
@@ -166,6 +166,7 @@ export function SellerPortalView({ data, token, demo, top, bottom }: { data: Por
   const isEst = (x?: { auto?: string[] }) => !!x?.auto?.includes("zillow-estimate");
   const zEst = isEst(lastZ);
   const est = (n: number | null | undefined) => (n != null && zEst ? `≈${n.toLocaleString()}` : n);
+  const lastH = [...m].reverse().find(x => x.homesViews != null || x.homesFavorites != null);
   const lastR = [...m].reverse().find(x => x.reelViews != null);
   const lastM = [...m].reverse().find(x => x.mlsSaved != null || x.mlsMaybe != null || x.mlsNotInterested != null);
   // Zillow's own page total (read twice a week) beats our weekly sum when it is higher.
@@ -176,6 +177,7 @@ export function SellerPortalView({ data, token, demo, top, bottom }: { data: Por
   const updates = data.events.filter(e => e.kind !== "feedback");
   const linkBtns = [
     { href: data.links.zillow, label: "Zillow", icon: Home },
+    { href: data.links.homes, label: "Homes.com", icon: Home },
     { href: data.links.website, label: "Property website", icon: Globe },
     { href: data.links.reel, label: "Instagram Reel", icon: PlayCircle },
     { href: data.links.tour, label: "3D tour", icon: Eye },
@@ -224,6 +226,12 @@ export function SellerPortalView({ data, token, demo, top, bottom }: { data: Por
             <Stat icon={Users} label="Open house" value={data.counts.openHouse} sub="visitors signed in" />
             <Stat icon={Eye} label="Zillow views" value={est(lastZ?.zillowViews) ?? data.zillowTotals?.views ?? "–"} sub={lastZ ? `${zEst ? "estimated · " : ""}week of ${wkLabel(lastZ.weekOf)} · ${totalViews.toLocaleString()} total` : data.zillowTotals ? "total on Zillow so far" : "first numbers after launch"} />
             <Stat icon={Heart} label="Zillow saves" value={est(lastZ?.zillowSaves) ?? data.zillowTotals?.saves ?? "–"} sub={lastZ ? `${zEst ? "estimated · " : ""}${totalSaves.toLocaleString()} total` : data.zillowTotals ? "total on Zillow so far" : undefined} />
+            {lastH && (
+              <>
+                <Stat icon={Eye} label="Homes.com views" value={lastH.homesViews?.toLocaleString() ?? "–"} sub="total on Homes.com so far" />
+                <Stat icon={Heart} label="Homes.com favorites" value={lastH.homesFavorites?.toLocaleString() ?? "–"} sub="total on Homes.com so far" />
+              </>
+            )}
             <Stat icon={ThumbsUp} label="Buyer feedback" value={data.counts.feedback} sub="from showing agents" />
             {lastR && lastR.reelViews != null ? (
               <Stat icon={Megaphone} label="Reel views" value={lastR.reelViews.toLocaleString()} sub={lastR.auto?.includes("reel") ? "total so far on Instagram" : `week of ${wkLabel(lastR.weekOf)}`} />
@@ -233,6 +241,16 @@ export function SellerPortalView({ data, token, demo, top, bottom }: { data: Por
             <p className="mt-2 px-1 text-xs text-stone-500" data-testid="zillow-estimate-note">
               ≈ This week's Zillow views and saves are estimated from the listing's total so far. Exact weekly numbers start next week.
             </p>
+          )}
+
+          {data.homesTag && (
+            <div className="mt-3 flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-black/5" data-testid="homes-tag">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#FBF3E4] text-[#9C7434]"><Flame className="size-5" /></span>
+              <div>
+                <div className="font-semibold">Homes.com: {data.homesTag.name}</div>
+                <div className="text-sm text-stone-600">Since {fmtDate(data.homesTag.at)}. Homes.com says your home is getting attention faster than similar homes there.</div>
+              </div>
+            </div>
           )}
 
           {lastM && (

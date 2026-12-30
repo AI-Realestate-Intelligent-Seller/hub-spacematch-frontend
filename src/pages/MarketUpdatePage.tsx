@@ -2,13 +2,14 @@ import { BarChart3, Clapperboard, Loader2, MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, FieldError, LoadError, Skeleton, errorBorder } from "@/components/hub/FormState";
-import { btnDark, btnGold, btnLight, Card, CopyBtn, H2, input, label, LinkBtn, PageHead, Stat } from "@/components/hub/mm";
+import { btnDark, btnLight, Card, CopyBtn, H2, input, label, LinkBtn, PageHead, Stat } from "@/components/hub/mm";
 import { apiErrorMessage, fieldErrors, useApiData } from "@/lib/apiData";
 import { digitsOnly } from "@/lib/formRules";
 import { typePrice } from "@/lib/listingForms";
 import { marketMeApi } from "@/lib/marketApi";
 import { money, monthName, updateKit } from "@/lib/marketMe";
-import { areaLabel, MARKET_AREAS, MAX_AGENT_AREAS } from "../../convex/marketDefs";
+import { AreaPicker } from "@/components/hub/AreaPicker";
+import { areaLabel, MAX_AGENT_AREAS } from "../../convex/marketDefs";
 
 // /market-update — monthly numbers for the agent's areas (MRED pull on the 2nd; agent can type them
 // in from connectMLS when a pull is missing) → 30-second script, post caption, text to past clients.
@@ -21,48 +22,6 @@ const lastMonth = () => {
 };
 const err = (e: unknown) => toast.error(apiErrorMessage(e));
 const thisMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" }).slice(0, 7);
-
-function AreaPicker({ areas, onSave }: { areas: string[]; onSave: (a: string[]) => Promise<unknown> }) {
-  const [sel, setSel] = useState<string[]>(areas);
-  const [busy, setBusy] = useState(false);
-  const [pickErr, setPickErr] = useState("");
-  const toggle = (k: string) =>
-    setSel(s => (s.includes(k) ? s.filter(x => x !== k) : s.length >= MAX_AGENT_AREAS ? (toast(`Pick up to ${MAX_AGENT_AREAS}`), s) : [...s, k]));
-  return (
-    <Card testid="mu-areas">
-      <H2>My areas (up to {MAX_AGENT_AREAS})</H2>
-      <p className="mb-2 text-[15px] text-stone-600">{sel.length} of {MAX_AGENT_AREAS} picked</p>
-      <div className="flex flex-wrap gap-2">
-        {MARKET_AREAS.map(a => (
-          <button
-            key={a.key}
-            type="button"
-            onClick={() => { toggle(a.key); setPickErr(""); }}
-            aria-pressed={sel.includes(a.key)}
-            className={`min-h-[44px] rounded-full px-4 py-2 text-[16px] font-semibold ${sel.includes(a.key) ? "bg-[#0A0A0A] text-white" : "bg-[#F7F5F1] text-[#0A0A0A] ring-1 ring-[#ddd6ca]"}`}
-            data-testid={`mu-area-${a.key}`}
-          >
-            {a.label}
-          </button>
-        ))}
-      </div>
-      <FieldError msg={pickErr} />
-      <button
-        type="button"
-        disabled={busy}
-        className={`${btnGold} mt-3 disabled:opacity-60`}
-        onClick={() => {
-          if (!sel.length) return setPickErr("Pick at least one area.");
-          setBusy(true);
-          onSave(sel).then(() => toast.success("Areas saved")).catch(err).finally(() => setBusy(false));
-        }}
-        data-testid="mu-save-areas"
-      >
-        {busy && <Loader2 className="size-[18px] animate-spin" />}{busy ? "Saving…" : "Save my areas"}
-      </button>
-    </Card>
-  );
-}
 
 function EnterNumbers({ area }: { area: string }) {
   const [f, setFState] = useState({ month: lastMonth(), median: "", sales: "", domMedian: "", active: "" });

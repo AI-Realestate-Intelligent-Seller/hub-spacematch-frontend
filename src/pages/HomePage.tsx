@@ -7,6 +7,7 @@ import { DeskTile } from "@/components/hub/DeskTile";
 import { GetHelpDialog } from "@/components/hub/GetHelpDialog";
 import { GlobalSearch } from "@/components/hub/GlobalSearch";
 import { InstallCard } from "@/components/hub/InstallCard";
+import { DailyToolsCard } from "@/components/hub/DailyTools";
 import { MorningReportCard } from "@/components/hub/MorningReportCard";
 import { MapsTile } from "@/components/hub/MapsTile";
 import { PlanCard, PlanHelpNudge } from "@/components/hub/PlanCard";
@@ -606,6 +607,8 @@ export function HomePage() {
           )}
         </div>
       </section>
+
+      <DailyToolsCard />
 
       {/* What are you working on? (Michael 11-22: tools by moment, big buttons) */}
       <section data-testid="moments">

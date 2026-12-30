@@ -90,6 +90,8 @@ export function PastClientsPage() {
       <PageHead title="Past clients" sub="Add the people you've helped. Each month you see who to text and what to say." />
       <button type="button" className={btnGold} onClick={() => { setFState(empty); setErrors({}); setFormOpen(v => !v); }} data-testid="pc-add-toggle"><UserPlus className="size-[18px]" /> Add a client</button>
 
+      <Link to="/past-clients/today" className={`${btnLight} ml-2`}>Today's check-ins from Lofty</Link>
+
       {formOpen && (
         <Card testid="pc-form">
           <H2>{f.id ? "Edit client" : "New past client"}</H2>

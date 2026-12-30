@@ -40,6 +40,8 @@ import { BusinessCardPage } from "@/pages/BusinessCardPage";
 import { PublicCardPage } from "@/pages/PublicCardPage";
 import { OpenHousesPage } from "@/pages/OpenHousesPage";
 import { OpenHouseSigninPage } from "@/pages/OpenHouseSigninPage";
+import { DailyPastClientsPage } from "@/pages/DailyPastClientsPage";
+import { HotSheetPage } from "@/pages/HotSheetPage";
 import { PastClientsPage } from "@/pages/PastClientsPage";
 import { PostIdeasPage } from "@/pages/PostIdeasPage";
 import { MarketUpdatePage } from "@/pages/MarketUpdatePage";
@@ -52,6 +54,9 @@ import { RentalAvailabilityPage } from "@/pages/RentalAvailabilityPage";
 import { ResourcesPage } from "@/pages/ResourcesPage";
 import { ListingsPage } from "@/pages/ListingsPage";
 import { ListingDetailPage } from "@/pages/ListingDetailPage";
+import { LaunchDeskPage } from "@/pages/LaunchDeskPage";
+import { LaunchStatusPage } from "@/pages/LaunchStatusPage";
+import { ListingSheetPage } from "@/pages/ListingSheetPage";
 import { ListingPlanPage } from "@/pages/ListingPlanPage";
 import { CmaBuilderPage } from "@/pages/CmaBuilderPage";
 import { AdOrdersPage } from "@/pages/AdOrdersPage";
@@ -152,6 +157,8 @@ export function AuthenticatedRoutes() {
           <Route path="/card" element={<BusinessCardPage />} />
           <Route path="/open-houses" element={<OpenHousesPage />} />
           <Route path="/open-houses/:id/signin" element={<OpenHouseSigninPage />} />
+          <Route path="/hot-sheet" element={<HotSheetPage />} />
+          <Route path="/past-clients/today" element={<DailyPastClientsPage />} />
           <Route path="/past-clients" element={<PastClientsPage />} />
           <Route path="/post-ideas" element={<PostIdeasPage />} />
           <Route path="/market-update" element={<MarketUpdatePage />} />
@@ -171,6 +178,9 @@ export function AuthenticatedRoutes() {
           <Route path="/rental-availability" element={<RentalAvailabilityPage />} />
           <Route path="/listings" element={<ListingsPage />} />
           <Route path="/listings/:id" element={<ListingDetailPage />} />
+          <Route path="/listings/:id/sheet" element={<ListingSheetPage />} />
+          <Route path="/launch-status" element={<LaunchStatusPage />} />
+          <Route path="/launch-desk" element={<LaunchDeskPage />} />
           <Route path="/listings/:id/plan" element={<ListingPlanPage />} />
           <Route path="/listings/:id/cma" element={<CmaBuilderPage />} />
           <Route path="/ad-orders" element={<AdOrdersPage />} />

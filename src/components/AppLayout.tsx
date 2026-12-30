@@ -1,6 +1,6 @@
 import { useCurrentUser, useSession } from "@/auth/session";
 import { InstallBanner } from "@/components/hub/InstallBanner";
-import { ArrowUpRight, BarChart3, Building2, ChevronLeft, Clapperboard, FileBarChart, Grid2x2, Headset, Inbox, KeyRound, LifeBuoy, Lightbulb, Link2, ListChecks, LogOut, Megaphone, PenLine, Settings, ShieldCheck, Type, UsersRound } from "lucide-react";
+import { ArrowUpRight, BarChart3, Building2, ChevronLeft, Clapperboard, FileBarChart, Grid2x2, Headset, Inbox, KeyRound, LifeBuoy, Lightbulb, Link2, ListChecks, LogOut, Megaphone, PenLine, Rocket, Settings, ShieldCheck, Type, UsersRound } from "lucide-react";
 import { ADMIN_PANEL, adminPanelLinkFor } from "@/lib/adminPanelLinks";
 import { OnboardingFlow } from "@/components/onboarding/OnboardingFlow";
 import { KohdaChat } from "@/components/assistant/KohdaChat";
@@ -101,6 +101,11 @@ function UserMenu() {
         {can(user, "desk.manage") && (
           <DropdownMenuItem asChild>
             <Link to="/desk"><Headset className="size-4" /> Lead Desk</Link>
+          </DropdownMenuItem>
+        )}
+        {can(user, "listings.manage") && (
+          <DropdownMenuItem asChild>
+            <Link to="/launch-desk"><Rocket className="size-4" /> Launch desk</Link>
           </DropdownMenuItem>
         )}
         {can(user, "new_leads.manage") && (

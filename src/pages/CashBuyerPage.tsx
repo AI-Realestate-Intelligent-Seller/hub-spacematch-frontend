@@ -1,6 +1,7 @@
 // /cash/:agent — an agent's cash-buyer / investor landing page (no login).
 // Markup and styles match the original Hub page (research-beforehand/Latest Viktor Work/src/pages/CashBuyersPage.tsx);
 // data comes from GET /forms/cash-buyer/context and submissions go to POST /cash-buyer/submissions.
+import { phoneProblem } from "@/lib/phoneCheck";
 import { Loader2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams } from "react-router";
@@ -152,6 +153,7 @@ function BuyerList({ slug }: { slug: string }) {
     setErr("");
     if (!form.fullName.trim()) return setErr("Please add your name");
     if (!form.phone.trim() && !form.email.trim()) return setErr("Please add a phone number or an email so we can send you deals");
+    if (phoneProblem(form.phone)) return setErr(phoneProblem(form.phone));
     const answers: Record<string, string> = { ...form, buyerType: MODE[mode] };
     for (const f of fields) if (cur[f.id]?.length) answers[f.id] = cur[f.id].join(", ");
     for (const k of Object.keys(answers)) if (!answers[k].trim()) delete answers[k];
