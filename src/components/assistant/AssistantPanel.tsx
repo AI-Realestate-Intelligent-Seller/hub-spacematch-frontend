@@ -1173,7 +1173,6 @@ export function AssistantPanel() {
                   placeholder={mic === "talking" ? "Listening… your words appear here" : status.voice ? `Type to ${name}, or tap voice to talk…` : left > 0 ? `Ask ${name}…` : "Daily limit reached"}
                   disabled={Boolean(pending) || Boolean(deciding) || left === 0}
                   rows={1}
-                  maxLength={4000}
                 />
                 <div className="kohda-composer-tools">
                   {status.files && (

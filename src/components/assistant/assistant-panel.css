@@ -561,7 +561,7 @@
   display: block;
   width: 100%;
   min-height: 2.15rem;
-  max-height: min(6.5rem, 18dvh);
+  max-height: 40dvh;
   padding: .25rem .35rem;
   field-sizing: content;
   resize: none;
