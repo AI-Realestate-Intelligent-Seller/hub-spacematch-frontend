@@ -21,6 +21,7 @@ function profileFields({ member }, isNew) {
       <label>Cell phone<input name="phone" type="tel" defaultValue={member?.phone} required maxLength={30} /></label>
       <label>Title<input name="title" defaultValue={member?.title} maxLength={80} /></label>
       <label>License number<input name="lic" defaultValue={member?.lic} maxLength={40} /></label>
+      <label>MRED agent ID<input name="mredId" defaultValue={member?.mredId} maxLength={40} pattern="[A-Za-z0-9 \-]*" title="Letters and digits only" /></label>
       <label>Bio<textarea name="bio" defaultValue={member?.bio} maxLength={1500} rows={4} /></label>
     </>
   );
@@ -32,7 +33,7 @@ function profileRequest({ member }, form, isNew) {
     data: {
       email: isNew ? form.get('email').trim().toLowerCase() : member.email,
       name: form.get('name').trim(), phone: form.get('phone').trim(), title: form.get('title').trim(),
-      lic: form.get('lic').trim(), bio: form.get('bio').trim(), isNew,
+      lic: form.get('lic').trim(), mredId: form.get('mredId').trim(), bio: form.get('bio').trim(), isNew,
     },
   };
 }
@@ -106,7 +107,7 @@ export default function TeamRosterPage() {
                   <tr key={member.email}>
                     <th scope="row"><div className="identity">
                       {webLink(member.photo) ? <img className="avatar" src={webLink(member.photo)} alt="" loading="lazy" /> : <span className="avatar" aria-hidden="true">{initials(member.name)}</span>}
-                      <div><strong>{member.name}</strong><span>{member.email}</span>{member.title && <span>{member.title}</span>}</div>
+                      <div><strong>{member.name}</strong><span>{member.email}</span>{member.title && <span>{member.title}</span>}{member.mredId && <span>MRED ID {member.mredId}</span>}</div>
                     </div></th>
                     <td>{roleLabels[member.role]}</td>
                     <td>{member.phone || '—'}</td>
