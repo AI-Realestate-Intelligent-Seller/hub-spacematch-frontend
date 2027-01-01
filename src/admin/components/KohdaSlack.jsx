@@ -2,12 +2,67 @@
 // API: /kohda-connect/slack (backend modules/kohda-connect).
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Plus } from 'lucide-react';
+import { Plus, Send, Unplug } from 'lucide-react';
 import LoadingState, { Spinner } from './common/LoadingState';
-import { RESULT, Workspace } from './SlackSettings';
 import { apiError, sendRequest } from '../services/api';
 
 const WHO = { off: 'It answers nobody while the new chat is off.', admins: 'It answers admins only, like the new chat.', everyone: 'It answers everyone on the team.' };
+
+const RESULT = {
+  connected: (p) => `Connected to ${p.get('team') || 'the workspace'}. ${Number(p.get('welcomed') || 0) === 1 ? '1 person' : `${p.get('welcomed') || 0} people`} with a Hub account got a welcome message.`,
+  cancelled: () => 'Slack wasn’t connected: Allow was not pressed.',
+  expired: () => 'That took too long or was started by someone else. Press Add to Slack again.',
+  error: () => 'Slack couldn’t be connected. Try again; if it keeps failing, check the Slack app’s settings.',
+};
+const when = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+
+function Workspace({ w, onChanged }) {
+  const [busy, setBusy] = useState(null);
+  const [sure, setSure] = useState(false);
+  const [note, setNote] = useState('');
+  const act = async (kind) => {
+    setBusy(kind); setNote('');
+    try {
+      if (kind === 'welcome') {
+        const r = await sendRequest({ url: `/kohda-connect/slack/${w.teamId}/welcome`, method: 'POST', timeout: 120_000 });
+        setNote(r.matched == null ? `Sent to ${r.sent} ${r.sent === 1 ? 'person' : 'people'}.` : `Sent to ${r.sent} of ${r.matched} people with a Hub account.`);
+      } else {
+        await sendRequest({ url: `/kohda-connect/slack/${w.teamId}`, method: 'DELETE' });
+        onChanged();
+      }
+    } catch (error) {
+      setNote(apiError(error).message);
+    } finally {
+      setBusy(null); setSure(false);
+    }
+  };
+  return (
+    <li className="slack-workspace">
+      <div>
+        <strong>{w.teamName}</strong>
+        <span className="muted">
+          {w.byHand ? 'Connected in the server settings (SLACK_BOT_TOKEN)'
+            : `Added${w.installedBy ? ` by ${w.installedBy},` : ''} ${when(w.createdAt)}${w.welcomed ? ` · welcomed ${w.welcomed}` : ''}`}
+        </span>
+        {note && <span className="slack-note" role="status">{note}</span>}
+      </div>
+      {!w.byHand && (
+        <div className="slack-actions">
+          <button type="button" onClick={() => act('welcome')} disabled={Boolean(busy)}>
+            {busy === 'welcome' ? <Spinner /> : <Send size={15} aria-hidden="true" />} Welcome again
+          </button>
+          {sure ? (
+            <button type="button" className="danger" onClick={() => act('remove')} disabled={Boolean(busy)}>
+              {busy === 'remove' ? <Spinner /> : <Unplug size={15} aria-hidden="true" />} Yes, disconnect
+            </button>
+          ) : (
+            <button type="button" onClick={() => setSure(true)} disabled={Boolean(busy)}><Unplug size={15} aria-hidden="true" /> Disconnect</button>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
 
 export default function KohdaSlack({ approved, audience }) {
   const [params, setParams] = useSearchParams();
@@ -47,7 +102,7 @@ export default function KohdaSlack({ approved, audience }) {
       {!data && !error && <LoadingState label="Loading Slack workspaces…" />}
       {data?.workspaces.length > 0 && (
         <ul className="slack-workspaces" aria-label="Slack workspaces with Kohda">
-          {data.workspaces.map((w) => <Workspace key={w.teamId} w={w} base="/kohda-connect/slack" onChanged={load} />)}
+          {data.workspaces.map((w) => <Workspace key={w.teamId} w={w} onChanged={load} />)}
         </ul>
       )}
       {data && (data.canConnect && data.ready ? (

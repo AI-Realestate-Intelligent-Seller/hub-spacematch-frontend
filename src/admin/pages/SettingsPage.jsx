@@ -4,7 +4,6 @@ import { Globe, Plus, Trash2 } from 'lucide-react';
 import LoadingState, { Spinner } from '../components/common/LoadingState';
 import RequestState from '../components/common/RequestState';
 import ReadAloudVoiceSettings from '../components/ReadAloudVoiceSettings';
-import SlackSettings from '../components/SlackSettings';
 import { useGetLoginDomainsQuery, useUpdateLoginDomainsMutation } from '../services/adminApi';
 
 const domainPattern = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
@@ -123,7 +122,6 @@ export default function SettingsPage() {
         )}
       </section>
       {isAdmin && <ReadAloudVoiceSettings />}
-      {isAdmin && <SlackSettings />}
     </>
   );
 }
