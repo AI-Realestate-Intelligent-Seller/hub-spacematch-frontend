@@ -3,6 +3,7 @@ import { useSelector } from 'react-redux';
 import { Globe, Plus, Trash2 } from 'lucide-react';
 import LoadingState, { Spinner } from '../components/common/LoadingState';
 import RequestState from '../components/common/RequestState';
+import MredSettings from '../components/MredSettings';
 import ReadAloudVoiceSettings from '../components/ReadAloudVoiceSettings';
 import { useGetLoginDomainsQuery, useUpdateLoginDomainsMutation } from '../services/adminApi';
 
@@ -121,6 +122,7 @@ export default function SettingsPage() {
             : <LoadingState label="Loading login domains…" />
         )}
       </section>
+      {isAdmin && <MredSettings />}
       {isAdmin && <ReadAloudVoiceSettings />}
     </>
   );
