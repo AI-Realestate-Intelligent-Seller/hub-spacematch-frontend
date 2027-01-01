@@ -19,4 +19,8 @@ export const posterUrl = (id: "chicago" | SuburbRegion["id"]) =>
     ? "/maps/SpaceMatch_Chicago_Grid_Map_24x36.pdf"
     : `/maps/SpaceMatch_${id[0].toUpperCase()}${id.slice(1)}_Suburbs_Map_24x36.pdf`;
 
+/** File name the poster PDF is saved as when downloaded, e.g. "SpaceMatch North Suburbs Map 24x36.pdf". */
+export const posterFileName = (id: "chicago" | SuburbRegion["id"]) =>
+  id === "chicago" ? "SpaceMatch Chicago Grid Map 24x36.pdf" : `SpaceMatch ${SUBURB_REGIONS.find(r => r.id === id)!.name} Map 24x36.pdf`;
+
 export const thumbUrl = (id: "chicago" | SuburbRegion["id"]) => `/maps/thumbs/${id}.jpg`;
