@@ -954,7 +954,7 @@ export function AssistantPanel() {
     }
     window.location.href = button.kind === "text"
       ? `sms:?&body=${encodeURIComponent(button.value)}`
-      : `mailto:?subject=${encodeURIComponent(button.subject ?? "")}&body=${encodeURIComponent(button.value)}`;
+      : `mailto:${encodeURIComponent(button.to ?? "")}?subject=${encodeURIComponent(button.subject ?? "")}&body=${encodeURIComponent(button.value)}`;
   }
 
   const spot = COMPACT.find(([route]) => route.test(path))?.[1];

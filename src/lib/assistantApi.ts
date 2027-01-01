@@ -15,7 +15,7 @@ export type ChatImage = { id?: string; _id?: string; name: string; mimeType: str
 export type Attachment = ChatFile & { id: string; size?: number };
 export type AssistantThreadSummary = { _id: string; title: string; updatedAt: number };
 /** A button under a reply: reply sends value as the next question; open = a Hub page or https link; copy/text/email share it. */
-export type ChatButton = { label: string; kind: "reply" | "open" | "copy" | "text" | "email"; value: string; subject?: string };
+export type ChatButton = { label: string; kind: "reply" | "open" | "copy" | "text" | "email"; value: string; subject?: string; to?: string };
 export type ChatItem =
   | { role: "user"; text: string; at: number; files?: ChatFile[] }
   /** sources: the web pages the answer cites, when Kohda searched the web. sourcesSearched: it cited none (filtered
