@@ -23,7 +23,7 @@ export const codingApi = adminApi.enhanceEndpoints({ addTagTypes: ['CodingTasks'
 export const { useGetCodingTasksQuery, useGetCodingTaskQuery } = codingApi;
 
 export const TASK_STATUS = {
-  working: ['AI is coding', 'info'], checking: ['Testing and building preview', 'info'], ready: ['Ready to preview', 'ok'],
+  working: ['AI is coding', 'info'], checking: ['Running the checks', 'info'], ready: ['Ready to preview', 'ok'],
   attention: ['Needs you', 'warn'], deploying: ['Going live', 'info'], live: ['Live', 'ok'], rejected: ['Rejected', 'neutral'],
 };
 export const dollars = (cents) => '$' + (cents / 100).toFixed(2);

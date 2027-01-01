@@ -8,13 +8,13 @@ import { type ChatButton, type CodingWatch as Watch, idOf } from "../../lib/assi
 
 type PlanStatus = { stage: "starting" | "reading" | "writing" | "ready" | "failed"; note: string; steps: string[]; filesRead: number; costCents: number; plan?: string; error?: string };
 type TaskLog = { at: string; text: string };
-type Task = { id: string; number: number; title: string; status: string; note: string | null; problem: string | null; spentCents: number; budgetCents: number; previewUrl: string | null; log: TaskLog[]; targetRepo?: string | null; targetBranch?: string | null; pullUrl?: string | null };
+type Task = { id: string; number: number; title: string; status: string; note: string | null; problem: string | null; spentCents: number; budgetCents: number; preview?: { state: "ready" | "none"; note?: string | null }; log: TaskLog[]; targetRepo?: string | null; targetBranch?: string | null; pullUrl?: string | null };
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const BUSY_TASK = ["working", "checking", "deploying"];
 const TASK_STAGE: Record<string, string> = {
   working: "Building: the AI is writing the code",
-  checking: "Checking: tests and the preview site",
+  checking: "Checking: the automatic tests",
   ready: "Ready to preview",
   attention: "Stopped: it needs you",
   deploying: "Going live",
@@ -146,7 +146,7 @@ function TaskWatch({ watch, canReply, onButton }: Props & { watch: Extract<Watch
   const page = `/admin-panel/coding/${t.id}`;
   const buttons: ChatButton[] = [];
   if (t.status === "ready") {
-    if (t.previewUrl) buttons.push({ label: "Open preview", kind: "open", value: `${page}?preview=1` });
+    if (t.preview?.state === "ready") buttons.push({ label: "Open preview", kind: "open", value: `${page}?preview=1` });
     if (t.pullUrl && /^https:\/\/github\.com\//.test(t.pullUrl)) buttons.push({ label: "Open pull request", kind: "open", value: t.pullUrl });
     if (canReply) {
       buttons.push(
@@ -167,7 +167,7 @@ function TaskWatch({ watch, canReply, onButton }: Props & { watch: Extract<Watch
       {busy && recent.length > 0 && (
         <ul className="kohda-coding-log">{recent.map(l => <li key={`${l.at}${l.text}`}>{l.text}</li>)}</ul>
       )}
-      <p className="kohda-coding-meta">{t.targetRepo ? `${t.targetRepo} · ` : ""}{dollars(t.spentCents)} of {dollars(t.budgetCents)} used{t.status === "ready" && !t.targetRepo ? " · the preview runs on test data" : ""}</p>
+      <p className="kohda-coding-meta">{t.targetRepo ? `${t.targetRepo} · ` : ""}{dollars(t.spentCents)} of {dollars(t.budgetCents)} used{t.status === "ready" && !t.targetRepo ? (t.preview?.state === "ready" ? " · the preview link works for one hour, no sign-in" : ` · no preview${t.preview?.note ? `: ${t.preview.note}` : ""}`) : ""}</p>
       <Actions onButton={onButton} buttons={buttons} />
     </Card>
   );

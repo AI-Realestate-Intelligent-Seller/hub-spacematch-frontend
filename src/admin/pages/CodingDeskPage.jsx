@@ -85,7 +85,7 @@ export default function CodingDeskPage() {
   return (
     <>
       <ManagementList title="Coding desk" label="coding tasks" query={query}
-        description="Describe a change to the Hub, or to one of your own GitHub repositories. The AI codes it; for the Hub you try it on a preview with test data and Approve puts it live, for your repo you read its pull request and Approve merges it."
+        description="Describe a change to the Hub, or to one of your own GitHub repositories. The AI codes it and makes a preview to look at; for the Hub Approve puts it live, for your repo you read its pull request and Approve merges it."
         primaryAction={(
           <button type="button" className="primary" disabled={!ready}
             onClick={() => dispatch(openModal({ scope: 'coding', action: 'create', hubReady, models: query.data.models, budget: query.data.defaultBudgetCents, maxBudget: query.data.maxBudgetCents }))}>

@@ -17,7 +17,7 @@ import { apiError, sendRequest } from '../services/api';
 
 const BUSY = ['working', 'checking', 'deploying'];
 const REPOS = { frontend: 'Website', backend: 'API', kohda: 'Kohda', own: 'Repository' };
-/** Kohda runs on Render: no preview, only its checks (and it has a part only when the task changed it). */
+/** Kohda runs on Render: no test site, only its checks (and it has a part only when the task changed it). */
 const PREVIEWED = ['frontend', 'backend'];
 const CHECK = { waiting: ['Running', 'info'], passed: ['Passed', 'ok'], failed: ['Failed', 'bad'] };
 const BUILD = { waiting: ['Building', 'info'], passed: ['Ready', 'ok'], failed: ['Failed', 'bad'] };
@@ -47,7 +47,7 @@ const actions = {
         {task.databaseChange ? (
           <p className="page-note">This task adds to the database (for example a new table). Approving adds it to the live database too, then puts the code live.</p>
         ) : null}
-        <label className="check-label"><input type="checkbox" required /> I’ve tried it on the preview</label>
+        <label className="check-label"><input type="checkbox" required /> {task.preview?.state === 'ready' ? 'I’ve looked at the preview' : 'I’ve read what the AI did'}</label>
       </div>
     ),
     request: ({ task }) => codingRequests.act(task.id, 'approve', {
@@ -80,7 +80,7 @@ const actions = {
     describe: ({ task }) => (task.targetRepo
       ? 'The AI stops, its pull request in ' + task.targetRepo + ' is closed and its branch removed. Nothing is merged. This can’t be undone.'
       : 'The AI stops and its code for “' + task.title + '” is thrown away' +
-        (task.databaseChange ? ', and what it added to the preview’s test database is removed' : '') + '. The live site isn’t affected. This can’t be undone.'),
+        (task.databaseChange ? ', and what it added to the test database is removed' : '') + '. The live site isn’t affected. This can’t be undone.'),
     request: ({ task }) => codingRequests.act(task.id, 'reject'),
   },
 };
@@ -95,42 +95,35 @@ function Result({ label, check, names }) {
   );
 }
 
-/** Where to land on the preview: the admin panel when the change is there, else the Hub's home. */
-const landing = (task) => ((task.repos.frontend?.files ?? []).some((f) => f.path.startsWith('src/admin/')) ? '/admin-panel' : '/');
-
-/**
- * Opens the preview signed in, in one click: the API makes a 5-minute link that gets past Vercel's login and signs this
- * admin in on the preview's test database. The tab opens first (a tab opened after waiting is blocked as a pop-up).
- */
-function OpenPreview({ task, url }) {
+/** Opens a link the API makes at click time. The tab opens first (a tab opened after waiting is blocked as a pop-up). */
+function OpenLink({ label, primary, make }) {
   const [state, setState] = useState({ busy: false, note: null });
   const go = async () => {
     const tab = window.open('about:blank', '_blank');
     setState({ busy: true, note: null });
     try {
-      const link = await sendRequest(codingRequests.act(task.id, 'preview-link', { to: landing(task) }));
+      const link = await sendRequest(make());
       if (tab) { tab.opener = null; tab.location.href = link.url; } else window.location.assign(link.url);
-      setState({ busy: false, note: link.vercelLogin ? 'Vercel may still ask you to log in: set CODING_PREVIEW_BYPASS on the backend to skip that.' : null });
+      setState({ busy: false, note: null });
     } catch (error) {
-      // Not set up for one-click yet: the plain preview, with the reason.
-      if (tab) { tab.opener = null; tab.location.href = url; } else window.open(url, '_blank', 'noreferrer');
+      tab?.close();
       setState({ busy: false, note: apiError(error).message });
     }
   };
   return (
     <>
-      <button type="button" className={task.status === 'ready' ? 'primary' : undefined} onClick={go} disabled={state.busy}>
-        {state.busy ? <Spinner /> : <ExternalLink size={16} aria-hidden="true" />}Open preview
+      <button type="button" className={primary ? 'primary' : undefined} onClick={go} disabled={state.busy}>
+        {state.busy ? <Spinner /> : <ExternalLink size={16} aria-hidden="true" />}{label}
       </button>
       {state.note && <p className="field-hint" role="status">{state.note}</p>}
     </>
   );
 }
 
-/**
- * ?preview=1 (Kohda's and Slack's "Open preview" buttons): goes straight on to the signed-in preview in this tab, once.
- * The link is made here, at click time, so no 5-minute link or bypass secret sits in a chat.
- */
+/** Where to land on the test site: the admin panel when the change is there, else the Hub's home. */
+const landing = (task) => ((task.repos.frontend?.files ?? []).some((f) => f.path.startsWith('src/admin/')) ? '/admin-panel' : '/');
+
+/** ?preview=1 (Kohda's "Open preview" button): goes straight on to the preview in this tab, once. */
 function AutoPreview({ task }) {
   const [params, setParams] = useSearchParams();
   const [note, setNote] = useState(null);
@@ -139,18 +132,15 @@ function AutoPreview({ task }) {
   useEffect(() => {
     if (!wanted || started.current) return;
     started.current = true;
-    const drop = () => setParams((p) => { p.delete('preview'); return p; }, { replace: true });
-    if (!webLink(task.previewUrl) || task.status === 'working') {
-      setNote('There’s no preview to open yet: it appears here once the AI has built it.');
-      drop();
-      return;
-    }
-    sendRequest(codingRequests.act(task.id, 'preview-link', { to: landing(task) }))
+    sendRequest(codingRequests.act(task.id, 'preview'))
       .then((link) => window.location.replace(link.url))
-      .catch((error) => { setNote(apiError(error).message); drop(); });
+      .catch((error) => {
+        setNote(apiError(error).message);
+        setParams((p) => { p.delete('preview'); return p; }, { replace: true });
+      });
   }, [wanted, task, setParams]);
   if (note) return <div className="refresh-error" role="status">{note}</div>;
-  return wanted ? <p className="muted" role="status"><Spinner /> Opening the preview, signed in…</p> : null;
+  return wanted ? <p className="muted" role="status"><Spinner /> Opening the preview…</p> : null;
 }
 
 function Actions({ task }) {
@@ -159,13 +149,12 @@ function Actions({ task }) {
   const merged = Object.values(task.repos).some((r) => r.merged);
   const closed = ['live', 'deploying', 'rejected'].includes(task.status) || task.problem === 'deploy';
   if (closed) return null;
-  const preview = webLink(task.previewUrl);
+  const testSite = webLink(task.previewUrl);
   const pull = webLink(task.pullUrl);
   return (
     <div className="task-actions">
-      {preview && task.status !== 'working' && (
-        <OpenPreview task={task} url={preview} />
-      )}
+      {task.preview?.state === 'ready' && <OpenLink label="Open preview" primary make={() => codingRequests.act(task.id, 'preview')} />}
+      {testSite && task.status !== 'working' && <OpenLink label="Open test site" make={() => codingRequests.act(task.id, 'preview-link', { to: landing(task) })} />}
       {pull && task.status !== 'working' && (
         <a className="button primary" href={pull} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" />Open pull request</a>
       )}
@@ -190,8 +179,10 @@ function Task({ task }) {
           <p>{task.note || (task.status === 'working' ? 'You can close this page. You’ll get a notification when it’s ready.' : null)}</p>
         </div>
         <Actions task={task} />
-        {task.status === 'ready' && !task.targetRepo && <p className="field-hint">The preview is a separate copy with test data. Open preview signs you in there as yourself, with no password.</p>}
-        {task.status === 'ready' && task.targetRepo && <p className="field-hint">There’s no preview for your own repositories: read the changes on the pull request. Approve merges it into {task.targetBranch ?? 'main'}.</p>}
+        {task.status === 'ready' && (task.preview?.state === 'ready'
+          ? <p className="field-hint">The preview shows the finished pages with made-up data. Its link needs no sign-in, works for one hour, and can be sent to anyone.</p>
+          : <p className="field-hint">No preview{task.preview?.note ? ': ' + task.preview.note : ' for this one.'}</p>)}
+        {task.status === 'ready' && task.targetRepo && <p className="field-hint">The code is on the pull request. Approve merges it into {task.targetBranch ?? 'main'}.</p>}
       </section>
       <div className="task-layout">
         <div className="task-column">
@@ -208,7 +199,7 @@ function Task({ task }) {
         <div className="task-column">
           {repos.length > 0 && (
             <section className="panel task-card">
-              <h2>{task.targetRepo ? 'Checks' : 'Checks and preview'}</h2>
+              <h2>{task.targetRepo ? 'Checks' : 'Checks'}</h2>
               <ul className="task-list">
                 {repos.map((r) => {
                   const work = task.repos[r];
@@ -216,7 +207,7 @@ function Task({ task }) {
                   if (work.live) return <Result key={r} label={REPOS[r] + ' on the live site'} check={work.live} names={LIVE} />;
                   return [
                     work.files.length > 0 && <Result key={r + 'c'} label={REPOS[r] + ' checks'} check={work.checks} names={CHECK} />,
-                    PREVIEWED.includes(r) && !Object.values(task.repos).some((x) => x.merged) && <Result key={r + 'p'} label={REPOS[r] + ' preview'} check={work.preview} names={BUILD} />,
+                    PREVIEWED.includes(r) && work.preview && !Object.values(task.repos).some((x) => x.merged) && <Result key={r + 'p'} label={REPOS[r] + ' test site (Vercel)'} check={work.preview} names={BUILD} />,
                   ];
                 })}
               </ul>

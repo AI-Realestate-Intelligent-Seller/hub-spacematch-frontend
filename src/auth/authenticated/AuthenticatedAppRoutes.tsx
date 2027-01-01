@@ -27,6 +27,7 @@ import { AnnouncementsPage } from "@/pages/AnnouncementsPage";
 import { RequestsPage } from "@/pages/RequestsPage";
 import { SharedCmaPage } from "@/pages/SharedCmaPage";
 import { HomeReportPage } from "@/pages/HomeReportPage";
+import { CodingPreviewPage } from "@/pages/CodingPreviewPage";
 import { DocSharePage } from "@/pages/DocSharePage";
 import { ViktorOAuthCallbackPage } from "@/pages/ViktorOAuthCallbackPage";
 import { SessionProvider, SIGNED_IN_HOME, useSession } from "@/auth/session";
@@ -127,6 +128,8 @@ export function AuthenticatedRoutes() {
       <Route path="/report/:token" element={<HomeReportPage />} />
       {/* Send to client: decks and guides as one link, no login, opens counted */}
       <Route path="/d/:token" element={<DocSharePage />} />
+      {/* A Coding desk task's preview: a one-hour link, no login */}
+      <Route path="/preview/:token" element={<CodingPreviewPage />} />
       <Route path="/demo/seller" element={<DemoSellerPage />} />
       {/* Seller mailer QR codes: public, no login */}
       <Route path="/v/:code" element={<MailerLandingPage />} />
