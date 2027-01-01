@@ -1,9 +1,10 @@
 import { Download, Map as MapIcon, Maximize2 } from "lucide-react";
 import { Link } from "react-router";
-import { SUBURB_REGIONS, posterUrl, thumbUrl } from "@/lib/maps";
+import { SUBURB_REGIONS, posterFileName, posterUrl, thumbUrl } from "@/lib/maps";
 
 // /maps: SpaceMatch Maps, same as the live Hub. The Chicago card opens the interactive map (/grid-map) or its
-// poster; each suburb card opens that region's 24x36 poster PDF.
+// poster; each suburb card opens that region's 24x36 poster PDF. Every map has a Download PDF button that saves the
+// print-ready 24x36 PDF.
 
 const btn = "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-4 text-[16px] font-bold";
 
@@ -38,8 +39,13 @@ export function MapsPage() {
             <Link to="/grid-map" className={`${btn} bg-[#D9BC8C] text-[#0C1828]`} data-testid="maps-open-grid">
               <Maximize2 className="size-5" /> Open interactive map
             </Link>
-            <a href={posterUrl("chicago")} target="_blank" rel="noreferrer" className={`${btn} bg-white/10 text-white ring-1 ring-white/30`}>
-              <Download className="size-5" /> Poster PDF (24x36)
+            <a
+              href={posterUrl("chicago")}
+              download={posterFileName("chicago")}
+              className={`${btn} bg-white/10 text-white ring-1 ring-white/30`}
+              data-testid="maps-download-chicago"
+            >
+              <Download className="size-5" /> Download PDF
             </a>
           </div>
         </div>
@@ -47,30 +53,36 @@ export function MapsPage() {
 
       <section>
         <h2 className="mb-1 text-[20px] font-bold text-[#0A0A0A]">Suburb posters</h2>
-        <p className="mb-3 text-[16px] text-stone-700">24x36 prints. Tap a poster to open it, or send the link to a client.</p>
+        <p className="mb-3 text-[16px] text-stone-700">24x36 prints. Tap a poster to open it, or Download PDF to save a print-ready file for a printing company.</p>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-testid="maps-suburbs">
           {SUBURB_REGIONS.map(r => (
-            <a
+            <div
               key={r.id}
-              href={posterUrl(r.id)}
-              target="_blank"
-              rel="noreferrer"
-              className="group flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#ebe5da] transition-all hover:-translate-y-0.5 hover:shadow-lg"
+              className="flex flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#ebe5da] transition-all hover:-translate-y-0.5 hover:shadow-lg"
               data-testid={`maps-${r.id}`}
             >
-              <div className="bg-[#0C1828] p-2">
-                <img src={thumbUrl(r.id)} alt={`${r.name} poster`} className="w-full rounded" loading="lazy" />
+              <a href={posterUrl(r.id)} target="_blank" rel="noreferrer" className="flex flex-1 flex-col">
+                <div className="bg-[#0C1828] p-2">
+                  <img src={thumbUrl(r.id)} alt={`${r.name} poster`} className="w-full rounded" loading="lazy" />
+                </div>
+                <div className="flex flex-1 flex-col gap-1 p-3 pb-0">
+                  <span className="text-[17px] font-bold leading-tight text-[#0A0A0A]">{r.name}</span>
+                  <span className="text-[14px] text-stone-600">
+                    {r.sub} · {r.towns} towns
+                  </span>
+                </div>
+              </a>
+              <div className="p-3">
+                <a
+                  href={posterUrl(r.id)}
+                  download={posterFileName(r.id)}
+                  className={`${btn} w-full bg-[#0C1828] text-white`}
+                  data-testid={`maps-download-${r.id}`}
+                >
+                  <Download className="size-5" /> Download PDF
+                </a>
               </div>
-              <div className="flex flex-1 flex-col gap-1 p-3">
-                <span className="text-[17px] font-bold leading-tight text-[#0A0A0A]">{r.name}</span>
-                <span className="text-[14px] text-stone-600">
-                  {r.sub} · {r.towns} towns
-                </span>
-                <span className="mt-auto inline-flex items-center gap-1.5 pt-2 text-[15px] font-bold text-[#7a5a26]">
-                  <Download className="size-4" /> Poster PDF
-                </span>
-              </div>
-            </a>
+            </div>
           ))}
         </div>
       </section>
