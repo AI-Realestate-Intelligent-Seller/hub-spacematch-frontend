@@ -1,4 +1,5 @@
-// Settings › App connections › Slack. Each person connects their own Slack account, in the Slack workspace an admin
+// Settings › App connections › Slack, for admins. (Anyone else sees it only to disconnect an account from before.)
+// They connect their own Slack account, in the Slack workspace an admin
 // connected in Admin › Kohda. The switch opens Slack's Allow page; Slack sends them back here (?app=slack&slack=connected).
 // Kohda can then search and read their Slack as them, and post as them after Confirm. Switch off = disconnect.
 import { CheckCircle2, Loader2, Slack, TriangleAlert } from "lucide-react";
@@ -62,14 +63,16 @@ export function SlackConnectionRow({ register, linkClass }: Props) {
     setBusy(false);
   }
 
+  if (!admin && !conn) return null;
+
   const description = !data
     ? error ? apiErrorMessage(error) : "Loading…"
     : conn
       ? conn.reconnect ? `${conn.account} · Needs reconnecting` : conn.account
       : !data.on
-        ? admin ? "Connect Kohda in the admin panel first and switch its chat on" : "Your admin hasn't switched Kohda on for you yet"
+        ? "Connect Kohda in the admin panel first and switch its chat on"
         : !data.workspaces.length
-          ? admin ? "Add Kohda to your Slack workspace in the admin panel first. Then everyone can connect here" : "Your admin hasn't connected a Slack workspace yet"
+          ? "Add Kohda to your Slack workspace in the admin panel first"
           : !data.available
             ? "Slack isn't ready yet. Ask an admin"
             : `Connect your own account in ${team}, so Kohda can search it and post for you when you confirm`;
