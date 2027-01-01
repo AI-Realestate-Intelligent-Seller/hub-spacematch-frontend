@@ -60,11 +60,15 @@ export const navGroups = [
       { to: routes.emailTemplates, label: 'Email templates', Icon: Mails },
       { to: routes.feedback, label: 'Feedback', Icon: MessageSquareText },
       { to: routes.adoption, label: 'Adoption', Icon: Activity },
-      { to: routes.assistant, label: 'Kohda', Icon: Bot },
       { to: routes.knowledge, label: 'Knowledge', Icon: BookOpen },
     ],
   },
-  { label: 'Coding desk', Icon: CodeXml, items: [{ to: routes.coding, label: 'Coding desk', Icon: CodeXml }] },
+  {
+    label: 'Kohda', Icon: Bot, items: [
+      { to: routes.assistant, label: 'Kohda in the Hub', Icon: Bot },
+      { to: routes.coding, label: 'Coding desk', Icon: CodeXml },
+    ],
+  },
   { label: 'Settings', Icon: Settings, items: [{ to: routes.settings, label: 'Settings', Icon: Settings }, { to: routes.apiKeys, label: 'API keys', Icon: KeyRound }] },
 ];
 
